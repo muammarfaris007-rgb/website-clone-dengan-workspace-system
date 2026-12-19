@@ -73,13 +73,22 @@ Dokumen dan pengaturan yang dibuat sebelum memakai server bisa dipindahkan ke se
 
 ## Cara menulis
 
+Semua markup bisa diketik sendiri atau dibuat lewat **toolbar** di atas editor (Paragraf/Subbab, B I U, daftar, perataan, tabel, gambar, Σ). Pintasan: Ctrl+B, Ctrl+I, Ctrl+U.
+
+> Ekspor Word yang berisi foto memakai format MHTML: terbuka di Microsoft Word, tetapi tidak di LibreOffice/Google Docs.
+
 | Ketik | Hasil |
 |---|---|
 | `## Judul` / `### Judul` | Subbab bernomor 1.1 / 1.1.1 |
 | baris kosong | paragraf baru |
 | `- butir` / `1. butir` | daftar |
-| `**tebal**` / `*miring*` | huruf tebal / miring |
-| `[gambar: keterangan]` | Gambar 1.1 |
+| `**tebal**` / `*miring*` / `__garis bawah__` | huruf tebal / miring / bergaris bawah |
+| `x^2^` / `H~2~O` | pangkat / indeks |
+| `> kutipan` | kutipan blok |
+| `[tengah]` / `[kiri]` / `[rata]` / `[kanan]` di awal paragraf | perataan paragraf |
+| `[rumus: E = mc^2^]` | persamaan bernomor (1.1) |
+| `[gambar: keterangan]` | Gambar 1.1 (kotak kosong) |
+| `[gambar: keterangan \| id]` | Gambar 1.1 dengan foto asli (dibuat lewat tombol gambar / tempel / seret) |
 | `[tabel: keterangan]` diikuti baris `\| a \| b \|` | Tabel 1.1 |
 | `[@kunci]` / `[@kunci, 12]` | sitasi, Daftar Pustaka otomatis |
 

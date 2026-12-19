@@ -201,7 +201,10 @@ const Store = (() => {
     try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; }
   }
   function localDocs() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
-  function save(docs) { try { localStorage.setItem(KEY, JSON.stringify(docs)); } catch (e) { console.warn("Gagal menyimpan", e); } }
+  function save(docs) {
+    try { localStorage.setItem(KEY, JSON.stringify(docs)); return true; }
+    catch (e) { console.warn('Gagal menyimpan', e); return false; }
+  }
 
   function all() { return load().sort((a, b) => b.updatedAt - a.updatedAt); }
   function get(id) { return load().find(d => d.id === id); }
@@ -232,7 +235,7 @@ const Store = (() => {
       queuePut(doc); return;
     }
     const docs = load().map(d => (d.id === doc.id ? doc : d));
-    save(docs);
+    return save(docs);
   }
 
   function remove(id) {
@@ -245,7 +248,8 @@ const Store = (() => {
   }
 
   function stripMarkup(s) {
-    return s.replace(/^#{1,3}\s*/gm, '').replace(/\[(gambar|tabel)[^\]]*\]/gi, '').replace(/\[@[^\]]+\]/g, '').replace(/[*|_]/g, ' ');
+    return s.replace(/^#{1,3}\s*/gm, '').replace(/^>\s?/gm, '').replace(/\[(gambar|tabel|rumus)[^\]]*\]/gi, '')
+      .replace(/\[(kiri|tengah|rata|kanan)\]/gi, '').replace(/\[@[^\]]+\]/g, '').replace(/[*|_^~]/g, ' ');
   }
   function wordsIn(text) { const m = stripMarkup(text || '').match(/[\p{L}\p{N}'-]+/gu); return m ? m.length : 0; }
   function countWords(doc) { return doc.chapters.reduce((n, c) => n + wordsIn(c.body), 0); }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workspace · Ruang Tulis</title>
 <meta name="claude:search" content="Workspace menulis skripsi tanpa ribet format: editor teks polos di kiri, pratinjau halaman A4 berformat akademik di kanan. Penomoran bab, subbab, gambar, tabel, sitasi, dan daftar pustaka dibuat otomatis. Ada mode fokus dan ekspor ke Word atau PDF.">
-<link rel="stylesheet" href="css/style.css?v=5">
+<link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body>
 <div class="ws">
@@ -49,13 +49,30 @@
         <div class="bab" id="babLabel">BAB I</div>
         <input id="chTitle" aria-label="Judul bab" placeholder="JUDUL BAB">
       </div>
-      <div class="quick" id="quick">
-        <button data-ins="h2">+ Subbab</button>
-        <button data-ins="h3">+ Sub-subbab</button>
-        <button data-ins="fig">+ Gambar</button>
-        <button data-ins="tab">+ Tabel</button>
-        <button data-ins="list">+ Daftar</button>
-        <button data-ins="cite">+ Sitasi</button>
+      <div class="toolbar" id="toolbar" role="toolbar" aria-label="Format teks">
+        <select data-tb="style" aria-label="Gaya teks" title="Gaya baris">
+          <option value="p">Paragraf</option>
+          <option value="h2">Subbab</option>
+          <option value="h3">Sub-subbab</option>
+          <option value="quote">Kutipan</option>
+        </select>
+        <span class="tb-sep"></span>
+        <button type="button" data-tb="bold" title="Tebal (Ctrl+B)" aria-label="Tebal"><b>B</b></button>
+        <button type="button" data-tb="italic" title="Miring (Ctrl+I)" aria-label="Miring"><i style="font-family:Georgia,serif">I</i></button>
+        <button type="button" data-tb="underline" title="Garis bawah (Ctrl+U)" aria-label="Garis bawah"><u>U</u></button>
+        <span class="tb-sep"></span>
+        <button type="button" data-tb="ul" title="Daftar berpoin" aria-label="Daftar berpoin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg></button>
+        <button type="button" data-tb="ol" title="Daftar bernomor" aria-label="Daftar bernomor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" y1="6" x2="20" y2="6"/><line x1="10" y1="12" x2="20" y2="12"/><line x1="10" y1="18" x2="20" y2="18"/><path d="M4 4h1v4"/><path d="M4 10.5h2l-2 3h2"/><path d="M4 16h2v4H4m0-2h2"/></svg></button>
+        <span class="tb-sep"></span>
+        <button type="button" data-tb="left" title="Rata kiri" aria-label="Rata kiri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="10" x2="14" y2="10"/><line x1="4" y1="14" x2="20" y2="14"/><line x1="4" y1="18" x2="14" y2="18"/></svg></button>
+        <button type="button" data-tb="center" title="Rata tengah" aria-label="Rata tengah"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="10" x2="17" y2="10"/><line x1="4" y1="14" x2="20" y2="14"/><line x1="7" y1="18" x2="17" y2="18"/></svg></button>
+        <button type="button" data-tb="justify" title="Rata kiri-kanan" aria-label="Rata kiri-kanan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="10" x2="20" y2="10"/><line x1="4" y1="14" x2="20" y2="14"/><line x1="4" y1="18" x2="20" y2="18"/></svg></button>
+        <span class="tb-sep"></span>
+        <button type="button" data-tb="table" title="Sisipkan tabel" aria-label="Sisipkan tabel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="4" x2="9" y2="20"/><line x1="15" y1="4" x2="15" y2="20"/></svg></button>
+        <button type="button" data-tb="image" title="Sisipkan gambar" aria-label="Sisipkan gambar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg></button>
+        <button type="button" data-tb="math" title="Simbol dan rumus" aria-label="Simbol dan rumus"><span style="font-size:17px;font-family:Georgia,serif">Σ</span></button>
+        <span class="tb-sep"></span>
+        <button type="button" data-tb="cite" title="Sisipkan sitasi" aria-label="Sisipkan sitasi" class="tb-text">“ Sitasi</button>
       </div>
       <div class="editor-wrap" id="editorWrap">
         <textarea id="editor" spellcheck="true" placeholder="Mulai menulis di sini…
@@ -67,7 +84,7 @@ Ketik ## di awal baris untuk membuat subbab."></textarea>
         <span id="wcChapter">0 kata di bab ini</span>
         <span id="wcDoc">0 kata total</span>
         <span id="readTime"></span>
-        <span class="hint">Tersimpan otomatis · Ctrl+B tebal · Ctrl+I miring · v1.5</span>
+        <span class="hint">Tersimpan otomatis · Ctrl+B tebal · Ctrl+I miring · v1.6</span>
       </div>
     </section>
 
@@ -134,8 +151,12 @@ Ketik ## di awal baris untuk membuat subbab."></textarea>
       <tr><td><code>### Rincian</code></td><td>Sub-subbab (1.1.1)</td></tr>
       <tr><td>Baris kosong</td><td>Paragraf baru, rata kiri-kanan, menjorok</td></tr>
       <tr><td><code>- butir</code> / <code>1. butir</code></td><td>Daftar berpoin / bernomor</td></tr>
-      <tr><td><code>**tebal**</code> <code>*miring*</code></td><td>Huruf tebal / miring (istilah asing)</td></tr>
-      <tr><td><code>[gambar: Diagram alir]</code></td><td>Gambar bernomor (Gambar 3.1)</td></tr>
+      <tr><td><code>**tebal**</code> <code>*miring*</code> <code>__garis__</code></td><td>Tebal / miring (istilah asing) / garis bawah</td></tr>
+      <tr><td><code>[tengah] teks</code></td><td>Perataan paragraf: <code>[kiri]</code>, <code>[tengah]</code>, <code>[rata]</code>, <code>[kanan]</code></td></tr>
+      <tr><td><code>&gt; kutipan</code></td><td>Kutipan langsung panjang (menjorok, spasi 1)</td></tr>
+      <tr><td><code>x^2^</code> <code>H~2~O</code></td><td>Pangkat dan indeks</td></tr>
+      <tr><td><code>[rumus: E = mc^2^]</code></td><td>Persamaan bernomor (1.1) di kanan</td></tr>
+      <tr><td><code>[gambar: Diagram alir]</code></td><td>Gambar bernomor (Gambar 3.1). Pakai tombol gambar, tempel, atau seret berkas untuk gambar asli.</td></tr>
       <tr><td><code>[tabel: Data uji]
 | Kolom A | Kolom B |
 | 1 | 2 |</code></td><td>Tabel bernomor, baris pertama jadi judul kolom</td></tr>
@@ -195,9 +216,10 @@ Ketik ## di awal baris untuk membuat subbab."></textarea>
 
 <div class="toast" id="toast"></div>
 
-<script src="js/store.js?v=5"></script>
-<script src="js/formatter.js?v=5"></script>
-<script src="js/workspace.js?v=5"></script>
+<script src="js/store.js?v=6"></script>
+<script src="js/formatter.js?v=6"></script>
+<script src="js/toolbar.js?v=6"></script>
+<script src="js/workspace.js?v=6"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

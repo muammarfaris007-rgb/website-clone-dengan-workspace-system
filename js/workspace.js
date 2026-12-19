@@ -11,6 +11,13 @@ Store.ready(() => {
   }
 
   const editor = $('#editor');
+
+  // buang gambar yang sudah tidak dipakai di teks mana pun (dokumen tetap ringan)
+  if (doc.images) {
+    const text = doc.chapters.map(c => c.body).join('\n');
+    const unused = Object.keys(doc.images).filter(id => !text.includes('| ' + id + ']') && !text.includes('|' + id + ']'));
+    if (unused.length) { unused.forEach(id => delete doc.images[id]); Store.update(doc); }
+  }
   let cur = Math.min(Number(localStorage.getItem('ruangtulis.cur.' + doc.id)) || 0, doc.chapters.length - 1);
   let saveTimer = null, previewTimer = null;
 
@@ -23,15 +30,18 @@ Store.ready(() => {
   }
   function saveNow() {
     clearTimeout(saveTimer); saveTimer = null;
-    Store.update(doc);
-    if (Store.mode !== 'server') setSaveState('saved');
+    const ok = Store.update(doc);
+    if (Store.mode !== 'server') {
+      if (ok === false) setSaveState('error', 'Penyimpanan browser penuh');
+      else setSaveState('saved');
+    }
   }
   function setSaveState(state, message) {
     const el = $('#saveState');
     el.classList.toggle('saving', state === 'saving');
     el.classList.toggle('error', state === 'error');
     el.querySelector('span').textContent = state === 'saving' ? 'Menyimpan…'
-      : state === 'error' ? 'Gagal tersimpan, mencoba lagi…' : (Store.mode === 'server' ? 'Tersimpan di server' : 'Tersimpan');
+      : state === 'error' ? (Store.mode === 'server' ? 'Gagal tersimpan, mencoba lagi…' : 'Penyimpanan browser penuh: kurangi gambar atau pakai server') : (Store.mode === 'server' ? 'Tersimpan di server' : 'Tersimpan');
     el.title = message || '';
   }
   // mode server: status mengikuti jawaban server; bila gagal, coba simpan ulang
@@ -156,52 +166,19 @@ Store.ready(() => {
     $('#readTime').textContent = `± ${Math.max(1, Math.round(t / 250 / 1.0))} halaman`;
   }
 
-  // sisipkan teks di posisi kursor
-  function insertAtCursor(before, after = '', placeholder = '') {
-    const s = editor.selectionStart, e = editor.selectionEnd;
-    const sel = editor.value.slice(s, e) || placeholder;
-    editor.focus();
-    editor.setRangeText(before + sel + after, s, e, 'end');
-    if (!editor.value.slice(s, e).length && placeholder) {
-      editor.setSelectionRange(s + before.length, s + before.length + sel.length);
-    }
-    editor.dispatchEvent(new Event('input'));
-  }
-  function insertBlock(text, selectFrom, selectLen) {
-    const s = editor.selectionStart;
-    const v = editor.value;
-    const lineStart = v.lastIndexOf('\n', s - 1) + 1;
-    const atEmptyLine = v.slice(lineStart, s).trim() === '' && (v[s] === '\n' || s === v.length);
-    const prefix = atEmptyLine ? (lineStart > 0 && v[lineStart - 2] !== '\n' ? '\n' : '') : '\n\n';
-    const block = prefix + text + '\n';
-    editor.focus();
-    editor.setRangeText(block, s, editor.selectionEnd, 'end');
-    if (selectFrom != null) {
-      const at = s + prefix.length + selectFrom;
-      editor.setSelectionRange(at, at + selectLen);
-    }
-    editor.dispatchEvent(new Event('input'));
-  }
-
-  $('#quick').addEventListener('click', e => {
-    const k = e.target.dataset.ins; if (!k) return;
-    if (k === 'h2') insertBlock('## Judul Subbab\n', 3, 12);
-    if (k === 'h3') insertBlock('### Judul Sub-subbab\n', 4, 16);
-    if (k === 'fig') insertBlock('[gambar: Keterangan gambar]', 9, 17);
-    if (k === 'tab') insertBlock('[tabel: Keterangan tabel]\n| No | Kolom 1 | Kolom 2 |\n| 1 | ... | ... |', 8, 16);
-    if (k === 'list') insertBlock('- butir pertama\n- butir kedua', 2, 13);
-    if (k === 'cite') {
-      // pilih sumber di panel referensi (tombol ↵ menyisipkan sitasi)
+  // ---------- Toolbar format ----------
+  const tools = Toolbar.attach({
+    editor, root: $('#toolbar'), getDoc: () => doc, toast,
+    openRefs: () => {
       toast((doc.references || []).length ? 'Klik ↵ pada sumber untuk menyisipkan sitasi' : 'Tambahkan referensi dulu');
       openRefs();
-    }
+    },
+    defaultAlign: () => Store.formatOf(doc).align,
   });
+  function insertAtCursor(text) { tools.insertText(text); }
 
   editor.addEventListener('keydown', e => {
-    const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); insertAtCursor('**', '**', 'teks tebal'); }
-    else if (mod && e.key.toLowerCase() === 'i') { e.preventDefault(); insertAtCursor('*', '*', 'teks miring'); }
-    else if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
       // lanjutkan daftar otomatis
       const s = editor.selectionStart, v = editor.value;
       const line = v.slice(v.lastIndexOf('\n', s - 1) + 1, s);
@@ -404,12 +381,42 @@ Store.ready(() => {
   }
   function exportWord() {
     const css = Formatter.wordCss(Store.formatOf(doc));
+    // gambar diganti rujukan berkas agar Word menampilkannya (format MHTML)
+    const parts = [];
+    const body = Formatter.render(doc).replace(
+      /<img class="f-img" src="data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/=]+)" data-img="([^"]+)"([^>]*)>/g,
+      (all, ext, b64, id, rest) => {
+        const im = (doc.images || {})[id] || {};
+        let w = Math.min(500, im.w || 500), h = im.w ? Math.round(im.h * w / im.w) : 0;
+        if (h > 450) { w = Math.round(w * 450 / h); h = 450; }       // maks. ±12 cm tinggi
+        const loc = `file:///C:/ruangtulis/${id}.${ext === 'jpeg' ? 'jpg' : ext}`;
+        parts.push({ loc, type: 'image/' + ext, b64 });
+        return `<img src="${loc}" width="${w}"${h ? ` height="${h}"` : ''}${rest}>`;
+      });
     const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
       <head><meta charset="utf-8"><title>${escapeHtml(doc.title)}</title>
       <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
-      <style>${css}</style></head><body><div class="Section1">${Formatter.render(doc)}</div></body></html>`;
-    download(new Blob(['\ufeff', html], { type: 'application/msword' }), fileName('doc'));
-    toast('File Word diunduh');
+      <style>${css}</style></head><body><div class="Section1">${body}</div></body></html>`;
+    if (!parts.length) {
+      download(new Blob(['\ufeff', html], { type: 'application/msword' }), fileName('doc'));
+      return toast('File Word diunduh');
+    }
+    const wrap76 = t => t.replace(/.{1,76}/g, '$&\r\n');
+    const utf8b64 = str => {
+      const bytes = new TextEncoder().encode(str);
+      let bin = '';
+      for (let k = 0; k < bytes.length; k += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(k, k + 0x8000));
+      return btoa(bin);
+    };
+    const B = '----=_RuangTulis_' + Date.now().toString(36);
+    let mht = `MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary="${B}"; type="text/html"\r\n\r\n`;
+    mht += `--${B}\r\nContent-Type: text/html; charset="utf-8"\r\nContent-Transfer-Encoding: base64\r\nContent-Location: file:///C:/ruangtulis/dokumen.htm\r\n\r\n${wrap76(utf8b64(html))}\r\n`;
+    parts.forEach(pt => {
+      mht += `--${B}\r\nContent-Type: ${pt.type}\r\nContent-Transfer-Encoding: base64\r\nContent-Location: ${pt.loc}\r\n\r\n${wrap76(pt.b64)}\r\n`;
+    });
+    mht += `--${B}--\r\n`;
+    download(new Blob([mht], { type: 'application/msword' }), fileName('doc'));
+    toast(`File Word diunduh (dengan ${parts.length} gambar)`);
   }
   function exportPdf() {
     const mode = localStorage.getItem('ruangtulis.mode') || 'split';

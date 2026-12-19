@@ -32,7 +32,7 @@ DB_PATH = os.path.join(DATA_DIR, "ruangtulis.db")
 
 SESSION_COOKIE = "rt_session"
 SESSION_DAYS = 14
-MAX_BODY = 8 * 1024 * 1024  # 8 MB (dokumen panjang + logo)
+MAX_BODY = 40 * 1024 * 1024  # 40 MB (dokumen panjang dengan banyak gambar)
 PBKDF2_ROUNDS = 200_000
 
 # Hanya berkas ini yang boleh diambil dari browser (database dan kode server tidak).

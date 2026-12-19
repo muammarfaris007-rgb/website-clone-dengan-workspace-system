@@ -21,7 +21,10 @@ const Formatter = (() => {
   function inline(text, refs, used) {
     let s = escapeHtml(text);
     s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/__(?!\s)(.+?)__/g, '<u>$1</u>');
     s = s.replace(/(^|[^*])\*(?!\s)(.+?)\*/g, '$1<em>$2</em>');
+    s = s.replace(/\^([^\s^]{1,30})\^/g, '<sup>$1</sup>');
+    s = s.replace(/~([^\s~]{1,30})~/g, '<sub>$1</sub>');
     s = s.replace(/(^|\s)_(?!\s)(.+?)_(?=\s|$|[.,;:])/g, '$1<em>$2</em>');
     s = s.replace(/\[@([^\],]+)(?:,\s*([^\]]+))?\]/g, (all, key, page) => {
       const r = refs[key.trim().toLowerCase()];
@@ -32,16 +35,29 @@ const Formatter = (() => {
     return s;
   }
 
-  function renderChapter(ch, idx, refs, used) {
+  const ALIGN_TAG = /^\[(kiri|tengah|rata|kanan)\]\s*/i;
+  const ALIGN_CLASS = { kiri: 'f-left', tengah: 'f-center', rata: 'f-justify', kanan: 'f-right' };
+  const IMG_DATA = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+
+  function renderChapter(ch, idx, refs, used, images = {}) {
     const n = idx + 1;
-    let sub = 0, subsub = 0, fig = 0, tab = 0;
+    let sub = 0, subsub = 0, fig = 0, tab = 0, eq = 0;
     const out = [`<h1 class="f-chapter"><span>BAB ${ROMAN[n] || n}</span><br>${escapeHtml(ch.title.toUpperCase())}</h1>`];
     const lines = (ch.body || '').replace(/\r/g, '').split('\n');
     let para = [], list = null;
 
+    let quote = [];
     const flushPara = () => {
-      if (para.length) out.push(`<p class="f-p">${inline(para.join(' '), refs, used)}</p>`);
+      if (para.length) {
+        // [tengah], [kiri], [rata], [kanan] di awal paragraf mengatur perataan
+        let text = para.join(' '), cls = 'f-p';
+        const m = text.match(ALIGN_TAG);
+        if (m) { text = text.slice(m[0].length); cls += ' ' + ALIGN_CLASS[m[1].toLowerCase()]; }
+        out.push(`<p class="${cls}">${inline(text, refs, used)}</p>`);
+      }
       para = [];
+      if (quote.length) out.push(`<blockquote class="f-quote">${inline(quote.join(' '), refs, used)}</blockquote>`);
+      quote = [];
     };
     const flushList = () => {
       if (list) out.push(`<${list.tag} class="f-list">${list.items.map(i => `<li>${inline(i, refs, used)}</li>`).join('')}</${list.tag}>`);
@@ -63,7 +79,22 @@ const Formatter = (() => {
         out.push(`<h2 class="f-h2">${n}.${sub}&nbsp;&nbsp;${inline(m[1], refs, used)}</h2>`);
       } else if ((m = line.match(/^\[gambar\s*:?\s*([^\]]*)\]/i))) {
         flush(); fig++;
-        out.push(`<div class="f-figure"><div class="f-figbox">[ tempat gambar ]</div><p class="f-caption">Gambar ${n}.${fig} ${inline(m[1] || '', refs, used)}</p></div>`);
+        // [gambar: Keterangan | id-gambar] -> gambar yang diunggah, tanpa id -> kotak tempat gambar
+        let cap = m[1] || '', id = '';
+        const bar = cap.lastIndexOf('|');
+        if (bar >= 0) { id = cap.slice(bar + 1).trim(); cap = cap.slice(0, bar).trim(); }
+        const img = id && images[id];
+        const pic = img && IMG_DATA.test(img.data || '')
+          ? `<img class="f-img" src="${img.data}" data-img="${escapeHtml(id)}" alt="${escapeHtml(cap)}">`
+          : `<div class="f-figbox">${id ? '[ gambar tidak ditemukan ]' : '[ tempat gambar ]'}</div>`;
+        out.push(`<div class="f-figure">${pic}<p class="f-caption">Gambar ${n}.${fig} ${inline(cap, refs, used)}</p></div>`);
+      } else if ((m = line.match(/^\[rumus\s*:?\s*([^\]]*)\]/i))) {
+        flush(); eq++;
+        out.push(`<table class="f-eq"><tr><td class="f-eq-body">${inline(m[1] || '', refs, used)}</td><td class="f-eq-num">(${n}.${eq})</td></tr></table>`);
+      } else if ((m = line.match(/^>\s?(.*)/))) {
+        flushList();
+        if (para.length) { const q = quote; quote = []; flushPara(); quote = q; }
+        quote.push(m[1]);
       } else if ((m = line.match(/^\[tabel\s*:?\s*([^\]]*)\]/i))) {
         flush(); tab++;
         const rows = [];
@@ -90,6 +121,7 @@ const Formatter = (() => {
         list.items.push(m[1]);
       } else {
         flushList();
+        if (quote.length) flushPara();
         para.push(line);
       }
     }
@@ -133,7 +165,7 @@ const Formatter = (() => {
     const parts = [];
     if (withCover && onlyChapter == null) parts.push(cover(doc, institution));
     doc.chapters.forEach((ch, i) => {
-      const html = renderChapter(ch, i, refs, used);
+      const html = renderChapter(ch, i, refs, used, doc.images || {});
       if (onlyChapter == null || onlyChapter === i) parts.push(`<section class="f-page" data-chapter="${i}">${html}</section>`);
     });
     if (onlyChapter == null) {
@@ -204,7 +236,12 @@ const Formatter = (() => {
       .f-cover-title { font-size: ${f.chapterSize}pt; }
       .f-cover-logo { margin: 36pt auto; color: #999; }
       .f-cover-img { width: 4cm; height: auto; margin: 24pt auto; }
-      .cite-missing { background: #ffe9b3; }`;
+      .cite-missing { background: #ffe9b3; }
+      .f-center { text-align: center; text-indent: 0; } .f-left { text-align: left; } .f-right { text-align: right; text-indent: 0; } .f-justify { text-align: justify; }
+      .f-quote { margin: 6pt 1cm 6pt 1cm; line-height: 100%; text-align: justify; }
+      .f-figure { text-align: center; } .f-img { max-width: 14cm; }
+      .f-eq { width: 100%; border-collapse: collapse; margin: 6pt 0; } .f-eq td { border: 0; }
+      .f-eq-body { text-align: center; font-style: italic; } .f-eq-num { text-align: right; width: 2cm; }`;
   }
 
   // ---- Helper form format (dipakai workspace dan admin) ----
