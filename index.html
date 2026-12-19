@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · Ruang Tulis</title>
+<meta name="claude:search" content="Dashboard aplikasi menulis skripsi: daftar dokumen, statistik jumlah kata, progres bab, dan grafik aktivitas menulis. Pengguna membuat dokumen baru dari templat skripsi, proposal, atau laporan kerja praktik.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="logo"><div class="logo-mark">RT</div><div>Ruang Tulis<small>Fokus nulis tanpa ribet format</small></div></div>
+    <a class="nav-item active" href="index.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Dashboard</a>
+    <a class="nav-item" href="#" id="navWorkspace">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Workspace</a>
+    <div class="nav-label">Dokumen terakhir</div>
+    <div id="navDocs"></div>
+    <div class="sidebar-foot">Data tersimpan di browser ini.</div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1 id="greet">Selamat datang</h1>
+        <p>Tulis isinya, biar sistem yang mengatur format skripsimu.</p>
+      </div>
+      <button class="btn btn-primary" id="btnNew">+ Dokumen Baru</button>
+    </div>
+
+    <div class="cards">
+      <div class="card"><div class="stat-label">Total Dokumen</div><div class="stat-value" id="sDocs">0</div><div class="stat-sub">skripsi, proposal, laporan</div></div>
+      <div class="card"><div class="stat-label">Total Kata</div><div class="stat-value" id="sWords">0</div><div class="stat-sub">di semua dokumen</div></div>
+      <div class="card"><div class="stat-label">Ditulis Hari Ini</div><div class="stat-value" id="sToday">0</div><div class="stat-sub">kata</div></div>
+      <div class="card"><div class="stat-label">Progres Rata-rata</div><div class="stat-value" id="sProg">0%</div><div class="stat-sub">kelengkapan bab</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="section-title">Dokumen Saya</div>
+        <div class="doc-list" id="docList"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="card">
+          <div class="section-title">Aktivitas 7 Hari</div>
+          <div class="bars" id="bars"></div>
+        </div>
+        <div class="card">
+          <div class="section-title">Cara Menulis</div>
+          <ul class="tips" style="padding-left:18px;margin:0">
+            <li>Tulis seperti biasa. Paragraf dipisah baris kosong.</li>
+            <li><code>## Judul</code> jadi subbab bernomor otomatis (1.1).</li>
+            <li><code>[gambar: keterangan]</code> jadi Gambar 1.1.</li>
+            <li><code>[@kunci]</code> jadi sitasi, Daftar Pustaka dibuat otomatis.</li>
+            <li>Ekspor ke Word atau PDF dengan format kampus.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-back" id="newModal">
+  <form class="modal" id="newForm">
+    <h2>Dokumen Baru</h2>
+    <p class="sub">Pilih jenis dokumen. Struktur bab disiapkan otomatis.</p>
+    <div class="tpl-grid" id="tplGrid"></div>
+    <div class="field"><label>Judul</label><input name="title" required placeholder="Contoh: Sistem Monitoring Kualitas Air Berbasis IoT"></div>
+    <div class="row">
+      <div class="field"><label>Nama Mahasiswa</label><input name="author"></div>
+      <div class="field"><label>NIM</label><input name="nim"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>Program Studi</label><input name="prodi" placeholder="Teknik Informatika"></div>
+      <div class="field"><label>Tahun</label><input name="year" type="number"></div>
+    </div>
+    <div class="field"><label>Dosen Pembimbing</label><input name="advisor"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn" data-close>Batal</button>
+      <button class="btn btn-primary">Buat &amp; Mulai Menulis</button>
+    </div>
+  </form>
+</div>
+
+<script src="js/store.js"></script>
+<script src="js/dashboard.js"></script>
+</body>
+</html>

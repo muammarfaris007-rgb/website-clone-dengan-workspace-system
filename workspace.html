@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workspace · Ruang Tulis</title>
+<meta name="claude:search" content="Workspace menulis skripsi tanpa ribet format: editor teks polos di kiri, pratinjau halaman A4 berformat akademik di kanan. Penomoran bab, subbab, gambar, tabel, sitasi, dan daftar pustaka dibuat otomatis. Ada mode fokus dan ekspor ke Word atau PDF.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="ws">
+  <header class="ws-top">
+    <a class="btn btn-ghost btn-sm" href="index.html" title="Kembali ke Dashboard">← Dashboard</a>
+    <input class="ws-title" id="docTitle" aria-label="Judul dokumen">
+    <span class="save-state" id="saveState"><i></i><span>Tersimpan</span></span>
+    <div class="spacer"></div>
+    <div class="seg" id="modeSeg">
+      <button data-mode="write">Tulis</button>
+      <button data-mode="split" class="on">Tulis + Pratinjau</button>
+      <button data-mode="preview">Pratinjau</button>
+    </div>
+    <button class="btn btn-sm" id="btnFocus" title="Ctrl+Shift+F">Mode Fokus</button>
+    <button class="btn btn-sm" id="btnRefs">Referensi</button>
+    <button class="btn btn-sm" id="btnInfo">Info Dokumen</button>
+    <button class="btn btn-sm btn-ghost" id="btnHelp" title="Panduan menulis">?</button>
+    <div style="position:relative">
+      <button class="btn btn-sm btn-primary" id="btnExport">Ekspor ▾</button>
+      <div class="card" id="exportMenu" style="display:none;position:absolute;right:0;top:36px;padding:6px;z-index:20;min-width:190px">
+        <button class="btn btn-ghost btn-sm" style="width:100%" data-export="doc">Word (.doc)</button>
+        <button class="btn btn-ghost btn-sm" style="width:100%" data-export="pdf">PDF (cetak)</button>
+        <button class="btn btn-ghost btn-sm" style="width:100%" data-export="txt">Teks polos (.txt)</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="ws-body" id="wsBody">
+    <nav class="outline-pane">
+      <div class="pane-label">Struktur Dokumen <button class="icon-btn" id="addChapter" title="Tambah bab">＋</button></div>
+      <div id="outline"></div>
+      <div class="outline-extra">
+        <div class="pane-label">Daftar Pustaka</div>
+        <div style="padding:0 8px;font-size:12.5px;color:var(--muted)" id="refSummary"></div>
+      </div>
+    </nav>
+
+    <section class="editor-pane">
+      <div class="editor-head">
+        <div class="bab" id="babLabel">BAB I</div>
+        <input id="chTitle" aria-label="Judul bab" placeholder="JUDUL BAB">
+      </div>
+      <div class="quick" id="quick">
+        <button data-ins="h2">+ Subbab</button>
+        <button data-ins="h3">+ Sub-subbab</button>
+        <button data-ins="fig">+ Gambar</button>
+        <button data-ins="tab">+ Tabel</button>
+        <button data-ins="list">+ Daftar</button>
+        <button data-ins="cite">+ Sitasi</button>
+      </div>
+      <div class="editor-wrap" id="editorWrap">
+        <textarea id="editor" spellcheck="true" placeholder="Mulai menulis di sini…
+
+Tidak perlu memikirkan font, margin, atau nomor bab. Cukup tulis isinya.
+Ketik ## di awal baris untuk membuat subbab."></textarea>
+      </div>
+      <div class="editor-foot">
+        <span id="wcChapter">0 kata di bab ini</span>
+        <span id="wcDoc">0 kata total</span>
+        <span id="readTime"></span>
+        <span class="hint">Tersimpan otomatis · Ctrl+B tebal · Ctrl+I miring</span>
+      </div>
+    </section>
+
+    <section class="preview-pane" id="previewPane">
+      <div class="preview-scale" id="preview"></div>
+    </section>
+  </div>
+</div>
+
+<!-- Modal referensi -->
+<div class="modal-back" id="refModal">
+  <div class="modal">
+    <h2>Referensi</h2>
+    <p class="sub">Tambahkan sumber sekali, lalu kutip di teks dengan <code>[@kunci]</code> atau <code>[@kunci, 12]</code> untuk halaman.</p>
+    <div class="ref-list" id="refList"></div>
+    <form id="refForm">
+      <div class="row">
+        <div class="field" style="flex:.6"><label>Kunci</label><input name="key" required placeholder="sugiyono2019"></div>
+        <div class="field" style="flex:.4"><label>Tahun</label><input name="year" placeholder="2019"></div>
+      </div>
+      <div class="field"><label>Penulis (pisahkan dengan ;)</label><input name="author" required placeholder="Sugiyono"></div>
+      <div class="field"><label>Judul</label><input name="title" required></div>
+      <div class="row">
+        <div class="field"><label>Penerbit / Jurnal</label><input name="publisher"></div>
+        <div class="field"><label>URL / DOI</label><input name="url"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" data-close>Tutup</button>
+        <button class="btn btn-primary">Tambah Referensi</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal info dokumen -->
+<div class="modal-back" id="infoModal">
+  <form class="modal" id="infoForm">
+    <h2>Info Dokumen</h2>
+    <p class="sub">Dipakai untuk halaman sampul.</p>
+    <div class="field"><label>Judul</label><input name="title"></div>
+    <div class="row">
+      <div class="field"><label>Nama Mahasiswa</label><input name="author"></div>
+      <div class="field"><label>NIM</label><input name="nim"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>Program Studi</label><input name="prodi"></div>
+      <div class="field"><label>Tahun</label><input name="year"></div>
+    </div>
+    <div class="field"><label>Dosen Pembimbing</label><input name="advisor"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn" data-close>Batal</button>
+      <button class="btn btn-primary">Simpan</button>
+    </div>
+  </form>
+</div>
+
+<!-- Modal panduan -->
+<div class="modal-back" id="helpModal">
+  <div class="modal">
+    <h2>Panduan Menulis</h2>
+    <p class="sub">Tulis teks polos. Format akademik (Times New Roman 12, spasi 1,5, margin 4-3-3-3, penomoran) diatur otomatis.</p>
+    <table class="help-table">
+      <tr><td><code>## Latar Belakang</code></td><td>Subbab bernomor otomatis (1.1)</td></tr>
+      <tr><td><code>### Rincian</code></td><td>Sub-subbab (1.1.1)</td></tr>
+      <tr><td>Baris kosong</td><td>Paragraf baru, rata kiri-kanan, menjorok</td></tr>
+      <tr><td><code>- butir</code> / <code>1. butir</code></td><td>Daftar berpoin / bernomor</td></tr>
+      <tr><td><code>**tebal**</code> <code>*miring*</code></td><td>Huruf tebal / miring (istilah asing)</td></tr>
+      <tr><td><code>[gambar: Diagram alir]</code></td><td>Gambar bernomor (Gambar 3.1)</td></tr>
+      <tr><td><code>[tabel: Data uji]
+| Kolom A | Kolom B |
+| 1 | 2 |</code></td><td>Tabel bernomor, baris pertama jadi judul kolom</td></tr>
+      <tr><td><code>[@sugiyono2019]</code></td><td>Sitasi (Sugiyono, 2019) dan masuk Daftar Pustaka</td></tr>
+    </table>
+    <div class="modal-actions"><button class="btn btn-primary" data-close>Mengerti</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="js/store.js"></script>
+<script src="js/formatter.js"></script>
+<script src="js/workspace.js"></script>
+</body>
+</html>
