@@ -10,6 +10,18 @@ if errorlevel 1 (
   exit /b 1
 )
 
+git remote get-url origin >nul 2>nul
+if errorlevel 1 (
+  echo Folder ini belum terhubung ke GitHub ^(bukan hasil git clone, misalnya dari download ZIP^).
+  echo Sinkron otomatis hanya bisa berjalan di folder hasil git clone. Buka Git Bash lalu jalankan:
+  echo.
+  echo   git clone https://github.com/muammarfaris007-rgb/website-clone-dengan-workspace-system.git
+  echo.
+  echo Lalu jalankan sync.bat dari folder website-clone-dengan-workspace-system yang baru.
+  pause
+  exit /b 1
+)
+
 set "PY="
 py -3 --version >nul 2>nul && set "PY=py -3"
 if not defined PY python --version >nul 2>nul && set "PY=python"
