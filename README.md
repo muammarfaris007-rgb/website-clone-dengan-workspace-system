@@ -13,6 +13,17 @@ python3 -m http.server 8000
 
 lalu buka http://localhost:8000.
 
+## Sinkron otomatis dengan GitHub
+
+Agar setiap perubahan yang di-push ke GitHub langsung tampil di komputer Anda:
+
+- macOS/Linux: `./sync.sh`
+- Windows: klik dua kali `sync.bat`
+
+Skrip ini menjalankan server di http://localhost:8000, mengambil perubahan (`git pull`) tiap 10 detik,
+dan halaman yang terbuka memuat ulang sendiri ketika ada berkas yang berubah.
+Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.html`.
+
 ## Fitur
 
 - **Dashboard** (`index.html`): statistik kata dan progres, daftar dokumen, grafik aktivitas 7 hari,
