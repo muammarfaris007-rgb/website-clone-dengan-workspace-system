@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin · Ruang Tulis</title>
-<meta name="claude:search" content="Halaman admin aplikasi menulis skripsi: mengatur pedoman format (huruf, spasi, margin), mengunci format mahasiswa, menyusun templat bab, dan data sampul seperti nama universitas dan logo. Dilindungi PIN, dengan ekspor dan impor pengaturan.">
-<link rel="stylesheet" href="css/style.css?v=6">
-<link rel="stylesheet" href="css/admin.css?v=6">
+<meta name="claude:search" content="Halaman admin aplikasi surat menyurat: mengatur pedoman format surat (huruf, spasi, margin), jenis surat dan isi bakunya, kop surat dengan logo, daftar pejabat penanda tangan, serta pola dan penghitung nomor surat otomatis. Ada pengelolaan pengguna, ekspor dan impor pengaturan.">
+<link rel="stylesheet" href="css/style.css?v=7">
+<link rel="stylesheet" href="css/admin.css?v=7">
 </head>
 <body>
 <div class="app">
@@ -20,11 +20,13 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Admin</a>
     <div class="nav-label">Pengaturan</div>
     <a class="nav-item sub" href="#format" data-tab-link="format">Pedoman Format</a>
-    <a class="nav-item sub" href="#templat" data-tab-link="templat">Templat Dokumen</a>
-    <a class="nav-item sub" href="#sampul" data-tab-link="sampul">Sampul &amp; Institusi</a>
+    <a class="nav-item sub" href="#templat" data-tab-link="templat">Jenis Surat</a>
+    <a class="nav-item sub" href="#sampul" data-tab-link="sampul">Kop Surat</a>
+    <a class="nav-item sub" href="#pejabat" data-tab-link="pejabat">Penanda Tangan</a>
+    <a class="nav-item sub" href="#nomor" data-tab-link="nomor">Penomoran</a>
     <a class="nav-item sub server-only" href="#pengguna" data-tab-link="pengguna">Pengguna</a>
     <a class="nav-item sub" href="#keamanan" data-tab-link="keamanan">Keamanan &amp; Data</a>
-    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 1.6</div>
+    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 2.0</div>
   </aside>
 
   <main class="main">
@@ -32,7 +34,7 @@
     <section class="login" id="login">
       <form class="card login-card" id="loginForm">
         <h1>Masuk Admin</h1>
-        <p class="sub">Halaman ini untuk mengatur pedoman format, templat, dan sampul yang dipakai semua dokumen.</p>
+        <p class="sub">Halaman ini untuk mengatur pedoman format, jenis surat, kop, penanda tangan, dan penomoran.</p>
         <div class="field"><label for="pin">PIN admin</label><input id="pin" type="password" autocomplete="current-password" required autofocus></div>
         <p class="login-err" id="loginErr" hidden>PIN salah.</p>
         <button class="btn btn-primary" style="width:100%;justify-content:center">Masuk</button>
@@ -44,21 +46,23 @@
       <div class="topbar">
         <div>
           <h1>Admin</h1>
-          <p>Atur sekali, berlaku untuk semua dokumen mahasiswa di aplikasi ini.</p>
+          <p>Atur sekali, berlaku untuk semua surat di aplikasi ini.</p>
         </div>
         <button class="btn" id="btnLogout">Keluar Admin</button>
       </div>
 
       <nav class="tabs" id="tabs">
         <a href="#format" data-tab-link="format">Pedoman Format</a>
-        <a href="#templat" data-tab-link="templat">Templat Dokumen</a>
-        <a href="#sampul" data-tab-link="sampul">Sampul &amp; Institusi</a>
+        <a href="#templat" data-tab-link="templat">Jenis Surat</a>
+        <a href="#sampul" data-tab-link="sampul">Kop Surat</a>
+        <a href="#pejabat" data-tab-link="pejabat">Penanda Tangan</a>
+        <a href="#nomor" data-tab-link="nomor">Penomoran</a>
         <a href="#pengguna" data-tab-link="pengguna" class="server-only">Pengguna</a>
         <a href="#keamanan" data-tab-link="keamanan">Keamanan &amp; Data</a>
       </nav>
 
       <div class="banner" id="migrateBanner" hidden>
-        <div><b>Ada pengaturan admin di browser ini</b> dari sebelum memakai server (pedoman, templat, sampul).</div>
+        <div><b>Ada pengaturan admin di browser ini</b> dari sebelum memakai server (pedoman, jenis surat, kop).</div>
         <button class="btn btn-sm btn-primary" id="btnMigrate">Pindahkan ke server</button>
       </div>
 
@@ -67,8 +71,8 @@
         <div class="card lock-card">
           <label class="switch"><input type="checkbox" id="lockFormat"><span></span></label>
           <div>
-            <b>Kunci format untuk mahasiswa</b>
-            <p id="lockText">Mahasiswa masih bisa mengubah format dokumennya sendiri.</p>
+            <b>Kunci format untuk semua pengguna</b>
+            <p id="lockText">Pengguna masih bisa mengubah format suratnya sendiri.</p>
           </div>
         </div>
 
@@ -80,13 +84,13 @@
 
           <form class="card" id="formatForm">
             <div class="section-title"><span id="formatFormTitle">Ubah pedoman</span></div>
-            <div class="field"><label for="aName">Nama pedoman</label><input id="aName" name="name" required placeholder="Contoh: Pedoman Skripsi FT 2026"></div>
+            <div class="field"><label for="aName">Nama pedoman</label><input id="aName" name="name" required placeholder="Contoh: Tata Naskah Dinas 2026"></div>
             <fieldset class="fmt-group">
               <legend>Huruf</legend>
               <div class="row">
                 <div class="field" style="flex:2"><label for="aFont">Jenis huruf</label><select id="aFont" name="font"></select></div>
                 <div class="field"><label for="aSize">Ukuran isi (pt)</label><input id="aSize" name="size" type="number" min="8" max="16" step="0.5"></div>
-                <div class="field"><label for="aChapterSize">Judul bab (pt)</label><input id="aChapterSize" name="chapterSize" type="number" min="10" max="20" step="0.5"></div>
+                <div class="field"><label for="aChapterSize">Judul naskah (pt)</label><input id="aChapterSize" name="chapterSize" type="number" min="10" max="20" step="0.5"></div>
               </div>
             </fieldset>
             <fieldset class="fmt-group">
@@ -110,7 +114,7 @@
               </div>
             </fieldset>
             <div class="form-actions">
-              <button type="button" class="btn btn-ghost" id="btnApplyAll" title="Timpa format semua dokumen dengan pedoman ini">Terapkan ke semua dokumen</button>
+              <button type="button" class="btn btn-ghost" id="btnApplyAll" title="Timpa format semua surat dengan pedoman ini">Terapkan ke semua surat</button>
               <span class="spacer"></span>
               <button type="button" class="btn" id="btnCancelFormat">Batal</button>
               <button class="btn btn-primary">Simpan Pedoman</button>
@@ -124,45 +128,64 @@
         </div>
       </section>
 
-      <!-- ===== Templat ===== -->
+      <!-- ===== Jenis surat ===== -->
       <section class="tab" data-tab="templat" hidden>
-        <div class="admin-grid two">
+        <div class="admin-grid">
           <div class="card">
-            <div class="section-title">Jenis dokumen <button class="btn btn-sm btn-primary" id="btnNewTpl">+ Templat baru</button></div>
+            <div class="section-title">Jenis surat <button class="btn btn-sm btn-primary" id="btnNewTpl">+ Jenis baru</button></div>
             <div id="tplList"></div>
-            <button class="btn btn-sm btn-ghost" id="btnResetTpl" style="margin-top:10px">Kembalikan templat bawaan</button>
+            <button class="btn btn-sm btn-ghost" id="btnResetTpl" style="margin-top:10px">Kembalikan jenis bawaan</button>
           </div>
           <form class="card" id="tplForm">
-            <div class="section-title"><span id="tplFormTitle">Ubah templat</span></div>
+            <div class="section-title"><span id="tplFormTitle">Ubah jenis surat</span></div>
             <div class="row">
-              <div class="field" style="flex:2"><label for="tLabel">Nama jenis dokumen</label><input id="tLabel" name="label" required placeholder="Contoh: Tugas Akhir D3"></div>
-              <div class="field" style="flex:2"><label for="tDesc">Keterangan singkat</label><input id="tDesc" name="desc" placeholder="BAB I–V lengkap"></div>
+              <div class="field" style="flex:2"><label for="tLabel">Nama jenis surat</label><input id="tLabel" name="label" required placeholder="Contoh: Surat Izin Kegiatan"></div>
+              <div class="field"><label for="tKode">Kode nomor</label><input id="tKode" name="kode" required maxlength="16" pattern="[A-Za-z0-9.\-]{1,16}" title="Huruf, angka, titik, atau strip" placeholder="UND"></div>
             </div>
+            <div class="row">
+              <div class="field" style="flex:2"><label for="tDesc">Keterangan singkat</label><input id="tDesc" name="desc" placeholder="Rapat, acara, kegiatan"></div>
+              <div class="field"><label for="tLayout">Bentuk</label>
+                <select id="tLayout" name="layout"><option value="surat" title="Ada nomor, perihal, Kepada Yth.">Surat dinas</option><option value="naskah" title="Judul di tengah, misalnya Surat Keterangan">Naskah berjudul</option></select></div>
+            </div>
+            <div class="row">
+              <div class="field" data-tl="naskah"><label for="tJudul">Judul naskah</label><input id="tJudul" name="judul" placeholder="SURAT KETERANGAN"></div>
+              <div class="field"><label for="tPerihal">Perihal bawaan</label><input id="tPerihal" name="perihal" placeholder="Undangan Rapat"></div>
+            </div>
+            <div class="field" data-tl="surat"><label for="tKepada">Kepada bawaan</label><textarea id="tKepada" name="kepada" rows="3" spellcheck="false"></textarea></div>
             <div class="field">
-              <label for="tStructure">Struktur bab</label>
-              <textarea id="tStructure" name="structure" rows="14" spellcheck="false"></textarea>
-              <span class="hint-small">Satu baris satu judul. Baris biasa = judul bab. Baris diawali <code>## </code> = subbab di bab tersebut.</span>
+              <label for="tBody">Isi baku</label>
+              <textarea id="tBody" name="body" rows="12"></textarea>
+              <span class="hint-small">Teks awal isi surat. Tulis <code>...</code> di bagian yang harus diisi pengguna. <code>Label : isi</code> jadi rincian sejajar.</span>
             </div>
-            <div class="tpl-outline" id="tplOutline"></div>
             <div class="form-actions">
-              <button type="button" class="btn btn-ghost btn-danger" id="btnDelTpl">Hapus templat</button>
+              <button type="button" class="btn btn-ghost btn-danger" id="btnDelTpl">Hapus jenis</button>
               <span class="spacer"></span>
               <button type="button" class="btn" id="btnCancelTpl">Batal</button>
-              <button class="btn btn-primary">Simpan Templat</button>
+              <button class="btn btn-primary">Simpan Jenis Surat</button>
             </div>
           </form>
+          <div class="card page-preview-card">
+            <div class="section-title">Pratinjau</div>
+            <div class="page-preview" id="tplPreview"></div>
+          </div>
         </div>
       </section>
 
-      <!-- ===== Sampul ===== -->
+      <!-- ===== Kop surat ===== -->
       <section class="tab" data-tab="sampul" hidden>
         <div class="admin-grid two">
           <form class="card" id="instForm">
-            <div class="section-title">Data institusi di halaman sampul</div>
-            <div class="field"><label for="iUniversity">Nama universitas</label><input id="iUniversity" name="university" placeholder="Universitas ..."></div>
-            <div class="field"><label for="iFaculty">Fakultas</label><input id="iFaculty" name="faculty" placeholder="Fakultas Teknik"></div>
+            <div class="section-title">Kop surat</div>
+            <div class="field"><label for="iLines">Nama instansi (satu baris satu tingkat, baris terakhir paling besar)</label>
+              <textarea id="iLines" name="lines" rows="3" placeholder="YAYASAN ...&#10;UNIVERSITAS ...&#10;FAKULTAS TEKNIK"></textarea></div>
+            <div class="field"><label for="iAlamat">Alamat</label><textarea id="iAlamat" name="alamat" rows="2"></textarea></div>
+            <div class="field"><label for="iKontak">Telepon, email, situs</label><input id="iKontak" name="kontak"></div>
+            <div class="row">
+              <div class="field"><label for="iKota">Kota (tempat surat)</label><input id="iKota" name="kota" placeholder="Bekasi"></div>
+              <div class="field"><label for="iInstansi">Kode instansi di nomor</label><input id="iInstansi" name="instansi" maxlength="24" placeholder="FT-UPB"></div>
+            </div>
             <div class="field">
-              <label for="iLogo">Logo kampus (PNG/JPG)</label>
+              <label for="iLogo">Logo (PNG/JPG)</label>
               <div class="logo-row">
                 <div class="logo-box" id="logoBox">Belum ada logo</div>
                 <div>
@@ -171,11 +194,57 @@
                 </div>
               </div>
             </div>
-            <div class="form-actions"><span class="spacer"></span><button class="btn btn-primary">Simpan Sampul</button></div>
+            <div class="form-actions"><span class="spacer"></span><button class="btn btn-primary">Simpan Kop Surat</button></div>
           </form>
           <div class="card page-preview-card">
-            <div class="section-title">Pratinjau sampul</div>
+            <div class="section-title">Pratinjau surat</div>
             <div class="page-preview" id="coverPreview"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Penanda tangan ===== -->
+      <section class="tab" data-tab="pejabat" hidden>
+        <div class="admin-grid two">
+          <div class="card">
+            <div class="section-title">Pejabat penanda tangan <button class="btn btn-sm btn-primary" id="btnNewSigner">+ Tambah</button></div>
+            <p class="muted" style="margin-top:0">Pengguna tinggal memilih dari daftar ini. Nama, jabatan, dan NIP masuk ke blok tanda tangan.</p>
+            <div id="signerList"></div>
+          </div>
+          <form class="card" id="signerForm">
+            <div class="section-title"><span id="signerFormTitle">Ubah penanda tangan</span></div>
+            <div class="field"><label for="sJabatan">Jabatan (boleh lebih dari satu baris)</label><textarea id="sJabatan" name="jabatan" rows="2" required placeholder="Dekan Fakultas Teknik"></textarea></div>
+            <div class="field"><label for="sNama">Nama lengkap dan gelar</label><input id="sNama" name="nama" required></div>
+            <div class="field"><label for="sNip">NIP / NIDN (boleh kosong)</label><input id="sNip" name="nip"></div>
+            <div class="form-actions">
+              <button type="button" class="btn btn-ghost btn-danger" id="btnDelSigner">Hapus</button>
+              <span class="spacer"></span>
+              <button type="button" class="btn" id="btnCancelSigner">Batal</button>
+              <button class="btn btn-primary">Simpan</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ===== Penomoran ===== -->
+      <section class="tab" data-tab="nomor" hidden>
+        <div class="admin-grid two">
+          <form class="card" id="numForm">
+            <div class="section-title">Pola nomor surat</div>
+            <div class="field"><label for="nPattern">Pola</label><input id="nPattern" name="pattern" required spellcheck="false"></div>
+            <div class="row">
+              <div class="field"><label for="nDigits">Jumlah digit nomor urut</label>
+                <select id="nDigits" name="digits"><option value="1">1 (7)</option><option value="2">2 (07)</option><option value="3">3 (007)</option><option value="4">4 (0007)</option></select></div>
+              <div class="field"><label>Contoh hasil</label><div class="num-sample" id="numSample"></div></div>
+            </div>
+            <p class="hint-small">Kode yang bisa dipakai: <code>{urut}</code> nomor urut, <code>{kode}</code> kode jenis surat, <code>{instansi}</code> kode instansi (tab Kop Surat), <code>{bulan}</code> bulan Romawi, <code>{bln}</code> bulan angka, <code>{tahun}</code>. Nomor urut dimulai dari 1 lagi setiap tahun, terpisah per kode jenis surat.</p>
+            <div class="form-actions"><span class="spacer"></span><button class="btn btn-primary">Simpan Pola</button></div>
+          </form>
+          <div class="card">
+            <div class="section-title"><span>Nomor terakhir <small class="muted" id="counterYear"></small></span></div>
+            <p class="muted" style="margin-top:0">Ubah bila sudah ada surat yang dinomori di luar aplikasi ini. Surat berikutnya memakai angka ini + 1.</p>
+            <div id="counterList"><p class="muted">Memuat…</p></div>
+            <div class="form-actions"><span class="spacer"></span><button class="btn btn-primary" id="btnSaveCounters">Simpan Nomor Terakhir</button></div>
           </div>
         </div>
       </section>
@@ -184,7 +253,7 @@
       <section class="tab" data-tab="pengguna" hidden>
         <div class="card">
           <div class="section-title"><span>Pengguna <small class="muted" id="userCount"></small></span>
-            <span class="btn-row" style="margin:0"><input id="userSearch" class="search" type="search" placeholder="Cari nama, NIM…" aria-label="Cari pengguna">
+            <span class="btn-row" style="margin:0"><input id="userSearch" class="search" type="search" placeholder="Cari nama, NIP…" aria-label="Cari pengguna">
             <button class="btn btn-sm btn-primary" id="btnNewUser">+ Tambah pengguna</button></span></div>
           <div id="userList"><p class="muted">Memuat…</p></div>
         </div>
@@ -203,8 +272,8 @@
             </form>
             <div class="card lock-card">
               <label class="switch"><input type="checkbox" id="allowRegistration"><span></span></label>
-              <div><b>Mahasiswa boleh mendaftar sendiri</b>
-                <p>Bila dimatikan, akun mahasiswa hanya bisa dibuat admin di tab Pengguna.</p></div>
+              <div><b>Staf boleh mendaftar sendiri</b>
+                <p>Bila dimatikan, akun staf hanya bisa dibuat admin di tab Pengguna.</p></div>
             </div>
           </div>
           <form class="card local-only" id="pinForm">
@@ -246,15 +315,15 @@
 <div class="modal-back" id="userModal">
   <form class="modal" id="userForm">
     <h2 id="userModalTitle">Tambah pengguna</h2>
-    <p class="sub">Data nama, NIM, dan prodi dipakai untuk sampul dokumen.</p>
+    <p class="sub">Nama, NIP, dan unit kerja untuk mengenali pemilik surat.</p>
     <div class="row">
       <div class="field"><label for="uUser">Nama pengguna</label><input id="uUser" name="username" required autocapitalize="none" pattern="[a-z0-9._\-]{3,32}" title="3–32 karakter: huruf kecil, angka, titik, garis bawah, atau strip"></div>
-      <div class="field"><label for="uRole">Peran</label><select id="uRole" name="role"><option value="mahasiswa">Mahasiswa</option><option value="admin">Admin</option></select></div>
+      <div class="field"><label for="uRole">Peran</label><select id="uRole" name="role"><option value="mahasiswa">Staf</option><option value="admin">Admin</option></select></div>
     </div>
     <div class="field"><label for="uName">Nama lengkap</label><input id="uName" name="name"></div>
     <div class="row">
-      <div class="field"><label for="uNim">NIM</label><input id="uNim" name="nim"></div>
-      <div class="field"><label for="uProdi">Program studi</label><input id="uProdi" name="prodi"></div>
+      <div class="field"><label for="uNim">NIP</label><input id="uNim" name="nim"></div>
+      <div class="field"><label for="uProdi">Unit kerja</label><input id="uProdi" name="prodi"></div>
     </div>
     <div class="field"><label for="uPass" id="userPassLabel">Kata sandi</label><input id="uPass" name="password" type="password" autocomplete="new-password" minlength="6"></div>
     <div class="modal-actions">
@@ -267,9 +336,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/store.js?v=6"></script>
-<script src="js/formatter.js?v=6"></script>
-<script src="js/admin.js?v=6"></script>
+<script src="js/store.js?v=7"></script>
+<script src="js/formatter.js?v=7"></script>
+<script src="js/admin.js?v=7"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

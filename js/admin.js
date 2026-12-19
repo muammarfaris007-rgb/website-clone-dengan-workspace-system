@@ -56,24 +56,32 @@ Store.ready(() => {
   };
 
   // ---------- Tab (berdasarkan #hash) ----------
-  const TABS = Store.mode === 'server' ? ['format', 'templat', 'sampul', 'pengguna', 'keamanan'] : ['format', 'templat', 'sampul', 'keamanan'];
+  const TABS = ['format', 'templat', 'sampul', 'pejabat', 'nomor'].concat(Store.mode === 'server' ? ['pengguna', 'keamanan'] : ['keamanan']);
   function route() {
     const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'format';
     $$('.tab').forEach(t => { t.hidden = t.dataset.tab !== tab; });
     $$('[data-tab-link]').forEach(a => a.classList.toggle('on', a.dataset.tabLink === tab));
     if (tab === 'format') renderFormatPreview();
+    if (tab === 'templat') renderTplPreview();
     if (tab === 'sampul') renderCoverPreview();
+    if (tab === 'nomor') { renderNumSample(); loadCounters(); }
     if (tab === 'pengguna') loadUsers();
   }
   window.addEventListener('hashchange', route);
 
   // Pratinjau halaman A4 yang diperkecil agar muat di kartu
   const SAMPLE_DOC = {
-    title: 'Sistem Monitoring Kualitas Air Berbasis IoT', typeLabel: 'Skripsi',
-    author: 'Nama Mahasiswa', nim: '2021000001', prodi: 'Teknik Informatika', advisor: 'Nama Dosen Pembimbing',
-    year: String(new Date().getFullYear()), references: [],
-    chapters: [{ title: 'PENDAHULUAN', body: '## Latar Belakang\n\nKualitas air merupakan faktor penting bagi kesehatan masyarakat. Pemantauan secara manual membutuhkan waktu dan biaya yang besar, sehingga diperlukan sistem yang bekerja otomatis dan terus-menerus.\n\nPenelitian ini mengusulkan sistem pemantauan berbasis sensor yang mengirim data secara berkala ke server untuk dianalisis.\n\n## Rumusan Masalah\n\n1. Bagaimana merancang sistem pemantauan kualitas air?\n2. Seberapa akurat hasil pengukuran sensor?\n\n## Tujuan Penelitian\n\nMerancang dan menguji sistem pemantauan kualitas air yang murah dan mudah dipasang.' }],
+    kind: 'surat', layout: 'surat', typeLabel: 'Surat Undangan', kode: 'UND', nomor: '007/UND/INST/XII/2026',
+    tanggal: Formatter.todayIso(), tempat: '', sifat: 'Biasa', lampiran: '-', perihal: 'Undangan Rapat Koordinasi',
+    kepada: 'Bapak/Ibu Dosen dan Tenaga Kependidikan\ndi\nTempat', tembusan: 'Arsip', showKop: true,
+    ttd: { jabatan: 'Dekan', nama: 'Nama Pejabat, S.T., M.T.', nip: '198001012005011001' },
+    body: 'Dengan hormat,\n\nSehubungan dengan berakhirnya semester ganjil, kami mengundang Bapak/Ibu untuk hadir pada rapat koordinasi yang akan dilaksanakan pada:\n\nHari/Tanggal : Senin, 4 Januari 2027\nWaktu : 09.00 WIB s.d. selesai\nTempat : Ruang Rapat Lantai 2\nAcara : Evaluasi kegiatan akademik\n\nMengingat pentingnya acara tersebut, kami mengharapkan kehadiran Bapak/Ibu tepat pada waktunya. Atas perhatian dan kehadirannya, kami ucapkan terima kasih.',
   };
+  function sampleDoc(extra) {
+    const sig = S.signers[0];
+    return { ...SAMPLE_DOC, tempat: S.kop.kota, ttd: sig ? { jabatan: sig.jabatan, nama: sig.nama, nip: sig.nip } : SAMPLE_DOC.ttd,
+      nomor: Formatter.nomor(S.numbering.pattern, { urut: 7, kode: 'UND', instansi: S.kop.instansi, iso: Formatter.todayIso(), digits: Number(S.numbering.digits) || 3 }), ...extra };
+  }
   function renderPage(target, html, f) {
     const box = $(target);
     box.innerHTML = `<div class="scaler">${html}</div>`;
@@ -96,13 +104,13 @@ Store.ready(() => {
     $('.lock-card').classList.toggle('on', !!S.lockFormat);
     const def = S.formats.find(f => f.id === S.defaultFormatId);
     $('#lockText').innerHTML = S.lockFormat
-      ? `Semua dokumen memakai pedoman <b>${escapeHtml(def ? def.name : '')}</b>. Mahasiswa tidak bisa mengubah format.`
-      : 'Mahasiswa masih bisa mengubah format dokumennya sendiri. Pedoman berlabel <b>Standar</b> dipakai untuk dokumen baru.';
+      ? `Semua surat memakai pedoman <b>${escapeHtml(def ? def.name : '')}</b>. Pengguna tidak bisa mengubah format.`
+      : 'Pengguna masih bisa mengubah format suratnya sendiri. Pedoman berlabel <b>Standar</b> dipakai untuk surat baru.';
 
     $('#formatList').innerHTML = S.formats.map(f => `
       <div class="item ${f.id === selFormat && !editingNewFormat ? 'sel' : ''}" data-fid="${escapeHtml(f.id)}">
         <div class="grow"><b>${escapeHtml(f.name)}</b><small>${escapeHtml(Formatter.describe(f))}</small></div>
-        ${f.id === S.defaultFormatId ? '<span class="badge">Standar</span>' : `<button type="button" class="btn btn-sm" data-act="default" title="Pakai untuk dokumen baru">Jadikan standar</button>`}
+        ${f.id === S.defaultFormatId ? '<span class="badge">Standar</span>' : `<button type="button" class="btn btn-sm" data-act="default" title="Pakai untuk surat baru">Jadikan standar</button>`}
         <span class="item-actions"><button type="button" class="icon-btn" data-act="dup" title="Duplikat">⧉</button>
         <button type="button" class="icon-btn" data-act="del" title="Hapus">✕</button></span>
       </div>`).join('');
@@ -120,7 +128,7 @@ Store.ready(() => {
   function renderFormatPreview() {
     if ($('[data-tab="format"]').hidden) return;
     const f = Formatter.readForm(fForm, Store.defaultFormat());
-    renderPage('#formatPreview', Formatter.render(SAMPLE_DOC, { withCover: false }), f);
+    renderPage('#formatPreview', Formatter.render(sampleDoc(), { settings: S }), f);
   }
   fForm.addEventListener('input', renderFormatPreview);
   fForm.addEventListener('change', renderFormatPreview);
@@ -130,13 +138,13 @@ Store.ready(() => {
     const id = item.dataset.fid;
     const act = e.target.closest('[data-act]')?.dataset.act;
     const f = S.formats.find(x => x.id === id);
-    if (act === 'default') { S.defaultFormatId = id; save(`"${f.name}" jadi standar dokumen baru`); }
+    if (act === 'default') { S.defaultFormatId = id; save(`"${f.name}" jadi standar surat baru`); }
     else if (act === 'dup') {
       const copy = { ...f, id: Store.uid(), name: f.name + ' (salinan)' };
       S.formats.push(copy); selFormat = copy.id; editingNewFormat = false; save('Pedoman diduplikat');
     } else if (act === 'del') {
       if (S.formats.length === 1) return toast('Minimal harus ada satu pedoman');
-      if (!(await askConfirm(`Hapus pedoman "${f.name}"? Dokumen yang sudah ada tidak berubah.`))) return;
+      if (!(await askConfirm(`Hapus pedoman "${f.name}"? Surat yang sudah ada tidak berubah.`))) return;
       S.formats = S.formats.filter(x => x.id !== id);
       if (S.defaultFormatId === id) S.defaultFormatId = S.formats[0].id;
       if (selFormat === id) selFormat = S.defaultFormatId;
@@ -157,73 +165,65 @@ Store.ready(() => {
     } else {
       const i = S.formats.findIndex(x => x.id === selFormat);
       S.formats[i] = { ...f, id: selFormat };
-      save(S.lockFormat && selFormat === S.defaultFormatId ? 'Disimpan. Semua dokumen langsung memakai format ini.' : 'Pedoman disimpan');
+      save(S.lockFormat && selFormat === S.defaultFormatId ? 'Disimpan. Semua surat langsung memakai format ini.' : 'Pedoman disimpan');
     }
     renderFormats(); loadFormatForm();
   };
   $('#btnApplyAll').onclick = async () => {
     const f = currentFormat(); if (!f) return;
     if (SERVER) {
-      if (!(await askConfirm(`Timpa format SEMUA dokumen milik semua pengguna dengan pedoman "${f.name}"? Isi tulisan tidak berubah.`, 'Terapkan'))) return;
-      try { const n = await Store.applyFormatToAll(Store.pickFormat(f)); toast(`Format ${n} dokumen diperbarui`); }
+      if (!(await askConfirm(`Timpa format SEMUA surat milik semua pengguna dengan pedoman "${f.name}"? Isi surat tidak berubah.`, 'Terapkan'))) return;
+      try { const n = await Store.applyFormatToAll(Store.pickFormat(f)); toast(`Format ${n} surat diperbarui`); }
       catch (e) { toast('Gagal: ' + e.message); }
       return;
     }
     const n = Store.all().length;
-    if (!n) return toast('Belum ada dokumen');
-    if (!(await askConfirm(`Timpa format ${n} dokumen dengan pedoman "${f.name}"? Isi tulisan tidak berubah.`, 'Terapkan'))) return;
+    if (!n) return toast('Belum ada surat');
+    if (!(await askConfirm(`Timpa format ${n} surat dengan pedoman "${f.name}"? Isi surat tidak berubah.`, 'Terapkan'))) return;
     Store.applyFormatToAll(Store.pickFormat(f));
-    toast(`Format ${n} dokumen diperbarui`);
+    toast(`Format ${n} surat diperbarui`);
   };
   $('#lockFormat').onchange = e => {
     S.lockFormat = e.target.checked;
-    save(S.lockFormat ? 'Format dikunci untuk mahasiswa' : 'Kunci format dibuka');
+    save(S.lockFormat ? 'Format dikunci untuk semua pengguna' : 'Kunci format dibuka');
     renderFormats();
   };
 
-  // ---------- Templat ----------
+  // ---------- Jenis surat ----------
   const tForm = $('#tplForm');
-  function tplToText(t) {
-    return t.chapters.map(c => {
-      const subs = (c.body || '').split('\n').filter(l => /^#{2,3}\s+/.test(l)).map(l => l.trim());
-      return [c.title, ...subs].join('\n');
-    }).join('\n\n');
+  function slug(s) { return (s || 'jenis').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'jenis'; }
+  function tplDraft() {
+    const e = tForm.elements;
+    return { label: e.label.value.trim(), kode: e.kode.value.trim().toUpperCase(), desc: e.desc.value.trim(), layout: e.layout.value,
+      judul: e.judul.value.trim().toUpperCase(), perihal: e.perihal.value.trim(), kepada: e.kepada.value, body: e.body.value };
   }
-  function textToChapters(text) {
-    const chapters = [];
-    text.split('\n').map(l => l.trim()).filter(Boolean).forEach(l => {
-      if (/^#{2,3}\s+/.test(l)) {
-        if (!chapters.length) chapters.push({ title: 'BAB BARU', subs: [] });
-        chapters[chapters.length - 1].subs.push(l.replace(/^(#{2,3})\s+/, '$1 '));
-      } else chapters.push({ title: l.toUpperCase(), subs: [] });
-    });
-    return chapters.map(c => ({ title: c.title, body: c.subs.length ? c.subs.join('\n\n\n') + '\n\n' : '' }));
-  }
-  function slug(s) { return (s || 'templat').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'templat'; }
-
   function renderTpls() {
     $('#tplList').innerHTML = S.templates.map(t => `
       <div class="item ${t.key === selTpl && !editingNewTpl ? 'sel' : ''}" data-tkey="${escapeHtml(t.key)}">
-        <div class="grow"><b>${escapeHtml(t.label)}</b><small>${t.chapters.length} bab${t.desc ? ' · ' + escapeHtml(t.desc) : ''}</small></div>
+        <div class="grow"><b>${escapeHtml(t.label)}</b><small>${escapeHtml(t.kode)} · ${t.layout === 'naskah' ? 'naskah berjudul' : 'surat dinas'}${t.desc ? ' · ' + escapeHtml(t.desc) : ''}</small></div>
       </div>`).join('');
   }
+  function syncTplLayout() {
+    const lay = tForm.elements.layout.value;
+    tForm.querySelectorAll('[data-tl]').forEach(el => { el.hidden = el.dataset.tl !== lay; });
+  }
   function loadTplForm() {
-    const t = editingNewTpl ? { label: '', desc: '', chapters: [{ title: 'PENDAHULUAN', body: '## Latar Belakang\n\n' }] } : S.templates.find(x => x.key === selTpl);
+    const t = editingNewTpl ? { label: '', kode: '', desc: '', layout: 'surat', judul: '', perihal: '', kepada: 'Bapak/Ibu ...\ndi\nTempat', body: 'Dengan hormat,\n\n...\n\nDemikian surat ini kami sampaikan. Atas perhatiannya, kami ucapkan terima kasih.' } : S.templates.find(x => x.key === selTpl);
     if (!t) return;
-    $('#tplFormTitle').textContent = editingNewTpl ? 'Templat baru' : 'Ubah templat';
-    tForm.elements.label.value = t.label;
-    tForm.elements.desc.value = t.desc || '';
-    tForm.elements.structure.value = tplToText(t);
+    $('#tplFormTitle').textContent = editingNewTpl ? 'Jenis surat baru' : 'Ubah jenis surat';
+    ['label', 'kode', 'desc', 'layout', 'judul', 'perihal', 'kepada', 'body'].forEach(k => { tForm.elements[k].value = t[k] || ''; });
     $('#btnDelTpl').hidden = editingNewTpl;
-    renderTplOutline();
+    syncTplLayout(); renderTplPreview();
   }
-  function renderTplOutline() {
-    const ch = textToChapters(tForm.elements.structure.value);
-    $('#tplOutline').innerHTML = ch.length
-      ? 'Hasil: ' + ch.map((c, i) => `<b>BAB ${Formatter.ROMAN[i + 1] || i + 1}</b> ${escapeHtml(c.title)}`).join(' · ')
-      : 'Belum ada bab.';
+  function renderTplPreview() {
+    if ($('[data-tab="templat"]').hidden) return;
+    const t = tplDraft();
+    const doc = sampleDoc({ layout: t.layout, typeLabel: t.label, judul: t.judul || t.label, perihal: t.perihal, kepada: t.kepada, body: t.body,
+      nomor: Formatter.nomor(S.numbering.pattern, { urut: 1, kode: t.kode || 'UM', instansi: S.kop.instansi, iso: Formatter.todayIso(), digits: Number(S.numbering.digits) || 3 }) });
+    renderPage('#tplPreview', Formatter.render(doc, { settings: S }), Store.defaultFormat());
   }
-  tForm.elements.structure.addEventListener('input', renderTplOutline);
+  tForm.addEventListener('input', renderTplPreview);
+  tForm.elements.layout.addEventListener('change', () => { syncTplLayout(); renderTplPreview(); });
   $('#tplList').onclick = e => {
     const it = e.target.closest('[data-tkey]'); if (!it) return;
     selTpl = it.dataset.tkey; editingNewTpl = false; renderTpls(); loadTplForm();
@@ -232,57 +232,53 @@ Store.ready(() => {
   $('#btnCancelTpl').onclick = () => { editingNewTpl = false; renderTpls(); loadTplForm(); };
   tForm.onsubmit = e => {
     e.preventDefault();
-    const label = tForm.elements.label.value.trim();
-    const chapters = textToChapters(tForm.elements.structure.value);
-    if (!chapters.length) return toast('Isi minimal satu judul bab');
-    const data = { label, desc: tForm.elements.desc.value.trim(), chapters };
+    const data = tplDraft();
+    if (!/^[A-Za-z0-9.\-]{1,16}$/.test(data.kode)) return toast('Kode nomor: huruf, angka, titik, atau strip (maks. 16)');
     if (editingNewTpl) {
-      let key = slug(label); while (S.templates.some(t => t.key === key)) key += '-2';
+      let key = slug(data.label); while (S.templates.some(t => t.key === key)) key += '-2';
       S.templates.push({ key, ...data }); selTpl = key; editingNewTpl = false;
     } else {
       const i = S.templates.findIndex(t => t.key === selTpl);
       S.templates[i] = { key: selTpl, ...data };
     }
-    save('Templat disimpan. Berlaku untuk dokumen baru.');
+    save('Jenis surat disimpan. Berlaku untuk surat baru.');
     renderTpls(); loadTplForm();
   };
   $('#btnDelTpl').onclick = async () => {
-    if (S.templates.length === 1) return toast('Minimal harus ada satu templat');
+    if (S.templates.length === 1) return toast('Minimal harus ada satu jenis surat');
     const t = S.templates.find(x => x.key === selTpl);
-    if (!(await askConfirm(`Hapus templat "${t.label}"? Dokumen yang sudah dibuat tidak berubah.`))) return;
+    if (!(await askConfirm(`Hapus jenis "${t.label}"? Surat yang sudah dibuat tidak berubah.`))) return;
     S.templates = S.templates.filter(x => x.key !== selTpl);
-    selTpl = S.templates[0].key; save('Templat dihapus'); renderTpls(); loadTplForm();
+    selTpl = S.templates[0].key; save('Jenis surat dihapus'); renderTpls(); loadTplForm();
   };
   $('#btnResetTpl').onclick = async () => {
-    if (!(await askConfirm('Kembalikan semua templat ke bawaan? Templat buatan sendiri akan hilang.', 'Kembalikan'))) return;
+    if (!(await askConfirm('Kembalikan semua jenis surat ke bawaan? Jenis buatan sendiri akan hilang.', 'Kembalikan'))) return;
     S.templates = Store.builtinTemplates(); selTpl = S.templates[0].key; editingNewTpl = false;
-    save('Templat dikembalikan ke bawaan'); renderTpls(); loadTplForm();
+    save('Jenis surat dikembalikan ke bawaan'); renderTpls(); loadTplForm();
   };
 
-  // ---------- Sampul & institusi ----------
+  // ---------- Kop surat ----------
   const iForm = $('#instForm');
   let pendingLogo = null; // null = tidak berubah
+  const KOP_FIELDS = ['lines', 'alamat', 'kontak', 'kota', 'instansi'];
   function loadInst() {
-    iForm.elements.university.value = S.institution.university || '';
-    iForm.elements.faculty.value = S.institution.faculty || '';
+    KOP_FIELDS.forEach(k => { iForm.elements[k].value = S.kop[k] || ''; });
     pendingLogo = null;
-    showLogo(S.institution.logo);
+    showLogo(S.kop.logo);
   }
   function showLogo(src) {
     $('#logoBox').innerHTML = src ? `<img src="${src}" alt="Logo">` : 'Belum ada logo';
   }
-  function instDraft() {
-    return {
-      university: iForm.elements.university.value.trim(),
-      faculty: iForm.elements.faculty.value.trim(),
-      logo: pendingLogo !== null ? pendingLogo : S.institution.logo,
-    };
+  function kopDraft() {
+    const k = {};
+    KOP_FIELDS.forEach(f => { k[f] = iForm.elements[f].value.trim(); });
+    k.logo = pendingLogo !== null ? pendingLogo : S.kop.logo;
+    return k;
   }
   function renderCoverPreview() {
     if ($('[data-tab="sampul"]').hidden) return;
-    // pakai data draf supaya perubahan langsung terlihat sebelum disimpan
-    const one = { ...SAMPLE_DOC, chapters: [] };
-    renderPage('#coverPreview', Formatter.render(one, { institution: instDraft() }), Store.defaultFormat());
+    const kop = kopDraft();
+    renderPage('#coverPreview', Formatter.render(sampleDoc({ tempat: kop.kota }), { settings: { ...S, kop } }), Store.defaultFormat());
   }
   iForm.addEventListener('input', renderCoverPreview);
   $('#iLogo').onchange = e => {
@@ -290,7 +286,6 @@ Store.ready(() => {
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return toast('Gunakan gambar PNG, JPG, atau WebP');
     const img = new Image();
     img.onload = () => {
-      // perkecil agar muat di penyimpanan browser
       const max = 400, r = Math.min(1, max / Math.max(img.width, img.height));
       const c = document.createElement('canvas');
       c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
@@ -305,9 +300,86 @@ Store.ready(() => {
   $('#btnRemoveLogo').onclick = () => { pendingLogo = ''; $('#iLogo').value = ''; showLogo(''); renderCoverPreview(); };
   iForm.onsubmit = e => {
     e.preventDefault();
-    S.institution = instDraft();
-    save('Data sampul disimpan');
+    S.kop = kopDraft();
+    save('Kop surat disimpan');
     loadInst(); renderCoverPreview();
+  };
+
+  // ---------- Penanda tangan ----------
+  const sForm = $('#signerForm');
+  let selSigner = S.signers[0] ? S.signers[0].id : null, editingNewSigner = !S.signers.length;
+  function renderSigners() {
+    $('#signerList').innerHTML = S.signers.length ? S.signers.map((x, i) => `
+      <div class="item ${x.id === selSigner && !editingNewSigner ? 'sel' : ''}" data-sid="${escapeHtml(x.id)}">
+        <div class="grow"><b>${escapeHtml(x.nama || '-')}</b><small>${escapeHtml(x.jabatan.replace(/\n/g, ' '))}${x.nip ? ' · ' + escapeHtml(x.nip) : ''}</small></div>
+        <span class="item-actions"><button type="button" class="icon-btn" data-act="up" data-i="${i}" title="Naikkan">↑</button></span>
+      </div>`).join('') : '<p class="muted">Belum ada penanda tangan.</p>';
+  }
+  function loadSignerForm() {
+    const x = editingNewSigner ? { jabatan: '', nama: '', nip: '' } : S.signers.find(y => y.id === selSigner);
+    if (!x) { editingNewSigner = true; return loadSignerForm(); }
+    $('#signerFormTitle').textContent = editingNewSigner ? 'Penanda tangan baru' : 'Ubah penanda tangan';
+    ['jabatan', 'nama', 'nip'].forEach(k => { sForm.elements[k].value = x[k] || ''; });
+    $('#btnDelSigner').hidden = editingNewSigner;
+  }
+  $('#signerList').onclick = e => {
+    const up = e.target.closest('[data-act="up"]');
+    if (up) {
+      const i = +up.dataset.i; if (i > 0) { [S.signers[i - 1], S.signers[i]] = [S.signers[i], S.signers[i - 1]]; save('Urutan diubah'); }
+      return renderSigners();
+    }
+    const it = e.target.closest('[data-sid]'); if (!it) return;
+    selSigner = it.dataset.sid; editingNewSigner = false; renderSigners(); loadSignerForm();
+  };
+  $('#btnNewSigner').onclick = () => { editingNewSigner = true; renderSigners(); loadSignerForm(); sForm.elements.jabatan.focus(); };
+  $('#btnCancelSigner').onclick = () => { editingNewSigner = !S.signers.length; renderSigners(); loadSignerForm(); };
+  sForm.onsubmit = e => {
+    e.preventDefault();
+    const data = { jabatan: sForm.elements.jabatan.value.trim(), nama: sForm.elements.nama.value.trim(), nip: sForm.elements.nip.value.trim() };
+    if (editingNewSigner) { const id = Store.uid(); S.signers.push({ id, ...data }); selSigner = id; editingNewSigner = false; }
+    else { const i = S.signers.findIndex(y => y.id === selSigner); S.signers[i] = { id: selSigner, ...data }; }
+    save('Penanda tangan disimpan'); renderSigners(); loadSignerForm();
+  };
+  $('#btnDelSigner').onclick = async () => {
+    const x = S.signers.find(y => y.id === selSigner); if (!x) return;
+    if (!(await askConfirm(`Hapus ${x.nama} dari daftar penanda tangan? Surat yang sudah dibuat tidak berubah.`))) return;
+    S.signers = S.signers.filter(y => y.id !== selSigner);
+    selSigner = S.signers[0] ? S.signers[0].id : null; editingNewSigner = !S.signers.length;
+    save('Penanda tangan dihapus'); renderSigners(); loadSignerForm();
+  };
+
+  // ---------- Penomoran ----------
+  const nForm = $('#numForm');
+  function loadNum() { nForm.elements.pattern.value = S.numbering.pattern; nForm.elements.digits.value = String(S.numbering.digits || 3); renderNumSample(); }
+  function renderNumSample() {
+    const t = S.templates[0] || { kode: 'UND' };
+    $('#numSample').textContent = Formatter.nomor(nForm.elements.pattern.value, { urut: 7, kode: t.kode, instansi: S.kop.instansi, iso: Formatter.todayIso(), digits: +nForm.elements.digits.value });
+  }
+  nForm.addEventListener('input', renderNumSample);
+  nForm.addEventListener('change', renderNumSample);
+  nForm.onsubmit = e => {
+    e.preventDefault();
+    const pattern = nForm.elements.pattern.value.trim();
+    if (!pattern.includes('{urut}')) return toast('Pola harus memuat {urut}');
+    S.numbering = { pattern, digits: +nForm.elements.digits.value || 3 };
+    save('Pola nomor disimpan');
+  };
+  let counters = {};
+  const year = new Date().getFullYear();
+  async function loadCounters() {
+    try { counters = await Store.getCounters(); } catch (e) { $('#counterList').innerHTML = `<p class="muted">Gagal memuat: ${escapeHtml(e.message)}</p>`; return; }
+    $('#counterYear').textContent = 'tahun ' + year;
+    const kodes = [...new Set(S.templates.map(t => t.kode).concat(Object.keys(counters).filter(k => k.endsWith('|' + year)).map(k => k.split('|')[0])))];
+    $('#counterList').innerHTML = `<table class="user-table"><thead><tr><th>Kode</th><th>Jenis surat</th><th style="width:120px">Nomor terakhir</th></tr></thead><tbody>
+      ${kodes.map(k => `<tr><td><b>${escapeHtml(k)}</b></td><td>${escapeHtml(S.templates.filter(t => t.kode === k).map(t => t.label).join(', ') || '-')}</td>
+        <td><input class="counter-input" type="number" min="0" step="1" data-kode="${escapeHtml(k)}" value="${Number(counters[k + '|' + year]) || 0}"></td></tr>`).join('')}
+      </tbody></table>`;
+  }
+  $('#btnSaveCounters').onclick = async () => {
+    const next = { ...counters };
+    document.querySelectorAll('.counter-input').forEach(i => { next[i.dataset.kode + '|' + year] = Math.max(0, parseInt(i.value, 10) || 0); });
+    try { await Store.setCounters(next); counters = next; toast('Nomor terakhir disimpan'); }
+    catch (e) { toast('Gagal: ' + e.message); }
   };
 
   // ---------- Keamanan & data ----------
@@ -342,21 +414,22 @@ Store.ready(() => {
   $('#btnImport').onclick = async () => {
     let data;
     try { data = JSON.parse($('#importText').value); } catch { return toast('Teks pengaturan tidak valid'); }
-    if (!data || typeof data !== 'object' || (!data.formats && !data.templates && !data.institution)) return toast('Ini bukan berkas pengaturan Ruang Tulis');
+    if (!data || typeof data !== 'object' || (!data.formats && !data.templates && !data.kop)) return toast('Ini bukan berkas pengaturan Ruang Tulis');
+    if ((data.version || 1) < 2) return toast('Berkas ini dari versi skripsi (lama) dan tidak cocok untuk surat');
     if (!(await askConfirm('Ganti pengaturan sekarang dengan hasil impor? PIN admin tetap sama.', 'Impor'))) return;
     const keepPin = S.pinHash;
     const next = { ...S };
     if (Array.isArray(data.formats)) next.formats = data.formats;
     if (data.defaultFormatId) next.defaultFormatId = String(data.defaultFormatId);
     if (typeof data.lockFormat === 'boolean') next.lockFormat = data.lockFormat;
-    if (data.institution && typeof data.institution === 'object') next.institution = {
-      university: String(data.institution.university || ''), faculty: String(data.institution.faculty || ''),
-      logo: /^data:image\/(png|jpe?g|gif|webp);base64,/.test(data.institution.logo || '') ? data.institution.logo : '',
+    if (data.kop && typeof data.kop === 'object') next.kop = {
+      lines: String(data.kop.lines || ''), alamat: String(data.kop.alamat || ''), kontak: String(data.kop.kontak || ''),
+      kota: String(data.kop.kota || ''), instansi: String(data.kop.instansi || ''),
+      logo: /^data:image\/(png|jpe?g|gif|webp);base64,/.test(data.kop.logo || '') ? data.kop.logo : '',
     };
-    if (Array.isArray(data.templates)) next.templates = data.templates
-      .filter(t => t && t.key && Array.isArray(t.chapters))
-      .map(t => ({ key: slug(String(t.key)), label: String(t.label || t.key), desc: String(t.desc || ''),
-        chapters: t.chapters.map(c => ({ title: String(c.title || 'BAB'), body: String(c.body || '') })) }));
+    if (Array.isArray(data.templates)) next.templates = data.templates.filter(t => t && t.key).map(t => ({ ...t, key: slug(String(t.key)) }));
+    if (Array.isArray(data.signers)) next.signers = data.signers;
+    if (data.numbering && typeof data.numbering === 'object' && String(data.numbering.pattern || '').includes('{urut}')) next.numbering = data.numbering;
     S = { ...next, pinHash: keepPin };
     save('Pengaturan diimpor');
     S = Store.getSettings();
@@ -365,7 +438,7 @@ Store.ready(() => {
     renderAll();
   };
   $('#btnResetAll').onclick = async () => {
-    if (!(await askConfirm('Kembalikan semua pengaturan admin ke awal? Pedoman, templat, dan sampul buatan sendiri akan hilang. PIN tetap sama.', 'Kembalikan'))) return;
+    if (!(await askConfirm('Kembalikan semua pengaturan admin ke awal? Pedoman, jenis surat, kop, dan penanda tangan buatan sendiri akan hilang. Nomor terakhir tidak berubah. PIN tetap sama.', 'Kembalikan'))) return;
     const keepPin = S.pinHash;
     S = { ...Store.defaultSettings(), pinHash: keepPin };
     save('Pengaturan dikembalikan ke awal');
@@ -383,14 +456,14 @@ Store.ready(() => {
   function renderUsers() {
     const q = ($('#userSearch').value || '').toLowerCase();
     const list = users.filter(u => !q || [u.name, u.username, u.nim, u.prodi].join(' ').toLowerCase().includes(q));
-    $('#userCount').textContent = `${users.filter(u => u.role === 'mahasiswa').length} mahasiswa · ${users.filter(u => u.role === 'admin').length} admin`;
+    $('#userCount').textContent = `${users.filter(u => u.role === 'mahasiswa').length} staf · ${users.filter(u => u.role === 'admin').length} admin`;
     $('#userList').innerHTML = list.length ? `<div class="scroll"><table class="user-table"><thead><tr>
-        <th>Nama</th><th>Nama pengguna</th><th>NIM</th><th>Peran</th><th>Dokumen</th><th>Terakhir menulis</th><th></th></tr></thead><tbody>
+        <th>Nama</th><th>Nama pengguna</th><th>NIP</th><th>Peran</th><th>Surat</th><th>Terakhir menulis</th><th></th></tr></thead><tbody>
       ${list.map(u => `<tr>
         <td><b>${escapeHtml(u.name || '-')}</b>${u.prodi ? `<small>${escapeHtml(u.prodi)}</small>` : ''}</td>
         <td>@${escapeHtml(u.username)}${u.id === Store.user.id ? ' <span class="badge">Anda</span>' : ''}</td>
         <td>${escapeHtml(u.nim || '-')}</td>
-        <td><span class="role ${u.role}">${u.role === 'admin' ? 'Admin' : 'Mahasiswa'}</span></td>
+        <td><span class="role ${u.role}">${u.role === 'admin' ? 'Admin' : 'Staf'}</span></td>
         <td>${u.docs}</td>
         <td>${u.lastEdit ? escapeHtml(timeAgo(u.lastEdit)) : '-'}</td>
         <td><button class="btn btn-sm" data-edit-user="${u.id}">Ubah</button></td>
@@ -436,7 +509,7 @@ Store.ready(() => {
     };
     $('#btnDelUser').onclick = async () => {
       const id = $('#userForm').dataset.id, u = users.find(x => String(x.id) === id);
-      if (!(await askConfirm(`Hapus akun @${u.username} beserta ${u.docs} dokumennya? Tindakan ini tidak bisa dibatalkan.`))) return;
+      if (!(await askConfirm(`Hapus akun @${u.username} beserta ${u.docs} suratnya? Tindakan ini tidak bisa dibatalkan.`))) return;
       try { await Store.api('DELETE', 'admin/users/' + id); $('#userModal').classList.remove('open'); toast('Pengguna dihapus'); loadUsers(); }
       catch (err) { toast(err.message); }
     };
@@ -449,11 +522,11 @@ Store.ready(() => {
     };
     $('#allowRegistration').onchange = e => {
       S.allowRegistration = e.target.checked;
-      save(S.allowRegistration ? 'Mahasiswa bisa mendaftar sendiri' : 'Pendaftaran ditutup: akun dibuat oleh admin');
+      save(S.allowRegistration ? 'Staf bisa mendaftar sendiri' : 'Pendaftaran ditutup: akun dibuat oleh admin');
     };
     // pengaturan lama dari browser (sebelum ada server)
     const old = Store.localSettings();
-    if (!Store.hasServerSettings && old) {
+    if (!Store.hasServerSettings && old && (old.version || 1) >= 2) {
       $('#migrateBanner').hidden = false;
       $('#btnMigrate').onclick = () => {
         const { pinHash, ...rest } = old;
@@ -472,8 +545,11 @@ Store.ready(() => {
     renderFormats(); loadFormatForm();
     renderTpls(); loadTplForm();
     loadInst();
+    selSigner = S.signers[0] ? S.signers[0].id : null; editingNewSigner = !S.signers.length;
+    renderSigners(); loadSignerForm();
+    loadNum();
     route();
   }
-  window.addEventListener('resize', () => { renderFormatPreview(); renderCoverPreview(); });
+  window.addEventListener('resize', () => { renderFormatPreview(); renderCoverPreview(); renderTplPreview(); });
   showApp();
 });

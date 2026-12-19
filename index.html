@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dashboard · Ruang Tulis</title>
-<meta name="claude:search" content="Dashboard aplikasi menulis skripsi: daftar dokumen, statistik jumlah kata, progres bab, dan grafik aktivitas menulis. Pengguna membuat dokumen baru dari templat skripsi, proposal, atau laporan kerja praktik.">
-<link rel="stylesheet" href="css/style.css?v=6">
+<meta name="claude:search" content="Dashboard aplikasi surat menyurat: daftar surat keluar dengan nomor, perihal, dan status draf atau bernomor, pencarian, statistik surat per bulan, dan agenda yang bisa diunduh. Surat baru dibuat dari jenis surat undangan, permohonan, keterangan, tugas, pengumuman, atau berita acara.">
+<link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body>
 <div class="app">
@@ -20,45 +20,51 @@
     <div class="nav-label">Dokumen terakhir</div>
     <div id="navDocs"></div>
     <div class="user-box" id="userBox" hidden></div>
-    <div class="sidebar-foot" id="sideFoot">Data tersimpan di browser ini.<br>Versi 1.6</div>
+    <div class="sidebar-foot" id="sideFoot">Data tersimpan di browser ini.<br>Versi 2.0</div>
   </aside>
 
   <main class="main">
     <div class="topbar">
       <div>
         <h1 id="greet">Selamat datang</h1>
-        <p>Tulis isinya, biar sistem yang mengatur format skripsimu.</p>
+        <p>Tulis isinya, biar sistem yang mengatur format suratmu.</p>
       </div>
-      <button class="btn btn-primary" id="btnNew">+ Dokumen Baru</button>
+      <button class="btn btn-primary" id="btnNew">+ Surat Baru</button>
     </div>
 
     <div class="banner" id="importBanner" hidden></div>
 
     <div class="cards">
-      <div class="card"><div class="stat-label">Total Dokumen</div><div class="stat-value" id="sDocs">0</div><div class="stat-sub">skripsi, proposal, laporan</div></div>
-      <div class="card"><div class="stat-label">Total Kata</div><div class="stat-value" id="sWords">0</div><div class="stat-sub">di semua dokumen</div></div>
-      <div class="card"><div class="stat-label">Ditulis Hari Ini</div><div class="stat-value" id="sToday">0</div><div class="stat-sub">kata</div></div>
-      <div class="card"><div class="stat-label">Progres Rata-rata</div><div class="stat-value" id="sProg">0%</div><div class="stat-sub">kelengkapan bab</div></div>
+      <div class="card"><div class="stat-label">Total Surat</div><div class="stat-value" id="sDocs">0</div><div class="stat-sub">semua jenis</div></div>
+      <div class="card"><div class="stat-label">Bulan Ini</div><div class="stat-value" id="sMonth">0</div><div class="stat-sub" id="sMonthLabel">surat bertanggal bulan ini</div></div>
+      <div class="card"><div class="stat-label">Sudah Bernomor</div><div class="stat-value" id="sFinal">0</div><div class="stat-sub">siap dicetak dan dikirim</div></div>
+      <div class="card"><div class="stat-label">Draf</div><div class="stat-value" id="sDraft">0</div><div class="stat-sub">belum diberi nomor</div></div>
     </div>
 
     <div class="grid-2">
       <div class="card">
-        <div class="section-title">Dokumen Saya</div>
+        <div class="section-title"><span>Surat Saya</span>
+          <span class="list-tools">
+            <input type="search" id="q" placeholder="Cari perihal, nomor, tujuan…" aria-label="Cari surat">
+            <select id="fType" aria-label="Saring jenis surat"><option value="">Semua jenis</option></select>
+            <select id="fStatus" aria-label="Saring status"><option value="">Semua status</option><option value="final">Bernomor</option><option value="draft">Draf</option></select>
+          </span></div>
         <div class="doc-list" id="docList"></div>
+        <div class="btn-row" style="margin-top:10px"><button class="btn btn-sm" id="btnAgenda" title="Daftar surat keluar untuk buku agenda">Unduh agenda surat keluar (.csv)</button></div>
       </div>
       <div style="display:flex;flex-direction:column;gap:14px">
         <div class="card">
-          <div class="section-title">Aktivitas 7 Hari</div>
+          <div class="section-title">Surat 6 Bulan Terakhir</div>
           <div class="bars" id="bars"></div>
         </div>
         <div class="card">
           <div class="section-title">Cara Menulis</div>
           <ul class="tips" style="padding-left:18px;margin:0">
-            <li>Tulis seperti biasa. Paragraf dipisah baris kosong.</li>
-            <li><code>## Judul</code> jadi subbab bernomor otomatis (1.1).</li>
-            <li><code>[gambar: keterangan]</code> jadi Gambar 1.1.</li>
-            <li><code>[@kunci]</code> jadi sitasi, Daftar Pustaka dibuat otomatis.</li>
-            <li>Ekspor ke Word atau PDF dengan format kampus.</li>
+            <li>Pilih jenis surat. Kalimat pembuka dan penutup sudah disiapkan.</li>
+            <li>Isi nomor, tanggal, perihal, tujuan, dan penanda tangan di panel kiri.</li>
+            <li><code>Nama : Budi</code> jadi rincian dengan titik dua sejajar.</li>
+            <li>Klik <b>Ambil nomor</b>: nomor urut dibuat otomatis, tidak ganda.</li>
+            <li>Kop surat, letak tanggal, dan tanda tangan diatur otomatis. Ekspor ke Word atau PDF.</li>
           </ul>
         </div>
       </div>
@@ -67,20 +73,16 @@
 </div>
 
 <div class="modal-back" id="newModal">
-  <form class="modal" id="newForm">
-    <h2>Dokumen Baru</h2>
-    <p class="sub">Pilih jenis dokumen. Struktur bab disiapkan otomatis.</p>
+  <form class="modal" id="newForm" style="max-width:600px">
+    <h2>Surat Baru</h2>
+    <p class="sub">Pilih jenis surat. Susunan dan kalimat bakunya disiapkan otomatis.</p>
     <div class="tpl-grid" id="tplGrid"></div>
-    <div class="field"><label>Judul</label><input name="title" required placeholder="Contoh: Sistem Monitoring Kualitas Air Berbasis IoT"></div>
+    <div class="field"><label for="nPerihal">Perihal</label><input id="nPerihal" name="perihal" placeholder="Contoh: Undangan Rapat Koordinasi Akhir Semester"></div>
+    <div class="field" id="nKepadaField"><label for="nKepada">Kepada Yth.</label><textarea id="nKepada" name="kepada" rows="3" placeholder="Bapak/Ibu Dosen Fakultas Teknik&#10;di&#10;Tempat"></textarea></div>
     <div class="row">
-      <div class="field"><label>Nama Mahasiswa</label><input name="author"></div>
-      <div class="field"><label>NIM</label><input name="nim"></div>
+      <div class="field"><label for="nTanggal">Tanggal surat</label><input id="nTanggal" name="tanggal" type="date"></div>
+      <div class="field"><label for="nSigner">Penanda tangan</label><select id="nSigner" name="signerId"></select></div>
     </div>
-    <div class="row">
-      <div class="field"><label>Program Studi</label><input name="prodi" placeholder="Teknik Informatika"></div>
-      <div class="field"><label>Tahun</label><input name="year" type="number"></div>
-    </div>
-    <div class="field"><label>Dosen Pembimbing</label><input name="advisor"></div>
     <div class="modal-actions">
       <button type="button" class="btn" data-close>Batal</button>
       <button class="btn btn-primary">Buat &amp; Mulai Menulis</button>
@@ -88,8 +90,9 @@
   </form>
 </div>
 
-<script src="js/store.js?v=6"></script>
-<script src="js/dashboard.js?v=6"></script>
+<script src="js/store.js?v=7"></script>
+<script src="js/formatter.js?v=7"></script>
+<script src="js/dashboard.js?v=7"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

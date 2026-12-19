@@ -4,21 +4,20 @@ Store.ready(() => {
   let doc = Store.get(params.get('id')) || Store.get(localStorage.getItem('ruangtulis.open'));
   if (doc) localStorage.setItem('ruangtulis.open', doc.id);
   if (!doc) {
-    // tidak ada id: buka dokumen terakhir atau kembali ke dashboard untuk membuat baru
     const last = Store.all()[0];
     if (last) { localStorage.setItem('ruangtulis.open', last.id); location.replace(`workspace.html?id=${last.id}`); return; }
     location.replace('index.html#baru'); return;
   }
 
   const editor = $('#editor');
+  const mf = $('#metaForm');
 
-  // buang gambar yang sudah tidak dipakai di teks mana pun (dokumen tetap ringan)
+  // buang gambar yang sudah tidak dipakai (surat tetap ringan)
   if (doc.images) {
-    const text = doc.chapters.map(c => c.body).join('\n');
+    const text = doc.body || '';
     const unused = Object.keys(doc.images).filter(id => !text.includes('| ' + id + ']') && !text.includes('|' + id + ']'));
     if (unused.length) { unused.forEach(id => delete doc.images[id]); Store.update(doc); }
   }
-  let cur = Math.min(Number(localStorage.getItem('ruangtulis.cur.' + doc.id)) || 0, doc.chapters.length - 1);
   let saveTimer = null, previewTimer = null;
 
   // ---------- Simpan ----------
@@ -44,150 +43,135 @@ Store.ready(() => {
       : state === 'error' ? (Store.mode === 'server' ? 'Gagal tersimpan, mencoba lagi…' : 'Penyimpanan browser penuh: kurangi gambar atau pakai server') : (Store.mode === 'server' ? 'Tersimpan di server' : 'Tersimpan');
     el.title = message || '';
   }
-  // mode server: status mengikuti jawaban server; bila gagal, coba simpan ulang
   let retryTimer = null;
   window.addEventListener('store:sync', e => {
-    // jangan tampilkan "tersimpan" bila masih ada ketikan yang belum dikirim
     if (e.detail.state === 'saved' && (saveTimer || Store.hasUnsaved())) return;
     setSaveState(e.detail.state, e.detail.message);
     clearTimeout(retryTimer);
     if (e.detail.state === 'error') retryTimer = setTimeout(() => Store.update(doc), 5000);
   });
-  // simpan perubahan terakhir lalu kirim segera ke server sebelum halaman ditutup
   const saveOnLeave = () => { if (saveTimer) saveNow(); if (Store.mode === 'server') Store.flush(); };
   window.addEventListener('beforeunload', saveOnLeave);
   window.addEventListener('pagehide', saveOnLeave);
 
   function toast(msg) {
     const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1800);
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+  function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(() => { renderPreview(); renderChecklist(); }, 250); }
+
+  // ---------- Panel kelengkapan surat ----------
+  function fillMeta() {
+    const e = mf.elements;
+    e.nomor.value = doc.nomor || '';
+    e.tempat.value = doc.tempat || '';
+    e.tanggal.value = doc.tanggal || '';
+    e.sifat.value = doc.sifat || 'Biasa';
+    e.lampiran.value = doc.lampiran || '';
+    e.perihal.value = doc.perihal || '';
+    e.perihal2.value = doc.perihal || '';
+    e.kepada.value = doc.kepada || '';
+    e.judul.value = doc.judul || '';
+    const t = doc.ttd || {};
+    e.jabatan.value = t.jabatan || ''; e.nama.value = t.nama || ''; e.nip.value = t.nip || '';
+    e.tembusan.value = doc.tembusan || '';
+    e.showKop.checked = doc.showKop !== false;
+    document.querySelectorAll('[data-layout]').forEach(g => { g.hidden = g.dataset.layout !== (doc.layout || 'surat'); });
+    $('#typeChip').textContent = doc.typeLabel || '';
+    $('#babLabel').textContent = 'ISI ' + (doc.typeLabel || 'SURAT').toUpperCase();
+    renderSigners(); renderNomorHint();
+  }
+  function renderSigners() {
+    const list = Store.getSettings().signers;
+    const t = doc.ttd || {};
+    const cur = list.findIndex(s => s.nama === t.nama && s.jabatan === t.jabatan);
+    $('#mSigner').innerHTML = list.map((s, i) => `<option value="${i}" ${i === cur ? 'selected' : ''}>${escapeHtml(s.jabatan || s.nama)}${s.nama && s.jabatan ? ' · ' + escapeHtml(s.nama) : ''}</option>`).join('')
+      + `<option value="" ${cur < 0 ? 'selected' : ''}>Lainnya (isi sendiri)</option>`;
+  }
+  function renderNomorHint() {
+    const sample = Store.formatNomor(doc, 'urut').replace('urut', '…');
+    $('#nomorHint').innerHTML = doc.nomor
+      ? 'Surat sudah bernomor.'
+      : `Contoh: <code>${escapeHtml(sample)}</code>`;
+    $('#btnNomor').textContent = doc.nomor ? 'Nomor baru' : 'Ambil nomor';
+    $('#btnNomor').classList.toggle('btn-primary', !doc.nomor);
+  }
+  function renderChecklist() {
+    const items = Store.checklist(doc);
+    $('#checklist').innerHTML = items.map(i => `<li class="${i.ok ? 'ok' : ''}">${i.ok ? '✓' : '○'} ${escapeHtml(i.label)}</li>`).join('');
   }
 
-  // ---------- Struktur / outline ----------
-  function renderOutline() {
-    $('#outline').innerHTML = doc.chapters.map((ch, i) => {
-      const subs = i === cur ? Formatter.outline(ch) : [];
-      return `<div class="ch ${i === cur ? 'active' : ''}">
-        <div class="ch-head" data-ch="${i}">
-          <span class="ch-num">BAB ${Formatter.ROMAN[i + 1] || i + 1}</span>
-          <span class="ch-name" title="${escapeHtml(ch.title)}">${escapeHtml(ch.title || 'Tanpa judul')}</span>
-          <span class="ch-actions">
-            <button class="icon-btn" data-act="up" data-i="${i}" title="Naikkan">↑</button>
-            <button class="icon-btn" data-act="down" data-i="${i}" title="Turunkan">↓</button>
-            <button class="icon-btn" data-act="del" data-i="${i}" title="Hapus bab">✕</button>
-          </span>
-          <span class="ch-pct">${Store.chapterProgress(ch)}%</span>
-        </div>
-        ${subs.length ? `<div class="ch-subs">${subs.map(s =>
-          `<button class="ch-sub ${s.level === 3 ? 'l3' : ''}" data-line="${s.line}">${i + 1}.${s.num} ${escapeHtml(s.text)}</button>`).join('')}</div>` : ''}
-      </div>`;
-    }).join('');
-    const refs = doc.references || [];
-    $('#refSummary').innerHTML = refs.length
-      ? `${refs.length} sumber tersimpan.<br><a href="#" id="openRefs2" style="color:var(--brand)">Kelola referensi</a>`
-      : `Belum ada sumber. <a href="#" id="openRefs2" style="color:var(--brand)">Tambah</a>`;
-  }
-
-  $('#outline').addEventListener('click', async e => {
-    const act = e.target.closest('[data-act]');
-    if (act) {
-      e.stopPropagation();
-      const i = Number(act.dataset.i);
-      if (act.dataset.act === 'del') {
-        if (doc.chapters.length === 1) return toast('Minimal harus ada satu bab');
-        if (!(await askConfirm(`Hapus BAB ${Formatter.ROMAN[i + 1]} "${doc.chapters[i].title}" beserta isinya?`))) return;
-        doc.chapters.splice(i, 1);
-        if (cur >= doc.chapters.length) cur = doc.chapters.length - 1;
-      } else {
-        const j = act.dataset.act === 'up' ? i - 1 : i + 1;
-        if (j < 0 || j >= doc.chapters.length) return;
-        [doc.chapters[i], doc.chapters[j]] = [doc.chapters[j], doc.chapters[i]];
-        if (cur === i) cur = j; else if (cur === j) cur = i;
-      }
-      saveNow(); openChapter(cur); return;
-    }
-    const sub = e.target.closest('[data-line]');
-    if (sub) return jumpToLine(Number(sub.dataset.line));
-    const head = e.target.closest('[data-ch]');
-    if (head) openChapter(Number(head.dataset.ch));
+  mf.addEventListener('input', e => {
+    const el = e.target, k = el.name, v = el.value;
+    if (!k) return;
+    doc.ttd = doc.ttd || {};
+    if (k === 'perihal' || k === 'perihal2') {
+      // nama di daftar ikut perihal selama belum diubah sendiri
+      if (!doc.title || doc.title === doc.perihal) { doc.title = v; $('#docTitle').value = v; }
+      doc.perihal = v;
+      mf.elements[k === 'perihal' ? 'perihal2' : 'perihal'].value = v;
+    } else if (['jabatan', 'nama', 'nip'].includes(k)) {
+      doc.ttd[k] = v; renderSigners();
+    } else if (k === 'showKop') doc.showKop = el.checked;
+    else if (k === 'nomor') { doc.nomor = v.trim(); renderNomorHint(); }
+    else doc[k] = v;
+    if (k === 'tanggal') renderNomorHint();
+    markDirty(); schedulePreview();
   });
-  document.addEventListener('click', e => { if (e.target.id === 'openRefs2') { e.preventDefault(); openRefs(); } });
-
-  $('#addChapter').onclick = () => {
-    doc.chapters.push({ id: Store.uid(), title: 'BAB BARU', body: '' });
-    saveNow(); openChapter(doc.chapters.length - 1);
-    $('#chTitle').select();
+  mf.addEventListener('change', e => { if (e.target.name === 'showKop') { doc.showKop = e.target.checked; markDirty(); schedulePreview(); } });
+  mf.addEventListener('submit', e => e.preventDefault());
+  $('#mSigner').onchange = e => {
+    const s = Store.getSettings().signers[e.target.value];
+    if (!s) { mf.elements.jabatan.focus(); return; }
+    doc.ttd = { jabatan: s.jabatan, nama: s.nama, nip: s.nip };
+    mf.elements.jabatan.value = s.jabatan; mf.elements.nama.value = s.nama; mf.elements.nip.value = s.nip;
+    markDirty(); schedulePreview();
   };
 
-  function jumpToLine(line) {
-    const lines = editor.value.split('\n');
-    const pos = lines.slice(0, line).reduce((n, l) => n + l.length + 1, 0);
-    editor.focus();
-    editor.setSelectionRange(pos, pos + (lines[line] || '').length);
-    // gulir agar baris terlihat
-    const lh = parseFloat(getComputedStyle(editor).lineHeight);
-    $('#editorWrap').scrollTop = Math.max(0, editor.offsetTop + line * lh - 120);
-  }
+  $('#btnNomor').onclick = async () => {
+    if (!doc.tanggal) return toast('Isi tanggal surat dulu');
+    if (doc.nomor && !(await askConfirm(`Surat ini sudah bernomor ${doc.nomor}. Ambil nomor baru? Nomor lama tidak dipakai lagi.`, 'Ambil nomor baru'))) return;
+    const btn = $('#btnNomor');
+    btn.disabled = true;
+    try {
+      const urut = await Store.nextNumber(doc.kode || 'UM', doc.tanggal.slice(0, 4));
+      doc.nomor = Store.formatNomor(doc, urut);
+      mf.elements.nomor.value = doc.nomor;
+      saveNow(); renderNomorHint(); renderPreview(); renderChecklist();
+      toast('Nomor surat: ' + doc.nomor);
+    } catch (err) { toast('Gagal mengambil nomor: ' + err.message); }
+    btn.disabled = false;
+  };
 
   // ---------- Editor ----------
-  function openChapter(i) {
-    if (saveTimer) saveNow();
-    cur = i;
-    localStorage.setItem('ruangtulis.cur.' + doc.id, i);
-    const ch = doc.chapters[i];
-    $('#babLabel').textContent = 'BAB ' + (Formatter.ROMAN[i + 1] || i + 1);
-    $('#chTitle').value = ch.title;
-    editor.value = ch.body;
-    $('#editorWrap').scrollTop = 0;
-    renderOutline(); updateCounts(); renderPreview(true);
-  }
-
   editor.addEventListener('input', () => {
-    doc.chapters[cur].body = editor.value;
-    markDirty(); updateCounts();
-    clearTimeout(previewTimer);
-    previewTimer = setTimeout(() => { renderPreview(); renderOutline(); }, 250);
-  });
-  $('#chTitle').addEventListener('input', e => {
-    doc.chapters[cur].title = e.target.value.toUpperCase();
-    markDirty(); renderOutline(); schedulePreview();
+    doc.body = editor.value;
+    markDirty(); updateCounts(); schedulePreview();
   });
   $('#docTitle').addEventListener('input', e => {
-    doc.title = e.target.value; markDirty(); schedulePreview();
+    doc.title = e.target.value; markDirty();
     document.title = (doc.title || 'Workspace') + ' · Ruang Tulis';
   });
-  function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(() => renderPreview(), 250); }
 
   function updateCounts() {
-    const c = Store.wordsIn(doc.chapters[cur].body);
     const t = Store.countWords(doc);
-    $('#wcChapter').textContent = `${c.toLocaleString('id-ID')} kata di bab ini`;
-    $('#wcDoc').textContent = `${t.toLocaleString('id-ID')} kata total`;
-    $('#readTime').textContent = `± ${Math.max(1, Math.round(t / 250 / 1.0))} halaman`;
+    $('#wcDoc').textContent = `${t.toLocaleString('id-ID')} kata`;
   }
 
-  // ---------- Toolbar format ----------
   const tools = Toolbar.attach({
     editor, root: $('#toolbar'), getDoc: () => doc, toast,
-    openRefs: () => {
-      toast((doc.references || []).length ? 'Klik ↵ pada sumber untuk menyisipkan sitasi' : 'Tambahkan referensi dulu');
-      openRefs();
-    },
     defaultAlign: () => Store.formatOf(doc).align,
   });
-  function insertAtCursor(text) { tools.insertText(text); }
 
   editor.addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
-      // lanjutkan daftar otomatis
       const s = editor.selectionStart, v = editor.value;
       const line = v.slice(v.lastIndexOf('\n', s - 1) + 1, s);
       let m;
       if ((m = line.match(/^(\s*)([-*•])\s+(.*)$/)) || (m = line.match(/^(\s*)(\d+)[.)]\s+(.*)$/))) {
         e.preventDefault();
-        if (!m[3].trim()) { // butir kosong: akhiri daftar
-          editor.setRangeText('', s - line.length, s, 'end');
-        } else {
+        if (!m[3].trim()) editor.setRangeText('', s - line.length, s, 'end');
+        else {
           const marker = /\d/.test(m[2]) ? `${Number(m[2]) + 1}. ` : `${m[2]} `;
           editor.setRangeText('\n' + m[1] + marker, s, editor.selectionEnd, 'end');
         }
@@ -198,7 +182,7 @@ Store.ready(() => {
 
   document.addEventListener('keydown', e => {
     const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveNow(); toast('Dokumen tersimpan'); }
+    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveNow(); toast('Surat tersimpan'); }
     if (mod && e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); toggleFocus(); }
     if (e.key === 'Escape') {
       if ($('#fmtModal').classList.contains('open')) closeFmt(false);
@@ -209,7 +193,6 @@ Store.ready(() => {
   });
 
   // ---------- Pratinjau ----------
-  // Terapkan pengaturan format ke pratinjau dan aturan cetak
   function applyFormat(f = Store.formatOf(doc)) {
     const box = $('#preview');
     Object.entries(Formatter.cssVars(f)).forEach(([k, v]) => box.style.setProperty(k, v));
@@ -218,21 +201,28 @@ Store.ready(() => {
     st.textContent = Formatter.printCss(f);
   }
 
-  function renderPreview(scrollToChapter) {
+  const PAGE_H = 297 * 3.7795;
+  function renderPreview() {
     const pane = $('#previewPane');
     if (getComputedStyle(pane).display === 'none') return;
     $('#preview').innerHTML = Formatter.render(doc);
     fitPreview();
-    if (scrollToChapter) {
-      const el = $(`#preview [data-chapter="${cur}"]`);
-      if (el) pane.scrollTop = el.offsetTop * currentScale - 10;
-    }
+    // perkiraan jumlah halaman
+    const page = $('#preview .f-page');
+    const n = page ? Math.max(1, Math.ceil((page.scrollHeight - 2) / PAGE_H)) : 1;
+    $('#pageEst').textContent = n > 1 ? `± ${n} halaman` : '1 halaman';
+    $('#pageEst').classList.toggle('warn', n > 1);
+    page && page.classList.toggle('multi', n > 1);
   }
   let currentScale = 1;
   function fitPreview() {
     const pane = $('#previewPane'), box = $('#preview');
-    const pageW = 210 * 3.7795 + 4; // 210mm dalam px
-    currentScale = Math.min(1, (pane.clientWidth - 40) / pageW);
+    const pageW = 210 * 3.7795 + 4;
+    const avail = pane.clientWidth - 40;
+    currentScale = Math.min(1, avail / pageW);
+    box.style.width = pageW + 'px';
+    box.style.transformOrigin = 'top left';
+    box.style.marginLeft = Math.max(0, (avail - pageW * currentScale) / 2) + 'px';
     box.style.transform = `scale(${currentScale})`;
     box.style.height = '0px';
     box.style.marginBottom = (box.scrollHeight * currentScale) + 'px';
@@ -246,7 +236,7 @@ Store.ready(() => {
     if (mode !== 'split') body.classList.add('mode-' + mode);
     document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
     localStorage.setItem('ruangtulis.mode', mode);
-    renderPreview(true);
+    renderPreview();
   }
   $('#modeSeg').onclick = e => { if (e.target.dataset.mode) setMode(e.target.dataset.mode); };
 
@@ -264,57 +254,16 @@ Store.ready(() => {
   document.querySelectorAll('.modal-back').forEach(m => m.addEventListener('click', e => {
     if (e.target === m || e.target.hasAttribute('data-close')) m.classList.remove('open');
   }));
-
-  function renderRefs() {
-    const refs = doc.references || [];
-    $('#refList').innerHTML = refs.length ? refs.map((r, i) => `<div class="ref-item"><div class="grow">
-        <span class="k">[@${escapeHtml(r.key)}]</span> <b style="font-size:13px">${escapeHtml(Formatter.citeLabel(r))}</b>
-        <p>${escapeHtml(r.title)}${r.publisher ? '. ' + escapeHtml(r.publisher) : ''}</p></div>
-        <button class="icon-btn" data-cite="${escapeHtml(r.key)}" title="Sisipkan sitasi">↵</button>
-        <button class="icon-btn" data-delref="${i}" title="Hapus">✕</button></div>`).join('')
-      : '<div class="empty" style="padding:14px">Belum ada referensi.</div>';
-  }
-  function openRefs() { renderRefs(); $('#refModal').classList.add('open'); }
-  $('#btnRefs').onclick = openRefs;
-  $('#refList').onclick = e => {
-    const d = e.target.closest('[data-delref]');
-    if (d) { doc.references.splice(Number(d.dataset.delref), 1); saveNow(); renderRefs(); renderOutline(); renderPreview(); }
-    const c = e.target.closest('[data-cite]');
-    if (c) { $('#refModal').classList.remove('open'); insertAtCursor(` [@${c.dataset.cite}]`); }
-  };
-  $('#refForm').onsubmit = e => {
-    e.preventDefault();
-    const r = Object.fromEntries(new FormData(e.target));
-    r.key = r.key.trim().replace(/\s+/g, '');
-    doc.references = doc.references || [];
-    if (doc.references.some(x => x.key.toLowerCase() === r.key.toLowerCase())) return toast('Kunci sudah dipakai');
-    doc.references.push(r);
-    saveNow(); e.target.reset(); renderRefs(); renderOutline(); renderPreview();
-    toast(`Ketik [@${r.key}] di teks untuk mengutip`);
-  };
-
-  $('#btnInfo').onclick = () => {
-    const f = $('#infoForm');
-    ['title', 'author', 'nim', 'prodi', 'year', 'advisor'].forEach(k => { f[k].value = doc[k] || ''; });
-    $('#infoModal').classList.add('open');
-  };
-  $('#infoForm').onsubmit = e => {
-    e.preventDefault();
-    Object.assign(doc, Object.fromEntries(new FormData(e.target)));
-    $('#docTitle').value = doc.title;
-    saveNow(); renderPreview(); $('#infoModal').classList.remove('open'); toast('Info dokumen diperbarui');
-  };
   $('#btnHelp').onclick = () => $('#helpModal').classList.add('open');
 
   // ---------- Pengaturan format ----------
-  // Preset dan format standar berasal dari pedoman yang diatur admin
   const fmtForm = $('#fmtForm');
   let fmtBefore = null;
   $('#fFont').innerHTML = Object.keys(Formatter.FONT_STACK).map(n => `<option>${escapeHtml(n)}</option>`).join('');
 
   function fillFmt(f) { Formatter.fillForm(fmtForm, f); Formatter.sample($('#fmtSample'), f); }
   function readFmt() { return Formatter.readForm(fmtForm, Store.formatOf(doc)); }
-  function previewFmt() { const f = readFmt(); Formatter.sample($('#fmtSample'), f); applyFormat(f); fitPreview(); }
+  function previewFmt() { const f = readFmt(); Formatter.sample($('#fmtSample'), f); applyFormat(f); renderPreview(); }
 
   $('#btnFormat').onclick = () => {
     const st = Store.getSettings();
@@ -330,7 +279,6 @@ Store.ready(() => {
     $('#fmtCancel').textContent = locked ? 'Tutup' : 'Batal';
     fmtBefore = Store.formatOf(doc);
     fillFmt(fmtBefore);
-    // pratinjau perlu terlihat supaya perubahan langsung tampak
     if ($('#wsBody').classList.contains('focus')) toggleFocus(false);
     if ($('#wsBody').classList.contains('mode-write')) setMode('split');
     $('#fmtModal').classList.add('open');
@@ -343,7 +291,7 @@ Store.ready(() => {
   };
   $('#fmtReset').onclick = () => { fillFmt(Store.defaultFormat()); previewFmt(); };
   function closeFmt(keep) {
-    if (!keep && fmtBefore) { applyFormat(fmtBefore); fitPreview(); }
+    if (!keep && fmtBefore) { applyFormat(fmtBefore); renderPreview(); }
     fmtBefore = null;
     $('#fmtModal').classList.remove('open');
   }
@@ -358,22 +306,26 @@ Store.ready(() => {
     toast('Format disimpan');
   };
 
-  // pengaturan admin diubah di tab lain: perbarui pratinjau
   window.addEventListener('storage', e => {
-    if (e.key === 'ruangtulis.settings.v1' && !fmtBefore) { applyFormat(); renderPreview(); }
+    if (e.key === 'ruangtulis.settings.v1' && !fmtBefore) { applyFormat(); renderPreview(); renderSigners(); }
   });
 
   // ---------- Ekspor ----------
   $('#btnExport').onclick = e => { e.stopPropagation(); const m = $('#exportMenu'); m.style.display = m.style.display === 'none' ? 'block' : 'none'; };
   document.addEventListener('click', () => { $('#exportMenu').style.display = 'none'; });
-  $('#exportMenu').onclick = e => {
+  $('#exportMenu').onclick = async e => {
     const t = e.target.dataset.export; if (!t) return;
     saveNow();
+    const missing = Store.checklist(doc).filter(i => !i.ok).map(i => i.label);
+    if (t !== 'txt' && missing.length && !(await askConfirm(`Belum lengkap: ${missing.join(', ')}. Tetap ekspor?`, 'Tetap ekspor'))) return;
     if (t === 'doc') exportWord();
     if (t === 'pdf') exportPdf();
     if (t === 'txt') exportTxt();
   };
-  const fileName = ext => (doc.title || 'dokumen').replace(/[^\p{L}\p{N}]+/gu, '_').slice(0, 60) + '.' + ext;
+  const fileName = ext => {
+    const base = [doc.typeLabel, doc.nomor ? doc.nomor.replace(/\//g, '-') : '', doc.perihal || doc.title].filter(Boolean).join(' ');
+    return (base || 'surat').replace(/[^\p{L}\p{N}-]+/gu, '_').replace(/_+/g, '_').slice(0, 80) + '.' + ext;
+  };
   function download(blob, name) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name; a.click();
@@ -381,20 +333,26 @@ Store.ready(() => {
   }
   function exportWord() {
     const css = Formatter.wordCss(Store.formatOf(doc));
-    // gambar diganti rujukan berkas agar Word menampilkannya (format MHTML)
     const parts = [];
-    const body = Formatter.render(doc).replace(
-      /<img class="f-img" src="data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/=]+)" data-img="([^"]+)"([^>]*)>/g,
-      (all, ext, b64, id, rest) => {
-        const im = (doc.images || {})[id] || {};
-        let w = Math.min(500, im.w || 500), h = im.w ? Math.round(im.h * w / im.w) : 0;
-        if (h > 450) { w = Math.round(w * 450 / h); h = 450; }       // maks. ±12 cm tinggi
-        const loc = `file:///C:/ruangtulis/${id}.${ext === 'jpeg' ? 'jpg' : ext}`;
-        parts.push({ loc, type: 'image/' + ext, b64 });
-        return `<img src="${loc}" width="${w}"${h ? ` height="${h}"` : ''}${rest}>`;
+    let n = 0;
+    // gambar (isi surat dan logo kop) jadi lampiran MHTML agar terbuka di Word
+    const body = Formatter.render(doc, { plain: true }).replace(
+      /<img class="(f-img|l-kop-img)" src="data:image\/(png|jpe?g|webp|gif);base64,([A-Za-z0-9+/=]+)"( data-img="([^"]+)")?([^>]*)>/g,
+      (all, cls, ext, b64, _d, id, rest) => {
+        let w, h;
+        if (cls === 'l-kop-img') { w = 87; h = 0; }
+        else {
+          const im = (doc.images || {})[id] || {};
+          w = Math.min(500, im.w || 500); h = im.w ? Math.round(im.h * w / im.w) : 0;
+          if (h > 450) { w = Math.round(w * 450 / h); h = 450; }
+        }
+        const e = ext === 'jpeg' ? 'jpg' : ext;
+        const loc = `file:///C:/ruangtulis/gambar${++n}.${e}`;
+        parts.push({ loc, type: 'image/' + (e === 'jpg' ? 'jpeg' : e), b64 });
+        return `<img class="${cls}" src="${loc}" width="${w}"${h ? ` height="${h}"` : ''}${rest}>`;
       });
     const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
-      <head><meta charset="utf-8"><title>${escapeHtml(doc.title)}</title>
+      <head><meta charset="utf-8"><title>${escapeHtml(doc.perihal || doc.title)}</title>
       <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
       <style>${css}</style></head><body><div class="Section1">${body}</div></body></html>`;
     if (!parts.length) {
@@ -410,7 +368,7 @@ Store.ready(() => {
     };
     const B = '----=_RuangTulis_' + Date.now().toString(36);
     let mht = `MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary="${B}"; type="text/html"\r\n\r\n`;
-    mht += `--${B}\r\nContent-Type: text/html; charset="utf-8"\r\nContent-Transfer-Encoding: base64\r\nContent-Location: file:///C:/ruangtulis/dokumen.htm\r\n\r\n${wrap76(utf8b64(html))}\r\n`;
+    mht += `--${B}\r\nContent-Type: text/html; charset="utf-8"\r\nContent-Transfer-Encoding: base64\r\nContent-Location: file:///C:/ruangtulis/surat.htm\r\n\r\n${wrap76(utf8b64(html))}\r\n`;
     parts.forEach(pt => {
       mht += `--${B}\r\nContent-Type: ${pt.type}\r\nContent-Transfer-Encoding: base64\r\nContent-Location: ${pt.loc}\r\n\r\n${wrap76(pt.b64)}\r\n`;
     });
@@ -420,21 +378,24 @@ Store.ready(() => {
   }
   function exportPdf() {
     const mode = localStorage.getItem('ruangtulis.mode') || 'split';
-    $('#preview').innerHTML = Formatter.render(doc);
+    $('#wsBody').classList.remove('mode-write');
+    $('#preview').innerHTML = Formatter.render(doc, { plain: true });
     setTimeout(() => { window.print(); setMode(mode); }, 100);
   }
   function exportTxt() {
-    const txt = doc.chapters.map((c, i) => `BAB ${Formatter.ROMAN[i + 1]} ${c.title}\n\n${c.body}`).join('\n\n\n');
-    download(new Blob([txt], { type: 'text/plain;charset=utf-8' }), fileName('txt'));
+    download(new Blob([Formatter.plainText(doc)], { type: 'text/plain;charset=utf-8' }), fileName('txt'));
   }
 
   // ---------- Mulai ----------
-  $('#docTitle').value = doc.title;
-  document.title = doc.title + ' · Ruang Tulis';
+  $('#docTitle').value = doc.title || '';
+  document.title = (doc.title || 'Surat') + ' · Ruang Tulis';
   const savedMode = localStorage.getItem('ruangtulis.mode') || (innerWidth < 1100 ? 'write' : 'split');
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === savedMode));
   if (savedMode !== 'split') $('#wsBody').classList.add('mode-' + savedMode);
   applyFormat();
-  openChapter(cur);
+  fillMeta();
+  editor.value = doc.body || '';
+  updateCounts(); renderChecklist(); renderPreview();
   editor.focus();
+  void tools;
 });

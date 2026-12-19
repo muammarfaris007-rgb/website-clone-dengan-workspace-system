@@ -1,15 +1,37 @@
 // Toolbar format untuk editor teks polos.
 // Tombol menyisipkan tanda sederhana; pratinjau, PDF, dan Word yang mengatur tampilannya.
 const Toolbar = (() => {
-  const SYMBOLS = ['α', 'β', 'γ', 'δ', 'ε', 'θ', 'λ', 'μ', 'π', 'ρ', 'σ', 'τ', 'φ', 'ω', 'Δ', 'Σ', 'Ω',
-    '±', '×', '÷', '·', '≈', '≠', '≤', '≥', '∞', '√', '∑', '∏', '∫', '∂', '∇', '°', '∈', '∉', '⊂', '∪', '∩',
-    '→', '⇒', '⇔', '∴', '‰', '½', '¼', '²', '³'];
-  const STYLE_PREFIX = { p: '', h2: '## ', h3: '### ', quote: '> ' };
+  // Rincian dengan titik dua sejajar (Label : isi)
+  const DETAILS = {
+    acara: ['Hari/Tanggal', 'Waktu', 'Tempat', 'Acara'],
+    pegawai: ['Nama', 'NIP', 'Jabatan', 'Unit Kerja'],
+    mahasiswa: ['Nama', 'NIM', 'Program Studi', 'Semester'],
+    pribadi: ['Nama', 'Tempat/Tgl. Lahir', 'Alamat', 'No. HP'],
+  };
+  const DETAIL_LABEL = { acara: 'Acara (hari, waktu, tempat)', pegawai: 'Data pegawai', mahasiswa: 'Data mahasiswa', pribadi: 'Data pribadi' };
+  // Kalimat baku surat dinas
+  const PHRASES = [
+    ['Pembuka', [
+      'Dengan hormat,',
+      "Assalamu'alaikum warahmatullahi wabarakatuh,",
+      'Sehubungan dengan ..., dengan ini kami ...',
+      'Menindaklanjuti surat Bapak/Ibu Nomor ... tanggal ... perihal ..., dengan ini kami sampaikan bahwa ...',
+      'Bersama surat ini kami beritahukan bahwa ...',
+    ]],
+    ['Penutup', [
+      'Demikian surat ini kami sampaikan. Atas perhatian dan kerja samanya, kami ucapkan terima kasih.',
+      'Demikian permohonan ini kami sampaikan. Atas perhatian dan bantuan Bapak/Ibu, kami ucapkan terima kasih.',
+      'Demikian surat keterangan ini dibuat untuk dipergunakan sebagaimana mestinya.',
+      'Demikian surat tugas ini dibuat untuk dilaksanakan dengan penuh tanggung jawab.',
+      "Wassalamu'alaikum warahmatullahi wabarakatuh.",
+    ]],
+  ];
+  const STYLE_PREFIX = { p: '', h2: '## ', quote: '> ' };
   const LINE_PREFIX = /^(#{1,3}\s+|>\s?)/;
   const ALIGN_TAG = /^\[(kiri|tengah|rata|kanan)\]\s*/i;
-  const BLOCK_LINE = /^(#{1,3}\s|>|[-*•]\s|\d+[.)]\s|\||\[(gambar|tabel|rumus))/i;
+  const BLOCK_LINE = /^(#{1,3}\s|>|[-*•]\s|\d+[.)]\s|\||\[(gambar|tabel))/i;
 
-  function attach({ editor, root, getDoc, toast, openRefs, defaultAlign }) {
+  function attach({ editor, root, getDoc, toast, defaultAlign }) {
     const $ = s => root.querySelector(s);
     const styleSel = $('[data-tb="style"]');
     const pop = document.createElement('div');
@@ -44,7 +66,7 @@ const Toolbar = (() => {
       const end = lineBounds(endPos)[1];
       return { start, end, lines: v.slice(start, end).split('\n') };
     }
-    // Sisipkan blok (tabel, gambar, rumus) di baris tersendiri dengan baris kosong di sekitarnya
+    // Sisipkan blok (tabel, gambar, rincian) di baris tersendiri dengan baris kosong di sekitarnya
     function insertBlock(text, selFrom, selLen) {
       const v = editor.value;
       const [ls, le] = lineBounds(editor.selectionStart);
@@ -75,7 +97,7 @@ const Toolbar = (() => {
       replaceRange(s, e, mark + text + mark, s + L, s + L + text.length);
     }
 
-    // ---------- gaya baris: Paragraf / Subbab / Sub-subbab / Kutipan ----------
+    // ---------- gaya baris: Paragraf / Judul bagian / Kutipan ----------
     function setStyle(style) {
       const { start, end, lines } = selectedLines();
       const prefix = STYLE_PREFIX[style] || '';
@@ -88,8 +110,7 @@ const Toolbar = (() => {
     function currentStyle() {
       const [ls, le] = lineBounds(editor.selectionStart);
       const line = editor.value.slice(ls, le);
-      if (/^###\s/.test(line)) return 'h3';
-      if (/^##?\s/.test(line)) return 'h2';
+      if (/^#{1,3}\s/.test(line)) return 'h2';
       if (/^>/.test(line)) return 'quote';
       return 'p';
     }
@@ -170,7 +191,7 @@ const Toolbar = (() => {
           <b>Sisipkan tabel</b>
           <div class="row"><label>Baris<input name="rows" type="number" min="1" max="30" value="3"></label>
           <label>Kolom<input name="cols" type="number" min="1" max="10" value="3"></label></div>
-          <label>Keterangan tabel<input name="cap" placeholder="Hasil pengujian sensor"></label>
+          <label>Judul tabel (boleh kosong)<input name="cap" placeholder="Daftar peserta"></label>
           <button class="btn btn-primary btn-sm">Sisipkan</button>
         </form>`, () => {
         const f = pop.querySelector('form');
@@ -178,11 +199,12 @@ const Toolbar = (() => {
         f.onsubmit = e => {
           e.preventDefault();
           const rows = Math.max(1, Math.min(30, +f.rows.value || 3)), cols = Math.max(1, Math.min(10, +f.cols.value || 3));
-          const cap = f.cap.value.trim() || 'Keterangan tabel';
+          const cap = f.cap.value.trim();
           const head = '| ' + Array.from({ length: cols }, (_, i) => i === 0 ? 'No' : `Kolom ${i}`).join(' | ') + ' |';
           const body = Array.from({ length: rows }, (_, r) => '| ' + Array.from({ length: cols }, (_, c) => c === 0 ? String(r + 1) : '...').join(' | ') + ' |');
           closePop();
-          insertBlock(`[tabel: ${cap}]\n${head}\n${body.join('\n')}`, 8, cap.length);
+          const tag = cap ? `[tabel: ${cap}]` : '[tabel]';
+          insertBlock(`${tag}\n${head}\n${body.join('\n')}`, tag.length + 3, 2);
           toast('Ubah isi sel di antara tanda |');
         };
       });
@@ -192,15 +214,15 @@ const Toolbar = (() => {
       openPop(btn, `<form class="tb-form">
           <b>Sisipkan gambar</b>
           <label>Berkas gambar (PNG/JPG)<input name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
-          <label>Keterangan gambar<input name="cap" placeholder="Diagram blok sistem"></label>
+          <label>Keterangan (boleh kosong)<input name="cap" placeholder="Denah lokasi"></label>
           <div class="tb-actions"><button class="btn btn-primary btn-sm">Sisipkan</button>
           <button type="button" class="btn btn-sm" data-empty>Tempat gambar kosong</button></div>
           <small>Bisa juga tempel (Ctrl+V) atau seret gambar langsung ke editor.</small>
         </form>`, () => {
         const f = pop.querySelector('form');
         f.querySelector('[data-empty]').onclick = () => {
-          const cap = f.cap.value.trim() || 'Keterangan gambar';
-          closePop(); insertBlock(`[gambar: ${cap}]`, 9, cap.length);
+          const cap = f.cap.value.trim();
+          closePop(); insertBlock(cap ? `[gambar: ${cap}]` : '[gambar]');
         };
         f.onsubmit = async e => {
           e.preventDefault();
@@ -239,30 +261,42 @@ const Toolbar = (() => {
         doc.images = doc.images || {};
         const id = 'img' + Math.random().toString(36).slice(2, 8);
         doc.images[id] = img;
-        const cap = caption || (file.name || '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Keterangan gambar';
+        const cap = (caption || '').trim();
         insertBlock(`[gambar: ${cap} | ${id}]`, 9, cap.length);
-        toast('Gambar disisipkan. Ubah keterangannya bila perlu.');
+        toast('Gambar disisipkan. Tulis keterangan sebelum tanda | bila perlu.');
       } catch (err) { toast(err.message); }
     }
 
-    function mathPop(btn) {
-      openPop(btn, `<div class="tb-form tb-math">
-          <b>Simbol dan rumus</b>
-          <div class="tb-symbols">${SYMBOLS.map(s => `<button type="button" data-sym="${s}">${s}</button>`).join('')}</div>
-          <div class="tb-actions">
-            <button type="button" class="btn btn-sm" data-math="sup" title="Pangkat, contoh x^2^">x² Pangkat</button>
-            <button type="button" class="btn btn-sm" data-math="sub" title="Indeks, contoh H~2~O">x₂ Indeks</button>
-            <button type="button" class="btn btn-sm btn-primary" data-math="eq">Persamaan bernomor</button>
-          </div>
-          <small>Persamaan bernomor tampil di tengah dengan nomor (bab.urutan) di kanan.</small>
+    function detailPop(btn) {
+      openPop(btn, `<div class="tb-form tb-list">
+          <b>Rincian sejajar</b>
+          ${Object.keys(DETAILS).map(k => `<button type="button" class="tb-item" data-detail="${k}">${DETAIL_LABEL[k]}<small>${DETAILS[k].join(' · ')}</small></button>`).join('')}
+          <small>Ketik sendiri juga bisa: <code>Label : isi</code> (spasi sebelum titik dua). Titik dua otomatis sejajar.</small>
         </div>`, () => {
-        pop.querySelector('.tb-math').onclick = e => {
-          const sym = e.target.closest('[data-sym]')?.dataset.sym;
-          const m = e.target.closest('[data-math]')?.dataset.math;
-          if (sym) { insertText(sym); return; }
-          if (m === 'sup') { closePop(); wrap('^', '2'); }
-          if (m === 'sub') { closePop(); wrap('~', '1'); }
-          if (m === 'eq') { closePop(); insertBlock('[rumus: y = a + bx]', 8, 10); }
+        pop.querySelector('.tb-list').onclick = e => {
+          const k = e.target.closest('[data-detail]')?.dataset.detail; if (!k) return;
+          closePop();
+          const labels = DETAILS[k];
+          const text = labels.map(l => `${l} : ${k === 'acara' && l === 'Hari/Tanggal' ? Formatter.hariTanggal(getDoc().tanggal) || '...' : '...'}`).join('\n');
+          const first = text.indexOf(' : ') + 3;
+          insertBlock(text, first, text.split('\n')[0].length - first);
+          toast('Ganti titik-titik dengan isinya');
+        };
+      });
+    }
+
+    function phrasePop(btn) {
+      openPop(btn, `<div class="tb-form tb-list tb-phrases">
+          <b>Kalimat baku</b>
+          ${PHRASES.map(([g, list]) => `<span class="tb-group">${g}</span>${list.map((p, i) => `<button type="button" class="tb-item" data-phrase="${escapeHtml(g)}|${i}">${escapeHtml(p)}</button>`).join('')}`).join('')}
+        </div>`, () => {
+        pop.querySelector('.tb-list').onclick = e => {
+          const v = e.target.closest('[data-phrase]')?.dataset.phrase; if (!v) return;
+          const [g, i] = v.split('|');
+          const text = PHRASES.find(x => x[0] === g)[1][+i];
+          closePop();
+          const dots = text.indexOf('...');
+          insertBlock(text, dots >= 0 ? dots : null, dots >= 0 ? 3 : null);
         };
       });
     }
@@ -273,7 +307,7 @@ const Toolbar = (() => {
       const btn = e.target.closest('button[data-tb]'); if (!btn) return;
       const k = btn.dataset.tb;
       if (pop.dataset.for === k && !pop.hidden) return closePop();
-      if (k !== 'table' && k !== 'image' && k !== 'math') closePop();
+      if (!['table', 'image', 'detail', 'phrase'].includes(k)) closePop();
       ({
         bold: () => wrap('**', 'teks tebal'),
         italic: () => wrap('*', 'teks miring'),
@@ -285,8 +319,8 @@ const Toolbar = (() => {
         justify: () => align('rata'),
         table: () => tablePop(btn),
         image: () => imagePop(btn),
-        math: () => mathPop(btn),
-        cite: () => openRefs(),
+        detail: () => detailPop(btn),
+        phrase: () => phrasePop(btn),
       })[k]?.();
     });
     styleSel?.addEventListener('change', () => setStyle(styleSel.value));

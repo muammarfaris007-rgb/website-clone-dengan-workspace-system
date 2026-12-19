@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Masuk · Ruang Tulis</title>
-<meta name="claude:search" content="Halaman masuk aplikasi menulis skripsi Ruang Tulis: login dengan nama pengguna dan kata sandi, daftar akun mahasiswa, atau membuat akun admin pertama.">
-<link rel="stylesheet" href="css/style.css?v=6">
+<meta name="claude:search" content="Halaman masuk aplikasi surat menyurat Ruang Tulis: login dengan nama pengguna dan kata sandi, daftar akun staf, atau membuat akun admin pertama.">
+<link rel="stylesheet" href="css/style.css?v=7">
 <style>
   body { background: #13203a; }
   .auth { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
@@ -29,7 +29,7 @@
     <!-- Akun admin pertama -->
     <form id="setupForm" hidden>
       <h1>Buat akun admin</h1>
-      <p class="sub">Server baru dijalankan. Buat akun admin pertama untuk mengatur pedoman format dan akun mahasiswa.</p>
+      <p class="sub">Server baru dijalankan. Buat akun admin pertama untuk mengatur kop surat, jenis surat, penomoran, dan akun staf.</p>
       <div class="field"><label for="sName">Nama lengkap</label><input id="sName" name="name" autocomplete="name" required></div>
       <div class="field"><label for="sUser">Nama pengguna</label><input id="sUser" name="username" autocomplete="username" required placeholder="admin" pattern="[a-z0-9._\-]{3,32}"></div>
       <div class="field"><label for="sPass">Kata sandi (min. 6 karakter)</label><input id="sPass" name="password" type="password" autocomplete="new-password" minlength="6" required></div>
@@ -43,18 +43,18 @@
       <div class="field"><label for="lUser">Nama pengguna</label><input id="lUser" name="username" autocomplete="username" required autocapitalize="none"></div>
       <div class="field"><label for="lPass">Kata sandi</label><input id="lPass" name="password" type="password" autocomplete="current-password" required></div>
       <button class="btn btn-primary">Masuk</button>
-      <p class="auth-switch" id="toRegister">Belum punya akun? <a href="#daftar">Daftar sebagai mahasiswa</a></p>
+      <p class="auth-switch" id="toRegister">Belum punya akun? <a href="#daftar">Daftar sebagai staf</a></p>
       <p class="auth-switch" id="noRegister" hidden>Belum punya akun? Minta admin membuatkannya.</p>
     </form>
 
-    <!-- Daftar mahasiswa -->
+    <!-- Daftar staf -->
     <form id="registerForm" hidden>
-      <h1>Daftar akun mahasiswa</h1>
-      <p class="sub">Data ini dipakai untuk halaman sampul dokumen Anda.</p>
+      <h1>Daftar akun staf</h1>
+      <p class="sub">Nama, NIP, dan unit kerja membantu admin mengenali pemilik surat.</p>
       <div class="field"><label for="rName">Nama lengkap</label><input id="rName" name="name" autocomplete="name" required></div>
       <div class="row">
-        <div class="field"><label for="rNim">NIM</label><input id="rNim" name="nim" inputmode="numeric"></div>
-        <div class="field"><label for="rProdi">Program studi</label><input id="rProdi" name="prodi" placeholder="Teknik Informatika"></div>
+        <div class="field"><label for="rNim">NIP</label><input id="rNim" name="nim" inputmode="numeric"></div>
+        <div class="field"><label for="rProdi">Unit kerja</label><input id="rProdi" name="prodi" placeholder="Tata Usaha Fakultas Teknik"></div>
       </div>
       <div class="field"><label for="rUser">Nama pengguna</label><input id="rUser" name="username" autocomplete="username" required autocapitalize="none" pattern="[a-z0-9._\-]{3,32}" title="3–32 karakter: huruf kecil, angka, titik, garis bawah, atau strip"></div>
       <div class="field"><label for="rPass">Kata sandi (min. 6 karakter)</label><input id="rPass" name="password" type="password" autocomplete="new-password" minlength="6" required></div>
@@ -65,8 +65,8 @@
     <p class="auth-note" id="localNote" hidden>Halaman ini hanya berfungsi saat aplikasi dijalankan dengan <code>server.py</code> (lewat <code>sync.bat</code>). <a href="index.html" style="color:var(--brand)">Kembali ke Dashboard</a></p>
   </div>
 </main>
-<script src="js/store.js?v=6"></script>
-<script src="js/login.js?v=6"></script>
+<script src="js/store.js?v=7"></script>
+<script src="js/login.js?v=7"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

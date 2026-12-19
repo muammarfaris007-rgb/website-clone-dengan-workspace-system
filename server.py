@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Server Ruang Tulis: menyajikan halaman web dan API dengan database SQLite.
+"""Server Ruang Tulis (surat menyurat): menyajikan halaman web dan API dengan database SQLite.
 
 Hanya memakai pustaka bawaan Python 3.8+, tanpa instalasi tambahan.
 
@@ -107,6 +107,19 @@ def token_hash(token):
 
 def public_user(row):
     return {k: row[k] for k in ("id", "username", "name", "nim", "prodi", "role")} if row else None
+
+
+KODE_RE = re.compile(r"^[A-Za-z0-9.\-]{1,16}$")
+
+
+def get_counters(conn):
+    row = conn.execute("SELECT value FROM settings WHERE key = 'counters'").fetchone()
+    return json.loads(row["value"]) if row else {}
+
+
+def put_counters(conn, counters):
+    conn.execute("INSERT INTO settings (key, value) VALUES ('counters', ?) "
+                 "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (json.dumps(counters),))
 
 
 def get_settings(conn):
@@ -345,6 +358,19 @@ class Handler(BaseHTTPRequestHandler):
                                  "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (json.dumps(data, ensure_ascii=False),))
                     return self.send_json(200, {"ok": True})
 
+            # nomor surat berikutnya (per kode per tahun); dikunci agar tidak ada nomor ganda
+            if path == "nomor" and method == "POST":
+                data = self.read_json()
+                kode = str(data.get("kode", "")).strip()
+                tahun = data.get("tahun")
+                if not KODE_RE.match(kode) or not isinstance(tahun, int) or not 2000 <= tahun <= 2100:
+                    raise ApiError(400, "Kode atau tahun surat tidak valid")
+                counters = get_counters(conn)
+                key = f"{kode}|{tahun}"
+                counters[key] = int(counters.get(key, 0)) + 1
+                put_counters(conn, counters)
+                return self.send_json(200, {"urut": counters[key]})
+
             # dokumen milik pengguna yang masuk
             if parts[0] == "documents":
                 if len(parts) == 1 and method == "GET":
@@ -412,6 +438,19 @@ class Handler(BaseHTTPRequestHandler):
                             raise ApiError(400, "Harus ada minimal satu admin")
                         conn.execute("DELETE FROM users WHERE id = ?", (target["id"],))
                         return self.send_json(200, {"ok": True})
+                if parts[1:] == ["counters"] and method == "GET":
+                    return self.send_json(200, {"counters": get_counters(conn)})
+                if parts[1:] == ["counters"] and method == "PUT":
+                    data = self.read_json().get("counters")
+                    if not isinstance(data, dict):
+                        raise ApiError(400, "Data penomoran tidak valid")
+                    clean = {}
+                    for k, v in data.items():
+                        kode, _, tahun = str(k).partition("|")
+                        if KODE_RE.match(kode) and tahun.isdigit() and isinstance(v, int) and 0 <= v < 10**7:
+                            clean[f"{kode}|{tahun}"] = v
+                    put_counters(conn, clean)
+                    return self.send_json(200, {"ok": True})
                 if parts[1:] == ["apply-format"] and method == "POST":
                     fmt = self.read_json().get("format")
                     if not isinstance(fmt, dict):

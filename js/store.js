@@ -79,77 +79,95 @@ const Store = (() => {
   });
   function hasUnsaved() { return pending.size > 0 || inflight > 0; }
 
+  // Jenis surat bawaan. layout 'surat' = surat dinas (nomor, perihal, kepada); 'naskah' = berjudul (keterangan, tugas, berita acara)
   const TEMPLATES = {
-    skripsi: {
-      label: 'Skripsi',
-      chapters: [
-        ['PENDAHULUAN', '## Latar Belakang\n\n\n## Rumusan Masalah\n\n\n## Tujuan Penelitian\n\n\n## Manfaat Penelitian\n\n\n## Batasan Masalah\n\n'],
-        ['TINJAUAN PUSTAKA', '## Penelitian Terdahulu\n\n\n## Landasan Teori\n\n'],
-        ['METODOLOGI PENELITIAN', '## Tahapan Penelitian\n\n\n## Metode Pengumpulan Data\n\n\n## Metode Analisis\n\n'],
-        ['HASIL DAN PEMBAHASAN', '## Hasil\n\n\n## Pembahasan\n\n'],
-        ['KESIMPULAN DAN SARAN', '## Kesimpulan\n\n\n## Saran\n\n'],
-      ],
+    undangan: {
+      label: 'Surat Undangan', desc: 'Rapat, acara, kegiatan', kode: 'UND', layout: 'surat',
+      perihal: 'Undangan Rapat', kepada: 'Bapak/Ibu ...\ndi\nTempat',
+      body: 'Dengan hormat,\n\nSehubungan dengan ..., kami mengundang Bapak/Ibu untuk hadir pada:\n\nHari/Tanggal : Senin, 4 Januari 2027\nWaktu : 09.00 WIB s.d. selesai\nTempat : Ruang Rapat\nAcara : ...\n\nMengingat pentingnya acara tersebut, kami mengharapkan kehadiran Bapak/Ibu tepat pada waktunya. Atas perhatian dan kehadirannya, kami ucapkan terima kasih.',
     },
-    proposal: {
-      label: 'Proposal',
-      chapters: [
-        ['PENDAHULUAN', '## Latar Belakang\n\n\n## Rumusan Masalah\n\n\n## Tujuan\n\n'],
-        ['TINJAUAN PUSTAKA', '## Landasan Teori\n\n'],
-        ['METODOLOGI PENELITIAN', '## Tahapan Penelitian\n\n\n## Jadwal Penelitian\n\n'],
-      ],
+    permohonan: {
+      label: 'Surat Permohonan', desc: 'Izin, bantuan, peminjaman', kode: 'PMH', layout: 'surat',
+      perihal: 'Permohonan ...', kepada: 'Bapak/Ibu ...\ndi\nTempat',
+      body: 'Dengan hormat,\n\nSehubungan dengan akan dilaksanakannya ..., dengan ini kami mengajukan permohonan ... kepada Bapak/Ibu.\n\nSebagai bahan pertimbangan, bersama ini kami lampirkan ...\n\nDemikian permohonan ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.',
     },
-    kp: {
-      label: 'Laporan Kerja Praktik',
-      chapters: [
-        ['PENDAHULUAN', '## Latar Belakang\n\n\n## Tujuan Kerja Praktik\n\n'],
-        ['GAMBARAN UMUM PERUSAHAAN', '## Sejarah Perusahaan\n\n\n## Struktur Organisasi\n\n'],
-        ['PELAKSANAAN KERJA PRAKTIK', '## Kegiatan\n\n\n## Hasil Pekerjaan\n\n'],
-        ['PENUTUP', '## Kesimpulan\n\n\n## Saran\n\n'],
-      ],
+    pemberitahuan: {
+      label: 'Surat Pemberitahuan', desc: 'Informasi resmi ke pihak lain', kode: 'PBR', layout: 'surat',
+      perihal: 'Pemberitahuan ...', kepada: 'Bapak/Ibu ...\ndi\nTempat',
+      body: 'Dengan hormat,\n\nBersama surat ini kami beritahukan bahwa ...\n\nDemikian pemberitahuan ini kami sampaikan. Atas perhatiannya, kami ucapkan terima kasih.',
     },
-    kosong: { label: 'Dokumen Kosong', chapters: [['BAB BARU', '']] },
+    keterangan: {
+      label: 'Surat Keterangan', desc: 'Aktif kuliah, bekerja, dll.', kode: 'KET', layout: 'naskah', judul: 'SURAT KETERANGAN',
+      perihal: 'Keterangan ...',
+      body: 'Yang bertanda tangan di bawah ini:\n\nNama : ...\nNIP : ...\nJabatan : ...\n\nmenerangkan dengan sebenarnya bahwa:\n\nNama : ...\nNIM : ...\nProgram Studi : ...\n\nadalah benar ...\n\nDemikian surat keterangan ini dibuat untuk dipergunakan sebagaimana mestinya.',
+    },
+    tugas: {
+      label: 'Surat Tugas', desc: 'Penugasan pegawai/dosen', kode: 'ST', layout: 'naskah', judul: 'SURAT TUGAS',
+      perihal: 'Penugasan ...',
+      body: 'Yang bertanda tangan di bawah ini menugaskan kepada:\n\nNama : ...\nNIP : ...\nJabatan : ...\n\nUntuk ... yang dilaksanakan pada:\n\nHari/Tanggal : ...\nTempat : ...\n\nDemikian surat tugas ini dibuat untuk dilaksanakan dengan penuh tanggung jawab.',
+    },
+    pengumuman: {
+      label: 'Pengumuman', desc: 'Informasi untuk umum', kode: 'PENG', layout: 'naskah', judul: 'PENGUMUMAN',
+      perihal: 'Pengumuman ...',
+      body: 'Diberitahukan kepada seluruh ... bahwa ...\n\n1. ...\n2. ...\n\nDemikian pengumuman ini disampaikan untuk diketahui dan dilaksanakan sebagaimana mestinya.',
+    },
+    beritaacara: {
+      label: 'Berita Acara', desc: 'Catatan resmi kegiatan', kode: 'BA', layout: 'naskah', judul: 'BERITA ACARA',
+      perihal: 'Berita Acara ...',
+      body: 'Pada hari ini ..., tanggal ..., bertempat di ..., telah dilaksanakan ... dengan rincian sebagai berikut:\n\n## Peserta\n\n1. ...\n2. ...\n\n## Hasil\n\n1. ...\n2. ...\n\nDemikian berita acara ini dibuat dengan sebenarnya untuk dipergunakan sebagaimana mestinya.',
+    },
+    kosong: { label: 'Surat Kosong', desc: 'Mulai dari nol', kode: 'UM', layout: 'surat', perihal: '', kepada: '', body: 'Dengan hormat,\n\n' },
   };
+  const TPL_FIELDS = ['label', 'desc', 'kode', 'layout', 'judul', 'perihal', 'kepada', 'body'];
+  const cleanTemplate = t => ({
+    key: t.key, label: String(t.label || 'Surat'), desc: String(t.desc || ''), kode: String(t.kode || 'UM').trim() || 'UM',
+    layout: t.layout === 'naskah' ? 'naskah' : 'surat', judul: String(t.judul || ''), perihal: String(t.perihal || ''),
+    kepada: String(t.kepada || ''), body: String(t.body || ''),
+  });
 
-  // Format halaman bawaan (pedoman umum skripsi)
+  // Format halaman bawaan surat dinas (A4, margin 2-2-2-3)
   const DEFAULT_FORMAT = {
-    font: 'Times New Roman', size: 12, line: 1.5, chapterSize: 14,
-    top: 4, right: 3, bottom: 3, left: 4, indent: 1.25, gap: 6, align: 'justify',
+    font: 'Times New Roman', size: 12, line: 1.15, chapterSize: 14,
+    top: 2, right: 2, bottom: 2, left: 3, indent: 0, gap: 6, align: 'justify',
   };
   const FORMAT_FIELDS = Object.keys(DEFAULT_FORMAT);
   const pickFormat = f => Object.fromEntries(FORMAT_FIELDS.map(k => [k, f && f[k] != null ? f[k] : DEFAULT_FORMAT[k]]));
 
   // ---------- Pengaturan admin ----------
   const SETTINGS_KEY = 'ruangtulis.settings.v1';
-  const TEMPLATE_DESC = { skripsi: 'BAB I–V lengkap', proposal: 'BAB I–III', kp: 'Laporan magang/KP', kosong: 'Mulai dari nol' };
+  const SETTINGS_VERSION = 2; // 2 = surat menyurat (versi 1 = skripsi)
 
   function builtinTemplates() {
-    return Object.entries(TEMPLATES).map(([key, t]) => ({
-      key, label: t.label, desc: TEMPLATE_DESC[key] || '',
-      chapters: t.chapters.map(([title, body]) => ({ title, body })),
-    }));
+    return Object.entries(TEMPLATES).map(([key, t]) => cleanTemplate({ key, ...t }));
   }
-  function defaultSettings() {
-    const formats = [
-      { id: 'standar', name: 'Standar Skripsi', ...DEFAULT_FORMAT },
-      { id: 'm4433', name: 'Margin 4-4-3-3', ...DEFAULT_FORMAT, top: 4, left: 4, bottom: 3, right: 3 },
-      { id: 'spasi2', name: 'Spasi 2', ...DEFAULT_FORMAT, line: 2 },
-      { id: 'arial11', name: 'Arial 11', ...DEFAULT_FORMAT, font: 'Arial', size: 11, chapterSize: 13 },
-    ];
-    let defaultFormatId = 'standar';
-    // pindahkan format bawaan lama (versi sebelum ada admin)
-    try {
-      const old = JSON.parse(localStorage.getItem('ruangtulis.defaultFormat'));
-      if (old) { formats.unshift({ id: 'lama', name: 'Format bawaan sebelumnya', ...pickFormat(old) }); defaultFormatId = 'lama'; }
-    } catch {}
+  function defaultKop(inst) {
+    inst = inst || {};
     return {
-      formats, defaultFormatId, lockFormat: false,
-      institution: { university: 'NAMA UNIVERSITAS', faculty: 'FAKULTAS TEKNIK', logo: '' },
+      lines: [inst.university || 'NAMA INSTANSI', inst.faculty || 'NAMA UNIT KERJA'].join('\n'),
+      alamat: 'Jl. Alamat Lengkap No. 1, Kota, Kode Pos',
+      kontak: 'Telp. (021) 000000 · Email: info@instansi.ac.id · www.instansi.ac.id',
+      logo: inst.logo || '', instansi: 'INST', kota: 'Kota',
+    };
+  }
+  function defaultSettings(inst) {
+    return {
+      version: SETTINGS_VERSION,
+      formats: [
+        { id: 'dinas', name: 'Surat Dinas', ...DEFAULT_FORMAT },
+        { id: 'spasi1', name: 'Spasi 1', ...DEFAULT_FORMAT, line: 1 },
+        { id: 'menjorok', name: 'Paragraf Menjorok', ...DEFAULT_FORMAT, indent: 1.25 },
+        { id: 'arial11', name: 'Arial 11', ...DEFAULT_FORMAT, font: 'Arial', size: 11, chapterSize: 13 },
+      ],
+      defaultFormatId: 'dinas', lockFormat: false,
+      kop: defaultKop(inst),
+      signers: [{ id: 'ttd1', jabatan: 'Kepala ...', nama: 'Nama Pejabat, S.T., M.T.', nip: '' }],
+      numbering: { pattern: '{urut}/{kode}/{instansi}/{bulan}/{tahun}', digits: 3 },
       templates: builtinTemplates(),
       pinHash: hashPin('admin'),
     };
   }
   function hashPin(pin) {
-    // bukan pengamanan sungguhan: hanya penghalang agar mahasiswa tidak asal mengubah
+    // bukan pengamanan sungguhan: hanya penghalang agar pengguna tidak asal mengubah
     let h = 5381; for (const c of 'ruangtulis:' + pin) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0;
     return h.toString(36);
   }
@@ -157,17 +175,27 @@ const Store = (() => {
     let saved = null;
     if (mode === 'server') saved = settingsCache;
     else { try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)); } catch {} }
+    if (!saved) return defaultSettings();
+    // pengaturan lama (skripsi): pertahankan PIN, logo, nama instansi, dan izin pendaftaran saja
+    if ((saved.version || 1) < SETTINGS_VERSION) {
+      const base = defaultSettings(saved.institution);
+      return { ...base, pinHash: saved.pinHash || base.pinHash, allowRegistration: saved.allowRegistration };
+    }
     const base = defaultSettings();
-    if (!saved) return base;
-    const s = { ...base, ...saved, institution: { ...base.institution, ...(saved.institution || {}) } };
+    const s = { ...base, ...saved, kop: { ...base.kop, ...(saved.kop || {}) }, numbering: { ...base.numbering, ...(saved.numbering || {}) } };
     if (!Array.isArray(s.formats) || !s.formats.length) s.formats = base.formats;
     s.formats = s.formats.map(f => ({ id: f.id || uid(), name: f.name || 'Format', ...pickFormat(f) }));
     if (!s.formats.some(f => f.id === s.defaultFormatId)) s.defaultFormatId = s.formats[0].id;
     if (!Array.isArray(s.templates) || !s.templates.length) s.templates = base.templates;
+    s.templates = s.templates.filter(t => t && t.key).map(cleanTemplate);
+    if (!s.templates.length) s.templates = base.templates;
+    if (!Array.isArray(s.signers)) s.signers = [];
+    s.signers = s.signers.map(x => ({ id: x.id || uid(), jabatan: String(x.jabatan || ''), nama: String(x.nama || ''), nip: String(x.nip || '') }));
     return s;
   }
   // Mode server: mengembalikan Promise. Mode lokal: true/false.
   function saveSettings(s) {
+    s = { ...s, version: SETTINGS_VERSION };
     if (mode === 'server') {
       const { pinHash, ...clean } = s;
       settingsCache = JSON.parse(JSON.stringify(clean));
@@ -188,17 +216,56 @@ const Store = (() => {
     return pickFormat(s.formats.find(f => f.id === s.defaultFormatId));
   }
   function isFormatLocked() { return !!getSettings().lockFormat; }
-  // format yang berlaku untuk dokumen: dikunci admin -> format pedoman, selain itu milik dokumen
   function formatOf(doc) {
     if (isFormatLocked()) return defaultFormat();
     return pickFormat({ ...defaultFormat(), ...(doc.format || {}) });
   }
 
+  // ---------- Nomor surat otomatis ----------
+  // Penghitung per kode per tahun. Mode server: diambil dari server agar tidak ada nomor ganda.
+  const COUNTER_KEY = 'ruangtulis.counters.v1';
+  function localCounters() { try { return JSON.parse(localStorage.getItem(COUNTER_KEY)) || {}; } catch { return {}; } }
+  async function nextNumber(kode, year) {
+    if (mode === 'server') return (await api('POST', 'nomor', { kode, tahun: Number(year) })).urut;
+    const c = localCounters(), k = `${kode}|${year}`;
+    c[k] = (Number(c[k]) || 0) + 1;
+    localStorage.setItem(COUNTER_KEY, JSON.stringify(c));
+    return c[k];
+  }
+  async function getCounters() {
+    if (mode === 'server') return (await api('GET', 'admin/counters')).counters || {};
+    return localCounters();
+  }
+  async function setCounters(c) {
+    if (mode === 'server') return api('PUT', 'admin/counters', { counters: c });
+    localStorage.setItem(COUNTER_KEY, JSON.stringify(c));
+  }
+  function formatNomor(doc, urut) {
+    const S = getSettings();
+    return Formatter.nomor(S.numbering.pattern, { urut, kode: doc.kode, instansi: S.kop.instansi, iso: doc.tanggal, digits: Number(S.numbering.digits) || 3 });
+  }
+
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  const todayIso = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  // Dokumen skripsi lama diubah jadi naskah agar tetap bisa dibuka
+  function normalize(d) {
+    if (!d || d.kind === 'surat') return d;
+    const body = (d.chapters || []).map(c => `## ${c.title}\n\n${c.body || ''}`).join('\n\n');
+    return {
+      id: d.id, kind: 'surat', type: 'lama', typeLabel: 'Dokumen lama', layout: 'naskah', kode: 'UM',
+      title: d.title || 'Dokumen lama', judul: d.title || '', perihal: d.title || '', nomor: '', sifat: '-', lampiran: '-',
+      tanggal: todayIso(), tempat: '', kepada: '', body, ttd: { jabatan: '', nama: d.author || '', nip: '' }, tembusan: '',
+      showKop: true, images: d.images || {}, format: d.format, createdAt: d.createdAt || Date.now(), updatedAt: d.updatedAt || Date.now(), history: d.history || [],
+    };
+  }
 
   function load() {
-    if (mode === 'server') return docsCache.slice();
-    try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; }
+    const raw = mode === 'server' ? docsCache.slice() : localDocs();
+    return raw.map(normalize);
   }
   function localDocs() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
   function save(docs) {
@@ -209,23 +276,37 @@ const Store = (() => {
   function all() { return load().sort((a, b) => b.updatedAt - a.updatedAt); }
   function get(id) { return load().find(d => d.id === id); }
 
-  function create({ title, type, author = '', nim = '', prodi = '', advisor = '', year = new Date().getFullYear() }) {
-    const tpl = template(type);
-    const now = Date.now();
-    const doc = {
-      id: uid(), title: title || 'Dokumen Tanpa Judul', type: tpl.key, typeLabel: tpl.label,
-      author, nim, prodi, advisor, year: String(year),
-      chapters: (tpl.chapters.length ? tpl.chapters : [{ title: 'BAB BARU', body: '' }]).map(c => ({ id: uid(), title: c.title, body: c.body })),
-      references: [], format: defaultFormat(), createdAt: now, updatedAt: now, history: [],
-    };
+  function store(doc) {
     if (mode === 'server') { docsCache.push(doc); putDoc(doc).catch(() => {}); return doc; }
-    const docs = load(); docs.push(doc); save(docs);
+    const docs = localDocs(); docs.push(doc); save(docs);
     return doc;
+  }
+
+  function create({ type, perihal = '', kepada = null, tanggal = '', signerId = '' }) {
+    const tpl = template(type);
+    const S = getSettings();
+    const signer = S.signers.find(x => x.id === signerId) || S.signers[0] || {};
+    const now = Date.now();
+    const p = perihal || tpl.perihal || tpl.label;
+    return store({
+      id: uid(), kind: 'surat', type: tpl.key, typeLabel: tpl.label, layout: tpl.layout, kode: tpl.kode,
+      title: p, perihal: p, judul: tpl.judul || tpl.label.toUpperCase(),
+      nomor: '', sifat: 'Biasa', lampiran: '-', tanggal: tanggal || todayIso(), tempat: S.kop.kota || '',
+      kepada: kepada != null && kepada !== '' ? kepada : tpl.kepada, body: tpl.body,
+      ttd: { jabatan: signer.jabatan || '', nama: signer.nama || '', nip: signer.nip || '' },
+      tembusan: '', showKop: true, images: {}, format: defaultFormat(), createdAt: now, updatedAt: now, history: [],
+    });
+  }
+  // Salin surat: isi sama, nomor dikosongkan, tanggal hari ini
+  function duplicate(id) {
+    const src = get(id); if (!src) return null;
+    const now = Date.now();
+    const copy = JSON.parse(JSON.stringify(src));
+    return store({ ...copy, id: uid(), nomor: '', tanggal: todayIso(), title: (src.title || 'Surat') + ' (salinan)', createdAt: now, updatedAt: now, history: [] });
   }
 
   function update(doc) {
     doc.updatedAt = Date.now();
-    // catat jumlah kata harian untuk statistik
     const day = new Date().toISOString().slice(0, 10);
     const words = countWords(doc);
     doc.history = (doc.history || []).filter(h => h.day !== day).concat({ day, words }).slice(-30);
@@ -234,7 +315,7 @@ const Store = (() => {
       if (!docsCache.some(d => d.id === doc.id)) docsCache.push(doc);
       queuePut(doc); return;
     }
-    const docs = load().map(d => (d.id === doc.id ? doc : d));
+    const docs = localDocs().map(d => (d.id === doc.id ? doc : d));
     return save(docs);
   }
 
@@ -244,34 +325,36 @@ const Store = (() => {
       docsCache = docsCache.filter(d => d.id !== id);
       return api('DELETE', 'documents/' + id).catch(e => emitSync('error', e.message));
     }
-    save(load().filter(d => d.id !== id));
+    save(localDocs().filter(d => d.id !== id));
   }
 
   function stripMarkup(s) {
-    return s.replace(/^#{1,3}\s*/gm, '').replace(/^>\s?/gm, '').replace(/\[(gambar|tabel|rumus)[^\]]*\]/gi, '')
-      .replace(/\[(kiri|tengah|rata|kanan)\]/gi, '').replace(/\[@[^\]]+\]/g, '').replace(/[*|_^~]/g, ' ');
+    return s.replace(/^#{1,3}\s*/gm, '').replace(/^>\s?/gm, '').replace(/\[(gambar|tabel)[^\]]*\]/gi, '')
+      .replace(/\[(kiri|tengah|rata|kanan)\]/gi, '').replace(/[*|_^~:]/g, ' ');
   }
   function wordsIn(text) { const m = stripMarkup(text || '').match(/[\p{L}\p{N}'-]+/gu); return m ? m.length : 0; }
-  function countWords(doc) { return doc.chapters.reduce((n, c) => n + wordsIn(c.body), 0); }
+  function countWords(doc) { return wordsIn(doc.body); }
 
-  // Bab dianggap "terisi" bila tiap subbab punya isi minimal 30 kata
-  function chapterProgress(ch) {
-    const w = wordsIn(ch.body.replace(/^#{2,3}.*$/gm, ''));
-    return Math.min(100, Math.round((w / 300) * 100));
+  // Kelengkapan surat: bagian wajib yang sudah diisi
+  function checklist(doc) {
+    const items = [
+      ['Nomor surat', !!doc.nomor],
+      ['Tanggal', !!doc.tanggal],
+      doc.layout === 'naskah' ? ['Judul naskah', !!(doc.judul || '').trim()] : ['Perihal', !!(doc.perihal || '').trim()],
+      ...(doc.layout === 'naskah' ? [] : [['Tujuan (Kepada)', !!(doc.kepada || '').trim() && !/\.\.\./.test(doc.kepada)]]),
+      ['Isi tanpa titik-titik', wordsIn(doc.body) > 5 && !/\.\.\./.test(doc.body)],
+      ['Penanda tangan', !!(doc.ttd && doc.ttd.nama && doc.ttd.jabatan)],
+    ];
+    return items.map(([label, ok]) => ({ label, ok }));
   }
-  function docProgress(doc) {
-    if (!doc.chapters.length) return 0;
-    return Math.round(doc.chapters.reduce((n, c) => n + chapterProgress(c), 0) / doc.chapters.length);
-  }
+  function isFinal(doc) { return !!doc.nomor; }
 
-  // terapkan format ke semua dokumen yang ada
-  // Mode server: semua dokumen semua pengguna (Promise berisi jumlah). Mode lokal: jumlah.
   function applyFormatToAll(f) {
     if (mode === 'server') {
       docsCache.forEach(d => { d.format = pickFormat(f); });
       return api('POST', 'admin/apply-format', { format: pickFormat(f) }).then(r => r.updated);
     }
-    const docs = load(); docs.forEach(d => { d.format = pickFormat(f); }); save(docs); return docs.length;
+    const docs = localDocs(); docs.forEach(d => { d.format = pickFormat(f); }); save(docs); return docs.length;
   }
 
   // Pindahkan dokumen lama dari browser ini ke akun di server
@@ -304,8 +387,10 @@ const Store = (() => {
     get mode() { return mode; }, get user() { return user; }, get status() { return status; },
     get hasServerSettings() { return !!settingsCache; },
     logout: () => api('POST', 'logout', undefined, { allow401: true }).finally(() => location.replace('login.html')),
-    TEMPLATES, DEFAULT_FORMAT, FORMAT_FIELDS, pickFormat, builtinTemplates, defaultSettings, getSettings, saveSettings,
-    hashPin, checkPin, templates, template, defaultFormat, isFormatLocked, formatOf, applyFormatToAll, all, get, create, update, remove, uid, wordsIn, countWords, chapterProgress, docProgress };
+    TEMPLATES, TPL_FIELDS, DEFAULT_FORMAT, FORMAT_FIELDS, pickFormat, builtinTemplates, defaultSettings, getSettings, saveSettings,
+    hashPin, checkPin, templates, template, defaultFormat, isFormatLocked, formatOf, applyFormatToAll,
+    nextNumber, getCounters, setCounters, formatNomor, todayIso,
+    all, get, create, duplicate, update, remove, uid, wordsIn, countWords, checklist, isFinal };
 })();
 
 function escapeHtml(s) {

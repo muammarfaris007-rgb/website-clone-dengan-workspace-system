@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workspace · Ruang Tulis</title>
-<meta name="claude:search" content="Workspace menulis skripsi tanpa ribet format: editor teks polos di kiri, pratinjau halaman A4 berformat akademik di kanan. Penomoran bab, subbab, gambar, tabel, sitasi, dan daftar pustaka dibuat otomatis. Ada mode fokus dan ekspor ke Word atau PDF.">
-<link rel="stylesheet" href="css/style.css?v=6">
+<meta name="claude:search" content="Workspace menulis surat resmi tanpa ribet format: isi kelengkapan surat (nomor, tanggal, perihal, tujuan, penanda tangan) di panel kiri, tulis isi surat sebagai teks polos, dan lihat pratinjau A4 lengkap dengan kop surat. Nomor surat otomatis, rincian titik dua sejajar, kalimat baku, ekspor Word atau PDF.">
+<link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body>
 <div class="ws">
   <header class="ws-top">
     <a class="btn btn-ghost btn-sm" href="index.html" title="Kembali ke Dashboard">← Dashboard</a>
-    <input class="ws-title" id="docTitle" aria-label="Judul dokumen">
+    <input class="ws-title" id="docTitle" aria-label="Nama surat di daftar" title="Nama surat di daftar Dashboard">
     <span class="save-state" id="saveState"><i></i><span>Tersimpan</span></span>
     <div class="spacer"></div>
     <div class="seg" id="modeSeg">
@@ -20,9 +20,7 @@
       <button data-mode="preview">Pratinjau</button>
     </div>
     <button class="btn btn-sm" id="btnFocus" title="Ctrl+Shift+F">Mode Fokus</button>
-    <button class="btn btn-sm" id="btnRefs">Referensi</button>
     <button class="btn btn-sm" id="btnFormat" title="Font, spasi, margin">Format</button>
-    <button class="btn btn-sm" id="btnInfo">Info Dokumen</button>
     <button class="btn btn-sm btn-ghost" id="btnHelp" title="Panduan menulis">?</button>
     <div style="position:relative">
       <button class="btn btn-sm btn-primary" id="btnExport">Ekspor ▾</button>
@@ -35,25 +33,70 @@
   </header>
 
   <div class="ws-body" id="wsBody">
-    <nav class="outline-pane">
-      <div class="pane-label">Struktur Dokumen <button class="icon-btn" id="addChapter" title="Tambah bab">＋</button></div>
-      <div id="outline"></div>
-      <div class="outline-extra">
-        <div class="pane-label">Daftar Pustaka</div>
-        <div style="padding:0 8px;font-size:12.5px;color:var(--muted)" id="refSummary"></div>
-      </div>
+    <nav class="outline-pane letter-pane" id="letterPane" aria-label="Kelengkapan surat">
+      <form id="metaForm" autocomplete="off">
+        <div class="pane-label">Kelengkapan Surat <span class="type-chip" id="typeChip"></span></div>
+
+        <div class="lp-group">
+          <div class="field"><label for="mNomor">Nomor surat</label>
+            <div class="nomor-row"><input id="mNomor" name="nomor" placeholder="Belum bernomor (draf)">
+              <button type="button" class="btn btn-sm btn-primary" id="btnNomor" title="Ambil nomor urut berikutnya">Ambil nomor</button></div>
+            <span class="hint-small" id="nomorHint"></span>
+          </div>
+          <div class="row">
+            <div class="field"><label for="mTempat">Tempat</label><input id="mTempat" name="tempat"></div>
+            <div class="field"><label for="mTanggal">Tanggal</label><input id="mTanggal" name="tanggal" type="date"></div>
+          </div>
+        </div>
+
+        <div class="lp-group" data-layout="surat">
+          <div class="row">
+            <div class="field"><label for="mSifat">Sifat</label>
+              <select id="mSifat" name="sifat"><option>Biasa</option><option>Penting</option><option>Segera</option><option>Rahasia</option><option value="-">(tidak ditulis)</option></select></div>
+            <div class="field"><label for="mLampiran">Lampiran</label><input id="mLampiran" name="lampiran" placeholder="-"></div>
+          </div>
+          <div class="field"><label for="mPerihal">Perihal</label><input id="mPerihal" name="perihal"></div>
+          <div class="field"><label for="mKepada">Kepada Yth.</label>
+            <textarea id="mKepada" name="kepada" rows="4" placeholder="Bapak Dekan Fakultas Teknik&#10;di&#10;Tempat"></textarea></div>
+        </div>
+
+        <div class="lp-group" data-layout="naskah">
+          <div class="field"><label for="mJudul">Judul naskah</label><input id="mJudul" name="judul" placeholder="SURAT KETERANGAN"></div>
+          <div class="field"><label for="mPerihal2">Perihal (untuk daftar, tidak dicetak)</label><input id="mPerihal2" name="perihal2"></div>
+        </div>
+
+        <div class="lp-group">
+          <div class="field"><label for="mSigner">Penanda tangan</label>
+            <select id="mSigner"></select></div>
+          <div class="field"><label for="mJabatan">Jabatan</label><input id="mJabatan" name="jabatan"></div>
+          <div class="row">
+            <div class="field" style="flex:1.4"><label for="mNama">Nama</label><input id="mNama" name="nama"></div>
+            <div class="field"><label for="mNip">NIP</label><input id="mNip" name="nip"></div>
+          </div>
+        </div>
+
+        <div class="lp-group">
+          <div class="field"><label for="mTembusan">Tembusan (satu per baris)</label>
+            <textarea id="mTembusan" name="tembusan" rows="2" placeholder="Arsip"></textarea></div>
+          <label class="fmt-check"><input type="checkbox" name="showKop" id="mShowKop"> Pakai kop surat</label>
+        </div>
+
+        <div class="lp-group">
+          <div class="pane-label" style="padding-left:0">Periksa sebelum dicetak</div>
+          <ul class="checklist" id="checklist"></ul>
+        </div>
+      </form>
     </nav>
 
     <section class="editor-pane">
       <div class="editor-head">
-        <div class="bab" id="babLabel">BAB I</div>
-        <input id="chTitle" aria-label="Judul bab" placeholder="JUDUL BAB">
+        <div class="bab" id="babLabel">ISI SURAT</div>
+        <div class="editor-sub">Tulis isinya saja. Kop, nomor, tanggal, tujuan, dan tanda tangan disusun otomatis.</div>
       </div>
       <div class="toolbar" id="toolbar" role="toolbar" aria-label="Format teks">
         <select data-tb="style" aria-label="Gaya teks" title="Gaya baris">
           <option value="p">Paragraf</option>
-          <option value="h2">Subbab</option>
-          <option value="h3">Sub-subbab</option>
+          <option value="h2">Judul bagian</option>
           <option value="quote">Kutipan</option>
         </select>
         <span class="tb-sep"></span>
@@ -70,21 +113,20 @@
         <span class="tb-sep"></span>
         <button type="button" data-tb="table" title="Sisipkan tabel" aria-label="Sisipkan tabel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="4" x2="9" y2="20"/><line x1="15" y1="4" x2="15" y2="20"/></svg></button>
         <button type="button" data-tb="image" title="Sisipkan gambar" aria-label="Sisipkan gambar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg></button>
-        <button type="button" data-tb="math" title="Simbol dan rumus" aria-label="Simbol dan rumus"><span style="font-size:17px;font-family:Georgia,serif">Σ</span></button>
         <span class="tb-sep"></span>
-        <button type="button" data-tb="cite" title="Sisipkan sitasi" aria-label="Sisipkan sitasi" class="tb-text">“ Sitasi</button>
+        <button type="button" data-tb="detail" class="tb-text" title="Rincian dengan titik dua sejajar (Nama : ..., Hari/Tanggal : ...)">≡ Rincian</button>
+        <button type="button" data-tb="phrase" class="tb-text" title="Kalimat pembuka dan penutup surat">❝ Kalimat baku</button>
       </div>
       <div class="editor-wrap" id="editorWrap">
-        <textarea id="editor" spellcheck="true" placeholder="Mulai menulis di sini…
+        <textarea id="editor" spellcheck="true" placeholder="Dengan hormat,
 
-Tidak perlu memikirkan font, margin, atau nomor bab. Cukup tulis isinya.
-Ketik ## di awal baris untuk membuat subbab."></textarea>
+Tulis isi surat di sini. Tidak perlu memikirkan kop, margin, atau letak tanda tangan.
+Ketik  Nama : Budi  untuk rincian yang titik duanya sejajar."></textarea>
       </div>
       <div class="editor-foot">
-        <span id="wcChapter">0 kata di bab ini</span>
-        <span id="wcDoc">0 kata total</span>
-        <span id="readTime"></span>
-        <span class="hint">Tersimpan otomatis · Ctrl+B tebal · Ctrl+I miring · v1.6</span>
+        <span id="wcDoc">0 kata</span>
+        <span id="pageEst"></span>
+        <span class="hint">Tersimpan otomatis · Ctrl+B tebal · Ctrl+I miring · v2.0</span>
       </div>
     </section>
 
@@ -94,73 +136,25 @@ Ketik ## di awal baris untuk membuat subbab."></textarea>
   </div>
 </div>
 
-<!-- Modal referensi -->
-<div class="modal-back" id="refModal">
-  <div class="modal">
-    <h2>Referensi</h2>
-    <p class="sub">Tambahkan sumber sekali, lalu kutip di teks dengan <code>[@kunci]</code> atau <code>[@kunci, 12]</code> untuk halaman.</p>
-    <div class="ref-list" id="refList"></div>
-    <form id="refForm">
-      <div class="row">
-        <div class="field" style="flex:.6"><label>Kunci</label><input name="key" required placeholder="sugiyono2019"></div>
-        <div class="field" style="flex:.4"><label>Tahun</label><input name="year" placeholder="2019"></div>
-      </div>
-      <div class="field"><label>Penulis (pisahkan dengan ;)</label><input name="author" required placeholder="Sugiyono"></div>
-      <div class="field"><label>Judul</label><input name="title" required></div>
-      <div class="row">
-        <div class="field"><label>Penerbit / Jurnal</label><input name="publisher"></div>
-        <div class="field"><label>URL / DOI</label><input name="url"></div>
-      </div>
-      <div class="modal-actions">
-        <button type="button" class="btn" data-close>Tutup</button>
-        <button class="btn btn-primary">Tambah Referensi</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- Modal info dokumen -->
-<div class="modal-back" id="infoModal">
-  <form class="modal" id="infoForm">
-    <h2>Info Dokumen</h2>
-    <p class="sub">Dipakai untuk halaman sampul.</p>
-    <div class="field"><label>Judul</label><input name="title"></div>
-    <div class="row">
-      <div class="field"><label>Nama Mahasiswa</label><input name="author"></div>
-      <div class="field"><label>NIM</label><input name="nim"></div>
-    </div>
-    <div class="row">
-      <div class="field"><label>Program Studi</label><input name="prodi"></div>
-      <div class="field"><label>Tahun</label><input name="year"></div>
-    </div>
-    <div class="field"><label>Dosen Pembimbing</label><input name="advisor"></div>
-    <div class="modal-actions">
-      <button type="button" class="btn" data-close>Batal</button>
-      <button class="btn btn-primary">Simpan</button>
-    </div>
-  </form>
-</div>
-
 <!-- Modal panduan -->
 <div class="modal-back" id="helpModal">
   <div class="modal">
     <h2>Panduan Menulis</h2>
-    <p class="sub">Tulis teks polos. Format akademik (huruf, spasi, margin, penomoran) diatur otomatis. Ubah huruf, spasi, dan margin lewat tombol <b>Format</b>.</p>
+    <p class="sub">Tulis teks polos. Format surat (kop, letak nomor, tanggal, tujuan, tanda tangan, huruf, margin) diatur otomatis. Ubah huruf, spasi, dan margin lewat tombol <b>Format</b>.</p>
     <table class="help-table">
-      <tr><td><code>## Latar Belakang</code></td><td>Subbab bernomor otomatis (1.1)</td></tr>
-      <tr><td><code>### Rincian</code></td><td>Sub-subbab (1.1.1)</td></tr>
-      <tr><td>Baris kosong</td><td>Paragraf baru, rata kiri-kanan, menjorok</td></tr>
+      <tr><td>Panel kiri</td><td>Nomor, tanggal, perihal, tujuan, penanda tangan, tembusan. Tampil di tempat yang benar secara otomatis.</td></tr>
+      <tr><td>Tombol <b>Ambil nomor</b></td><td>Nomor urut berikutnya sesuai pola admin, contoh 007/UND/INST/XII/2026</td></tr>
+      <tr><td>Baris kosong</td><td>Paragraf baru</td></tr>
+      <tr><td><code>Nama : Budi</code><br><code>NIP : 1987...</code></td><td>Rincian: titik dua otomatis sejajar (beri spasi sebelum titik dua)</td></tr>
       <tr><td><code>- butir</code> / <code>1. butir</code></td><td>Daftar berpoin / bernomor</td></tr>
-      <tr><td><code>**tebal**</code> <code>*miring*</code> <code>__garis__</code></td><td>Tebal / miring (istilah asing) / garis bawah</td></tr>
+      <tr><td><code>## Peserta</code></td><td>Judul bagian (tebal), misalnya di berita acara</td></tr>
+      <tr><td><code>**tebal**</code> <code>*miring*</code> <code>__garis__</code></td><td>Tebal / miring / garis bawah</td></tr>
       <tr><td><code>[tengah] teks</code></td><td>Perataan paragraf: <code>[kiri]</code>, <code>[tengah]</code>, <code>[rata]</code>, <code>[kanan]</code></td></tr>
-      <tr><td><code>&gt; kutipan</code></td><td>Kutipan langsung panjang (menjorok, spasi 1)</td></tr>
-      <tr><td><code>x^2^</code> <code>H~2~O</code></td><td>Pangkat dan indeks</td></tr>
-      <tr><td><code>[rumus: E = mc^2^]</code></td><td>Persamaan bernomor (1.1) di kanan</td></tr>
-      <tr><td><code>[gambar: Diagram alir]</code></td><td>Gambar bernomor (Gambar 3.1). Pakai tombol gambar, tempel, atau seret berkas untuk gambar asli.</td></tr>
-      <tr><td><code>[tabel: Data uji]
-| Kolom A | Kolom B |
-| 1 | 2 |</code></td><td>Tabel bernomor, baris pertama jadi judul kolom</td></tr>
-      <tr><td><code>[@sugiyono2019]</code></td><td>Sitasi (Sugiyono, 2019) dan masuk Daftar Pustaka</td></tr>
+      <tr><td><code>&gt; kutipan</code></td><td>Kutipan (menjorok)</td></tr>
+      <tr><td><code>[tabel]
+| No | Nama |
+| 1 | Budi |</code></td><td>Tabel, baris pertama jadi judul kolom</td></tr>
+      <tr><td><code>[gambar: Denah]</code></td><td>Gambar. Pakai tombol gambar, tempel, atau seret berkas.</td></tr>
     </table>
     <div class="modal-actions"><button class="btn btn-primary" data-close>Mengerti</button></div>
   </div>
@@ -170,7 +164,7 @@ Ketik ## di awal baris untuk membuat subbab."></textarea>
 <div class="modal-back" id="fmtModal">
   <form class="modal fmt-modal" id="fmtForm">
     <h2>Pengaturan Format</h2>
-    <p class="sub">Berlaku untuk dokumen ini: pratinjau, PDF, dan Word. Pilih pedoman dari admin atau atur sendiri.</p>
+    <p class="sub">Berlaku untuk surat ini: pratinjau, PDF, dan Word. Pilih pedoman dari admin atau atur sendiri.</p>
     <p class="fmt-lock" id="fmtLockNote" hidden></p>
     <div class="fmt-presets" id="fmtPresets"></div>
 
@@ -179,7 +173,7 @@ Ketik ## di awal baris untuk membuat subbab."></textarea>
       <div class="row">
         <div class="field" style="flex:2"><label for="fFont">Jenis huruf</label><select id="fFont" name="font"></select></div>
         <div class="field"><label for="fSize">Ukuran isi (pt)</label><input id="fSize" name="size" type="number" min="8" max="16" step="0.5"></div>
-        <div class="field"><label for="fChapterSize">Judul bab (pt)</label><input id="fChapterSize" name="chapterSize" type="number" min="10" max="20" step="0.5"></div>
+        <div class="field"><label for="fChapterSize">Judul naskah (pt)</label><input id="fChapterSize" name="chapterSize" type="number" min="10" max="20" step="0.5"></div>
       </div>
     </fieldset>
 
@@ -216,10 +210,10 @@ Ketik ## di awal baris untuk membuat subbab."></textarea>
 
 <div class="toast" id="toast"></div>
 
-<script src="js/store.js?v=6"></script>
-<script src="js/formatter.js?v=6"></script>
-<script src="js/toolbar.js?v=6"></script>
-<script src="js/workspace.js?v=6"></script>
+<script src="js/store.js?v=7"></script>
+<script src="js/formatter.js?v=7"></script>
+<script src="js/toolbar.js?v=7"></script>
+<script src="js/workspace.js?v=7"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>
