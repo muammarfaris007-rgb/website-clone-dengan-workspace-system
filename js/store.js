@@ -1,6 +1,83 @@
-// Penyimpanan data di localStorage
+// Penyimpanan data: server (bila dijalankan dengan server.py) atau localStorage browser
 const Store = (() => {
   const KEY = 'ruangtulis.docs.v1';
+
+  // ---------- Mode server ----------
+  let mode = 'local';          // 'local' | 'server'
+  let user = null;             // pengguna yang masuk (mode server)
+  let status = null;           // jawaban /api/status
+  let docsCache = [];          // dokumen milik pengguna (mode server)
+  let settingsCache = null;    // pengaturan admin dari server
+  const pending = new Map();   // id dokumen -> timer simpan
+  let inflight = 0;
+
+  function emitSync(state, message) {
+    window.dispatchEvent(new CustomEvent('store:sync', { detail: { state, message } }));
+  }
+  async function api(method, path, body, opts = {}) {
+    const res = await fetch('/api/' + path, {
+      method, credentials: 'same-origin', keepalive: !!opts.keepalive,
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'RuangTulis' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    let data = {};
+    try { data = await res.json(); } catch {}
+    if (res.status === 401 && !opts.allow401) { goLogin(); }
+    if (!res.ok) { const e = new Error(data.error || 'Gagal menghubungi server'); e.status = res.status; throw e; }
+    return data;
+  }
+  function onLoginPage() { return /login\.html$/.test(location.pathname); }
+  function goLogin() {
+    if (onLoginPage()) return;
+    const next = location.pathname.split('/').pop() + location.search + location.hash;
+    location.replace('login.html?next=' + encodeURIComponent(next || 'index.html'));
+  }
+
+  // Dipanggil sekali sebelum halaman berjalan
+  async function init() {
+    if (location.protocol.startsWith('http')) {
+      try {
+        const r = await fetch('/api/status', { credentials: 'same-origin', cache: 'no-store' });
+        const st = r.ok ? await r.json() : null;
+        if (st && st.server) { mode = 'server'; status = st; user = st.user; }
+      } catch {}
+    }
+    if (mode !== 'server') return;
+    if (!user) { goLogin(); return new Promise(() => {}); } // berhenti: sedang pindah ke login
+    const [s, d] = await Promise.all([api('GET', 'settings'), api('GET', 'documents')]);
+    settingsCache = s.settings || null;
+    docsCache = d.documents || [];
+  }
+  function ready(fn) {
+    init().then(fn).catch(err => {
+      console.error(err);
+      document.body.insertAdjacentHTML('afterbegin', `<div style="background:#c23b3b;color:#fff;padding:10px 16px">Gagal memuat data dari server: ${escapeHtml(err.message)}. Muat ulang halaman.</div>`);
+    });
+  }
+
+  function putDoc(doc, keepalive) {
+    inflight++; emitSync('saving');
+    return api('PUT', 'documents/' + doc.id, { document: doc }, { keepalive })
+      .then(() => { inflight--; if (!inflight && !pending.size) emitSync('saved'); })
+      .catch(e => { inflight--; emitSync('error', e.message); throw e; });
+  }
+  function queuePut(doc) {
+    clearTimeout(pending.get(doc.id));
+    emitSync('saving');
+    pending.set(doc.id, setTimeout(() => { pending.delete(doc.id); putDoc(doc).catch(() => {}); }, 800));
+  }
+  function flush(keepalive) {
+    for (const [id, t] of pending) {
+      clearTimeout(t); pending.delete(id);
+      const doc = docsCache.find(d => d.id === id);
+      if (doc) putDoc(doc, keepalive).catch(() => {});
+    }
+  }
+  window.addEventListener('pagehide', () => { if (mode === 'server') flush(true); });
+  window.addEventListener('beforeunload', e => {
+    if (mode === 'server' && (pending.size || inflight)) { flush(true); e.preventDefault(); e.returnValue = ''; }
+  });
+  function hasUnsaved() { return pending.size > 0 || inflight > 0; }
 
   const TEMPLATES = {
     skripsi: {
@@ -78,7 +155,8 @@ const Store = (() => {
   }
   function getSettings() {
     let saved = null;
-    try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)); } catch {}
+    if (mode === 'server') saved = settingsCache;
+    else { try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)); } catch {} }
     const base = defaultSettings();
     if (!saved) return base;
     const s = { ...base, ...saved, institution: { ...base.institution, ...(saved.institution || {}) } };
@@ -88,7 +166,15 @@ const Store = (() => {
     if (!Array.isArray(s.templates) || !s.templates.length) s.templates = base.templates;
     return s;
   }
+  // Mode server: mengembalikan Promise. Mode lokal: true/false.
   function saveSettings(s) {
+    if (mode === 'server') {
+      const { pinHash, ...clean } = s;
+      settingsCache = JSON.parse(JSON.stringify(clean));
+      emitSync('saving');
+      return api('PUT', 'settings', { settings: clean }).then(() => { emitSync('saved'); return true; })
+        .catch(e => { emitSync('error', e.message); throw e; });
+    }
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); return true; }
     catch (e) { console.warn('Gagal menyimpan pengaturan', e); return false; }
   }
@@ -111,8 +197,10 @@ const Store = (() => {
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
   function load() {
+    if (mode === 'server') return docsCache.slice();
     try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; }
   }
+  function localDocs() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
   function save(docs) { try { localStorage.setItem(KEY, JSON.stringify(docs)); } catch (e) { console.warn("Gagal menyimpan", e); } }
 
   function all() { return load().sort((a, b) => b.updatedAt - a.updatedAt); }
@@ -127,6 +215,7 @@ const Store = (() => {
       chapters: (tpl.chapters.length ? tpl.chapters : [{ title: 'BAB BARU', body: '' }]).map(c => ({ id: uid(), title: c.title, body: c.body })),
       references: [], format: defaultFormat(), createdAt: now, updatedAt: now, history: [],
     };
+    if (mode === 'server') { docsCache.push(doc); putDoc(doc).catch(() => {}); return doc; }
     const docs = load(); docs.push(doc); save(docs);
     return doc;
   }
@@ -137,11 +226,23 @@ const Store = (() => {
     const day = new Date().toISOString().slice(0, 10);
     const words = countWords(doc);
     doc.history = (doc.history || []).filter(h => h.day !== day).concat({ day, words }).slice(-30);
+    if (mode === 'server') {
+      docsCache = docsCache.map(d => (d.id === doc.id ? doc : d));
+      if (!docsCache.some(d => d.id === doc.id)) docsCache.push(doc);
+      queuePut(doc); return;
+    }
     const docs = load().map(d => (d.id === doc.id ? doc : d));
     save(docs);
   }
 
-  function remove(id) { save(load().filter(d => d.id !== id)); }
+  function remove(id) {
+    if (mode === 'server') {
+      clearTimeout(pending.get(id)); pending.delete(id);
+      docsCache = docsCache.filter(d => d.id !== id);
+      return api('DELETE', 'documents/' + id).catch(e => emitSync('error', e.message));
+    }
+    save(load().filter(d => d.id !== id));
+  }
 
   function stripMarkup(s) {
     return s.replace(/^#{1,3}\s*/gm, '').replace(/\[(gambar|tabel)[^\]]*\]/gi, '').replace(/\[@[^\]]+\]/g, '').replace(/[*|_]/g, ' ');
@@ -160,11 +261,46 @@ const Store = (() => {
   }
 
   // terapkan format ke semua dokumen yang ada
+  // Mode server: semua dokumen semua pengguna (Promise berisi jumlah). Mode lokal: jumlah.
   function applyFormatToAll(f) {
+    if (mode === 'server') {
+      docsCache.forEach(d => { d.format = pickFormat(f); });
+      return api('POST', 'admin/apply-format', { format: pickFormat(f) }).then(r => r.updated);
+    }
     const docs = load(); docs.forEach(d => { d.format = pickFormat(f); }); save(docs); return docs.length;
   }
 
-  return { TEMPLATES, DEFAULT_FORMAT, FORMAT_FIELDS, pickFormat, builtinTemplates, defaultSettings, getSettings, saveSettings,
+  // Pindahkan dokumen lama dari browser ini ke akun di server
+  async function importLocalDocs() {
+    const docs = localDocs();
+    let n = 0;
+    for (const d of docs) {
+      if (docsCache.some(x => x.id === d.id)) continue;
+      let doc = { ...d };
+      try { await api('PUT', 'documents/' + doc.id, { document: doc }); }
+      catch (e) {
+        if (e.status !== 404) throw e;            // id sudah dipakai akun lain: buat id baru
+        doc = { ...d, id: uid() };
+        await api('PUT', 'documents/' + doc.id, { document: doc });
+      }
+      docsCache.push(doc); n++;
+    }
+    try { localStorage.setItem('ruangtulis.migrated.' + user.username, '1'); } catch {}
+    return n;
+  }
+  function localDocsToImport() {
+    if (mode !== 'server' || !user) return 0;
+    try { if (localStorage.getItem('ruangtulis.migrated.' + user.username)) return 0; } catch {}
+    return localDocs().filter(d => !docsCache.some(x => x.id === d.id)).length;
+  }
+  function localSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)); } catch { return null; } }
+
+  return {
+    init, ready, api, hasUnsaved, flush: () => flush(true), importLocalDocs, localDocsToImport, localSettings,
+    get mode() { return mode; }, get user() { return user; }, get status() { return status; },
+    get hasServerSettings() { return !!settingsCache; },
+    logout: () => api('POST', 'logout', undefined, { allow401: true }).finally(() => location.replace('login.html')),
+    TEMPLATES, DEFAULT_FORMAT, FORMAT_FIELDS, pickFormat, builtinTemplates, defaultSettings, getSettings, saveSettings,
     hashPin, checkPin, templates, template, defaultFormat, isFormatLocked, formatOf, applyFormatToAll, all, get, create, update, remove, uid, wordsIn, countWords, chapterProgress, docProgress };
 })();
 

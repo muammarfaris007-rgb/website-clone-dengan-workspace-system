@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin · Ruang Tulis</title>
 <meta name="claude:search" content="Halaman admin aplikasi menulis skripsi: mengatur pedoman format (huruf, spasi, margin), mengunci format mahasiswa, menyusun templat bab, dan data sampul seperti nama universitas dan logo. Dilindungi PIN, dengan ekspor dan impor pengaturan.">
-<link rel="stylesheet" href="css/style.css?v=4">
-<link rel="stylesheet" href="css/admin.css?v=4">
+<link rel="stylesheet" href="css/style.css?v=5">
+<link rel="stylesheet" href="css/admin.css?v=5">
 </head>
 <body>
 <div class="app">
@@ -22,8 +22,9 @@
     <a class="nav-item sub" href="#format" data-tab-link="format">Pedoman Format</a>
     <a class="nav-item sub" href="#templat" data-tab-link="templat">Templat Dokumen</a>
     <a class="nav-item sub" href="#sampul" data-tab-link="sampul">Sampul &amp; Institusi</a>
+    <a class="nav-item sub server-only" href="#pengguna" data-tab-link="pengguna">Pengguna</a>
     <a class="nav-item sub" href="#keamanan" data-tab-link="keamanan">Keamanan &amp; Data</a>
-    <div class="sidebar-foot">Pengaturan tersimpan di browser ini.<br>Versi 1.4 (admin)</div>
+    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 1.5 (server)</div>
   </aside>
 
   <main class="main">
@@ -52,8 +53,14 @@
         <a href="#format" data-tab-link="format">Pedoman Format</a>
         <a href="#templat" data-tab-link="templat">Templat Dokumen</a>
         <a href="#sampul" data-tab-link="sampul">Sampul &amp; Institusi</a>
+        <a href="#pengguna" data-tab-link="pengguna" class="server-only">Pengguna</a>
         <a href="#keamanan" data-tab-link="keamanan">Keamanan &amp; Data</a>
       </nav>
+
+      <div class="banner" id="migrateBanner" hidden>
+        <div><b>Ada pengaturan admin di browser ini</b> dari sebelum memakai server (pedoman, templat, sampul).</div>
+        <button class="btn btn-sm btn-primary" id="btnMigrate">Pindahkan ke server</button>
+      </div>
 
       <!-- ===== Pedoman format ===== -->
       <section class="tab" data-tab="format">
@@ -173,10 +180,34 @@
         </div>
       </section>
 
+      <!-- ===== Pengguna (mode server) ===== -->
+      <section class="tab" data-tab="pengguna" hidden>
+        <div class="card">
+          <div class="section-title"><span>Pengguna <small class="muted" id="userCount"></small></span>
+            <span class="btn-row" style="margin:0"><input id="userSearch" class="search" type="search" placeholder="Cari nama, NIM…" aria-label="Cari pengguna">
+            <button class="btn btn-sm btn-primary" id="btnNewUser">+ Tambah pengguna</button></span></div>
+          <div id="userList"><p class="muted">Memuat…</p></div>
+        </div>
+      </section>
+
       <!-- ===== Keamanan & data ===== -->
       <section class="tab" data-tab="keamanan" hidden>
         <div class="admin-grid two">
-          <form class="card" id="pinForm">
+          <div class="server-only" style="display:grid;gap:14px;align-content:start">
+            <form class="card" id="passForm">
+              <div class="section-title">Ganti kata sandi Anda</div>
+              <div class="field"><label for="cOld">Kata sandi sekarang</label><input id="cOld" name="old" type="password" autocomplete="current-password" required></div>
+              <div class="field"><label for="cNew">Kata sandi baru (min. 6 karakter)</label><input id="cNew" name="new" type="password" autocomplete="new-password" minlength="6" required></div>
+              <div class="field"><label for="cNew2">Ulangi kata sandi baru</label><input id="cNew2" name="new2" type="password" autocomplete="new-password" minlength="6" required></div>
+              <div class="form-actions"><span class="spacer"></span><button class="btn btn-primary">Ganti Kata Sandi</button></div>
+            </form>
+            <div class="card lock-card">
+              <label class="switch"><input type="checkbox" id="allowRegistration"><span></span></label>
+              <div><b>Mahasiswa boleh mendaftar sendiri</b>
+                <p>Bila dimatikan, akun mahasiswa hanya bisa dibuat admin di tab Pengguna.</p></div>
+            </div>
+          </div>
+          <form class="card local-only" id="pinForm">
             <div class="section-title">Ganti PIN admin</div>
             <div class="field"><label for="pOld">PIN sekarang</label><input id="pOld" type="password" autocomplete="current-password" required></div>
             <div class="field"><label for="pNew">PIN baru (min. 4 karakter)</label><input id="pNew" type="password" autocomplete="new-password" minlength="4" required></div>
@@ -211,11 +242,34 @@
   </main>
 </div>
 
+<!-- Modal pengguna -->
+<div class="modal-back" id="userModal">
+  <form class="modal" id="userForm">
+    <h2 id="userModalTitle">Tambah pengguna</h2>
+    <p class="sub">Data nama, NIM, dan prodi dipakai untuk sampul dokumen.</p>
+    <div class="row">
+      <div class="field"><label for="uUser">Nama pengguna</label><input id="uUser" name="username" required autocapitalize="none" pattern="[a-z0-9._\-]{3,32}" title="3–32 karakter: huruf kecil, angka, titik, garis bawah, atau strip"></div>
+      <div class="field"><label for="uRole">Peran</label><select id="uRole" name="role"><option value="mahasiswa">Mahasiswa</option><option value="admin">Admin</option></select></div>
+    </div>
+    <div class="field"><label for="uName">Nama lengkap</label><input id="uName" name="name"></div>
+    <div class="row">
+      <div class="field"><label for="uNim">NIM</label><input id="uNim" name="nim"></div>
+      <div class="field"><label for="uProdi">Program studi</label><input id="uProdi" name="prodi"></div>
+    </div>
+    <div class="field"><label for="uPass" id="userPassLabel">Kata sandi</label><input id="uPass" name="password" type="password" autocomplete="new-password" minlength="6"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost btn-danger" id="btnDelUser" style="margin-right:auto">Hapus akun</button>
+      <button type="button" class="btn" data-close>Batal</button>
+      <button class="btn btn-primary">Simpan</button>
+    </div>
+  </form>
+</div>
+
 <div class="toast" id="toast"></div>
 
-<script src="js/store.js?v=4"></script>
-<script src="js/formatter.js?v=4"></script>
-<script src="js/admin.js?v=4"></script>
+<script src="js/store.js?v=5"></script>
+<script src="js/formatter.js?v=5"></script>
+<script src="js/admin.js?v=5"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

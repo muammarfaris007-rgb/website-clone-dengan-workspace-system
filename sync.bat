@@ -1,7 +1,13 @@
 @echo off
 rem Sinkron otomatis (Windows): jalankan server lokal dan ambil perubahan dari GitHub tiap 10 detik.
 title Ruang Tulis - sinkron otomatis
-cd /d "%~dp0"
+rem Jalankan salinan file ini dari folder sementara, supaya git pull aman memperbarui sync.bat
+if not "%~1"=="--jalan" (
+  copy /y "%~f0" "%TEMP%\ruangtulis-sync.bat" >nul
+  call "%TEMP%\ruangtulis-sync.bat" --jalan "%~dp0."
+  exit /b
+)
+cd /d "%~2"
 
 where git >nul 2>nul
 if errorlevel 1 (
@@ -31,11 +37,12 @@ if not defined PY (
   exit /b 1
 )
 
-start "Ruang Tulis server" /min %PY% -m http.server 8000
+start "Ruang Tulis server" %PY% server.py --port 8000
 timeout /t 2 /nobreak >nul
 echo Ruang Tulis berjalan di http://localhost:8000
 echo Perubahan dari GitHub diambil tiap 10 detik; browser memuat ulang sendiri.
-echo Biarkan jendela ini terbuka. Tutup jendela ini dan jendela "Ruang Tulis server" untuk berhenti.
+echo Jendela "Ruang Tulis server" menampilkan alamat untuk perangkat lain di jaringan yang sama.
+echo Biarkan kedua jendela terbuka. Tutup keduanya untuk berhenti.
 echo.
 start "" http://localhost:8000
 

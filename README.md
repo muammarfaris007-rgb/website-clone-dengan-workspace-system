@@ -5,13 +5,31 @@ Pengguna menulis teks polos; format akademik diatur otomatis.
 
 ## Menjalankan
 
-Tanpa build dan tanpa dependensi. Buka `index.html` di browser, atau sajikan foldernya:
+Tanpa build dan tanpa dependensi selain Python 3.8+ (pustaka bawaan saja).
 
 ```bash
-python3 -m http.server 8000
+python server.py
 ```
 
-lalu buka http://localhost:8000.
+lalu buka http://localhost:8000. Di Windows cukup klik dua kali `sync.bat`.
+
+Saat pertama dijalankan, halaman Masuk meminta Anda membuat **akun admin pertama**.
+Perangkat lain di jaringan yang sama (Wi-Fi kampus/rumah) bisa membuka alamat yang
+ditampilkan di jendela server, misalnya `http://192.168.1.10:8000`.
+
+### Server dan database
+
+- `server.py` menyajikan halaman dan API, menyimpan data di **SQLite** `data/ruangtulis.db`
+  (folder `data/` tidak ikut Git, jadi aman dari sinkron otomatis).
+- Akun dengan peran **admin** dan **mahasiswa**; kata sandi di-hash (PBKDF2), sesi lewat cookie HttpOnly.
+- Dokumen setiap mahasiswa terpisah dan bisa dibuka dari perangkat mana pun setelah masuk.
+- Pengaturan admin (pedoman format, templat, sampul) berlaku untuk semua pengguna.
+- Server menyalakan ulang dirinya sendiri bila `server.py` diperbarui.
+- **Cadangkan** `data/ruangtulis.db` secara berkala (salin berkasnya saat server mati).
+- Untuk dipasang di internet, jalankan di belakang HTTPS (misalnya reverse proxy).
+
+Tanpa server (dibuka sebagai berkas atau di hosting statis), aplikasi tetap jalan
+dengan penyimpanan browser (localStorage) dan admin memakai PIN sederhana.
 
 ## Sinkron otomatis dengan GitHub
 
@@ -20,7 +38,7 @@ Agar setiap perubahan yang di-push ke GitHub langsung tampil di komputer Anda:
 - macOS/Linux: `./sync.sh`
 - Windows: klik dua kali `sync.bat`
 
-Skrip ini menjalankan server di http://localhost:8000, mengambil perubahan (`git pull`) tiap 10 detik,
+Skrip ini menjalankan `server.py` di http://localhost:8000, mengambil perubahan (`git pull`) tiap 10 detik,
 dan halaman yang terbuka memuat ulang sendiri ketika ada berkas yang berubah.
 Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.html`.
 
@@ -38,18 +56,20 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
 
 ## Admin
 
-Buka **Admin** di sidebar Dashboard (`admin.html`). PIN awal: `admin`, segera ganti di tab *Keamanan & Data*.
+Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun berperan admin yang bisa masuk
+(tanpa server: PIN awal `admin`).
 
 - **Pedoman Format**: buat, ubah, duplikat, atau hapus pedoman (huruf, spasi, margin, dll.), pilih satu sebagai
   *Standar* untuk dokumen baru, dan **kunci format** agar mahasiswa tidak bisa mengubahnya. Tombol
   *Terapkan ke semua dokumen* menimpa format dokumen yang sudah ada.
 - **Templat Dokumen**: atur jenis dokumen dan struktur bab/subbab yang muncul saat membuat dokumen baru.
 - **Sampul & Institusi**: nama universitas, fakultas, dan logo di halaman sampul.
-- **Keamanan & Data**: ganti PIN, ekspor/impor pengaturan (.json) untuk dipakai di komputer lain.
+- **Pengguna** (dengan server): tambah, ubah, reset kata sandi, ubah peran, atau hapus akun; lihat jumlah
+  dokumen dan kapan terakhir menulis.
+- **Keamanan & Data**: ganti kata sandi, buka/tutup pendaftaran mandiri mahasiswa, ekspor/impor pengaturan (.json).
 
-Catatan: pengaturan admin tersimpan di browser (localStorage), sama seperti dokumen. Admin dan mahasiswa
-harus memakai browser yang sama, atau bagikan pengaturan lewat ekspor/impor. PIN hanya penghalang sederhana,
-bukan pengamanan server.
+Dokumen dan pengaturan yang dibuat sebelum memakai server bisa dipindahkan ke server lewat tombol
+*Pindahkan* yang muncul di Dashboard dan Admin.
 
 ## Cara menulis
 

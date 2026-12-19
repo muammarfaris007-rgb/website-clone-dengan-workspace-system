@@ -1,4 +1,4 @@
-(() => {
+Store.ready(() => {
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
   const SESSION = 'ruangtulis.admin';
@@ -12,16 +12,32 @@
     clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2000);
   }
   function save(msg) {
-    if (!Store.saveSettings(S)) return toast('Gagal menyimpan: penyimpanan browser penuh');
+    const r = Store.saveSettings(S);
+    if (r && typeof r.then === 'function') {
+      // mode server: tampilan langsung diperbarui, server menjawab menyusul
+      r.then(() => { if (msg) toast(msg); }).catch(e => toast('Gagal menyimpan ke server: ' + e.message));
+    } else if (!r) return toast('Gagal menyimpan: penyimpanan browser penuh');
+    else if (msg) toast(msg);
     S = Store.getSettings();
-    if (msg) toast(msg);
   }
 
   // ---------- Masuk / keluar ----------
-  function isIn() { try { return sessionStorage.getItem(SESSION) === '1'; } catch { return false; } }
+  // Mode server: hak admin dari akun. Mode lokal: PIN sederhana.
+  const SERVER = Store.mode === 'server';
+  function isIn() {
+    if (SERVER) return Store.user && Store.user.role === 'admin';
+    try { return sessionStorage.getItem(SESSION) === '1'; } catch { return false; }
+  }
   function showApp() {
+    if (SERVER && !isIn()) {
+      $('#login').hidden = false;
+      $('#loginForm').innerHTML = `<h1>Khusus admin</h1><p class="sub">Akun <b>${escapeHtml(Store.user.username)}</b> bukan admin. Halaman ini hanya untuk admin.</p>
+        <a class="btn btn-primary" href="index.html" style="width:100%;justify-content:center">Kembali ke Dashboard</a>`;
+      $('#adminApp').hidden = true; return;
+    }
     $('#login').hidden = isIn();
     $('#adminApp').hidden = !isIn();
+    document.body.classList.toggle('server-mode', SERVER);
     if (isIn()) { renderAll(); route(); }
   }
   $('#loginForm').onsubmit = e => {
@@ -34,16 +50,20 @@
       $('#loginErr').hidden = false; $('#pin').select();
     }
   };
-  $('#btnLogout').onclick = () => { try { sessionStorage.removeItem(SESSION); } catch {} showApp(); };
+  $('#btnLogout').onclick = () => {
+    if (SERVER) return Store.logout();
+    try { sessionStorage.removeItem(SESSION); } catch {} showApp();
+  };
 
   // ---------- Tab (berdasarkan #hash) ----------
-  const TABS = ['format', 'templat', 'sampul', 'keamanan'];
+  const TABS = Store.mode === 'server' ? ['format', 'templat', 'sampul', 'pengguna', 'keamanan'] : ['format', 'templat', 'sampul', 'keamanan'];
   function route() {
     const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'format';
     $$('.tab').forEach(t => { t.hidden = t.dataset.tab !== tab; });
     $$('[data-tab-link]').forEach(a => a.classList.toggle('on', a.dataset.tabLink === tab));
     if (tab === 'format') renderFormatPreview();
     if (tab === 'sampul') renderCoverPreview();
+    if (tab === 'pengguna') loadUsers();
   }
   window.addEventListener('hashchange', route);
 
@@ -143,6 +163,12 @@
   };
   $('#btnApplyAll').onclick = async () => {
     const f = currentFormat(); if (!f) return;
+    if (SERVER) {
+      if (!(await askConfirm(`Timpa format SEMUA dokumen milik semua pengguna dengan pedoman "${f.name}"? Isi tulisan tidak berubah.`, 'Terapkan'))) return;
+      try { const n = await Store.applyFormatToAll(Store.pickFormat(f)); toast(`Format ${n} dokumen diperbarui`); }
+      catch (e) { toast('Gagal: ' + e.message); }
+      return;
+    }
     const n = Store.all().length;
     if (!n) return toast('Belum ada dokumen');
     if (!(await askConfirm(`Timpa format ${n} dokumen dengan pedoman "${f.name}"? Isi tulisan tidak berubah.`, 'Terapkan'))) return;
@@ -347,7 +373,102 @@
     renderAll();
   };
 
+  // ---------- Mode server: pengguna, kata sandi, pendaftaran ----------
+  let users = [];
+  async function loadUsers() {
+    if (!SERVER) return;
+    try { users = (await Store.api('GET', 'admin/users')).users; renderUsers(); }
+    catch (e) { $('#userList').innerHTML = `<p class="muted">Gagal memuat: ${escapeHtml(e.message)}</p>`; }
+  }
+  function renderUsers() {
+    const q = ($('#userSearch').value || '').toLowerCase();
+    const list = users.filter(u => !q || [u.name, u.username, u.nim, u.prodi].join(' ').toLowerCase().includes(q));
+    $('#userCount').textContent = `${users.filter(u => u.role === 'mahasiswa').length} mahasiswa · ${users.filter(u => u.role === 'admin').length} admin`;
+    $('#userList').innerHTML = list.length ? `<div class="scroll"><table class="user-table"><thead><tr>
+        <th>Nama</th><th>Nama pengguna</th><th>NIM</th><th>Peran</th><th>Dokumen</th><th>Terakhir menulis</th><th></th></tr></thead><tbody>
+      ${list.map(u => `<tr>
+        <td><b>${escapeHtml(u.name || '-')}</b>${u.prodi ? `<small>${escapeHtml(u.prodi)}</small>` : ''}</td>
+        <td>@${escapeHtml(u.username)}${u.id === Store.user.id ? ' <span class="badge">Anda</span>' : ''}</td>
+        <td>${escapeHtml(u.nim || '-')}</td>
+        <td><span class="role ${u.role}">${u.role === 'admin' ? 'Admin' : 'Mahasiswa'}</span></td>
+        <td>${u.docs}</td>
+        <td>${u.lastEdit ? escapeHtml(timeAgo(u.lastEdit)) : '-'}</td>
+        <td><button class="btn btn-sm" data-edit-user="${u.id}">Ubah</button></td>
+      </tr>`).join('')}</tbody></table></div>` : '<p class="muted">Tidak ada pengguna yang cocok.</p>';
+  }
+  function openUserModal(u) {
+    const f = $('#userForm');
+    f.reset();
+    $('#userModalTitle').textContent = u ? 'Ubah pengguna' : 'Tambah pengguna';
+    f.dataset.id = u ? u.id : '';
+    f.elements.username.value = u ? u.username : '';
+    f.elements.username.disabled = !!u;
+    f.elements.name.value = u ? u.name : '';
+    f.elements.nim.value = u ? u.nim : '';
+    f.elements.prodi.value = u ? u.prodi : '';
+    f.elements.role.value = u ? u.role : 'mahasiswa';
+    f.elements.password.required = !u;
+    $('#userPassLabel').textContent = u ? 'Kata sandi baru (kosongkan bila tidak diganti)' : 'Kata sandi (min. 6 karakter)';
+    $('#btnDelUser').hidden = !u || u.id === Store.user.id;
+    $('#userModal').classList.add('open');
+    (u ? f.elements.name : f.elements.username).focus();
+  }
+  if (SERVER) {
+    $('#btnNewUser').onclick = () => openUserModal(null);
+    $('#userSearch').oninput = renderUsers;
+    $('#userList').onclick = e => {
+      const id = e.target.closest('[data-edit-user]')?.dataset.editUser;
+      if (id) openUserModal(users.find(u => String(u.id) === id));
+    };
+    $('#userModal').addEventListener('click', e => { if (e.target.id === 'userModal' || e.target.hasAttribute('data-close')) $('#userModal').classList.remove('open'); });
+    $('#userForm').onsubmit = async e => {
+      e.preventDefault();
+      const f = e.target, id = f.dataset.id;
+      const data = Object.fromEntries(new FormData(f));
+      if (!data.password) delete data.password;
+      try {
+        if (id) await Store.api('PUT', 'admin/users/' + id, data);
+        else { data.username = (data.username || '').trim().toLowerCase(); await Store.api('POST', 'admin/users', data); }
+        $('#userModal').classList.remove('open');
+        toast(id ? 'Pengguna diperbarui' : 'Pengguna ditambahkan');
+        loadUsers();
+      } catch (err) { toast(err.message); }
+    };
+    $('#btnDelUser').onclick = async () => {
+      const id = $('#userForm').dataset.id, u = users.find(x => String(x.id) === id);
+      if (!(await askConfirm(`Hapus akun @${u.username} beserta ${u.docs} dokumennya? Tindakan ini tidak bisa dibatalkan.`))) return;
+      try { await Store.api('DELETE', 'admin/users/' + id); $('#userModal').classList.remove('open'); toast('Pengguna dihapus'); loadUsers(); }
+      catch (err) { toast(err.message); }
+    };
+    $('#passForm').onsubmit = async e => {
+      e.preventDefault();
+      const f = e.target;
+      if (f.elements.new.value !== f.elements.new2.value) return toast('Ulangan kata sandi baru tidak sama');
+      try { await Store.api('POST', 'password', { old: f.elements.old.value, new: f.elements.new.value }); f.reset(); toast('Kata sandi diganti'); }
+      catch (err) { toast(err.message); }
+    };
+    $('#allowRegistration').onchange = e => {
+      S.allowRegistration = e.target.checked;
+      save(S.allowRegistration ? 'Mahasiswa bisa mendaftar sendiri' : 'Pendaftaran ditutup: akun dibuat oleh admin');
+    };
+    // pengaturan lama dari browser (sebelum ada server)
+    const old = Store.localSettings();
+    if (!Store.hasServerSettings && old) {
+      $('#migrateBanner').hidden = false;
+      $('#btnMigrate').onclick = () => {
+        const { pinHash, ...rest } = old;
+        S = { ...Store.getSettings(), ...rest };
+        save('Pengaturan dari browser ini dipindahkan ke server');
+        S = Store.getSettings();
+        $('#migrateBanner').hidden = true;
+        selFormat = S.defaultFormatId; selTpl = S.templates[0].key;
+        renderAll();
+      };
+    }
+  }
+
   function renderAll() {
+    if (SERVER) $('#allowRegistration').checked = S.allowRegistration !== false;
     renderFormats(); loadFormatForm();
     renderTpls(); loadTplForm();
     loadInst();
@@ -355,4 +476,4 @@
   }
   window.addEventListener('resize', () => { renderFormatPreview(); renderCoverPreview(); });
   showApp();
-})();
+});

@@ -1,4 +1,4 @@
-(() => {
+Store.ready(() => {
   const $ = s => document.querySelector(s);
   let selectedType = 'skripsi';
 
@@ -6,7 +6,9 @@
   function render() {
     const docs = Store.all();
     const h = new Date().getHours();
-    $('#greet').textContent = h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 19 ? 'Selamat sore' : 'Selamat malam';
+    const hello = h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 19 ? 'Selamat sore' : 'Selamat malam';
+    const u = Store.mode === 'server' && Store.user;
+    $('#greet').textContent = u ? `${hello}, ${(u.name || u.username).split(' ')[0]}` : hello;
 
     const totalWords = docs.reduce((n, d) => n + Store.countWords(d), 0);
     const day = new Date().toISOString().slice(0, 10);
@@ -94,6 +96,39 @@
     const a = e.target.closest('a[href*="workspace.html?id="]');
     if (a) localStorage.setItem('ruangtulis.open', a.getAttribute('href').split('id=')[1]);
   });
+  // ---------- Akun (mode server) ----------
+  if (Store.mode !== 'server') $('#navAdmin').hidden = false;
+  if (Store.mode === 'server') {
+    const u = Store.user;
+    $('#userBox').hidden = false;
+    $('#userBox').innerHTML = `<div class="user-name">${escapeHtml(u.name || u.username)}</div>
+      <div class="user-role">${u.role === 'admin' ? 'Admin' : 'Mahasiswa'} · @${escapeHtml(u.username)}</div>
+      <button class="btn btn-sm user-logout" id="btnLogout">Keluar</button>`;
+    $('#btnLogout').onclick = () => Store.logout();
+    $('#sideFoot').innerHTML = 'Tersimpan di server.<br>Versi 1.5 (server)';
+    $('#navAdmin').hidden = u.role !== 'admin';
+    // isi otomatis data sampul dari akun
+    const f = $('#newForm');
+    f.author.value = u.name || ''; f.nim.value = u.nim || ''; f.prodi.value = u.prodi || '';
+
+    const n = Store.localDocsToImport();
+    if (n) {
+      $('#importBanner').hidden = false;
+      $('#importBanner').innerHTML = `<div><b>Ada ${n} dokumen di browser ini</b> dari sebelum memakai server. Pindahkan ke akun Anda agar bisa dibuka dari perangkat lain.</div>
+        <button class="btn btn-sm btn-primary" id="btnImport">Pindahkan ke akun saya</button>`;
+      $('#btnImport').onclick = async e => {
+        e.target.disabled = true; e.target.textContent = 'Memindahkan…';
+        try { const k = await Store.importLocalDocs(); $('#importBanner').hidden = true; render(); alertBox(`${k} dokumen dipindahkan ke akun Anda`); }
+        catch (err) { e.target.disabled = false; e.target.textContent = 'Coba lagi'; alertBox('Gagal: ' + err.message); }
+      };
+    }
+  }
+  function alertBox(msg) {
+    let t = document.getElementById('toast');
+    if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
   if (location.hash === '#baru') openModal();
   render();
-})();
+});

@@ -3,7 +3,7 @@
 cd "$(dirname "$0")" || exit 1
 PORT="${PORT:-8000}"
 PY=python3; command -v python3 >/dev/null || PY=python
-$PY -m http.server "$PORT" >/dev/null 2>&1 &
+$PY server.py --port "$PORT" &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT INT TERM
 echo "Ruang Tulis berjalan di http://localhost:$PORT"

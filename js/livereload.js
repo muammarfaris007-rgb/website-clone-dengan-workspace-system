@@ -3,7 +3,7 @@
 (() => {
   const local = location.protocol.startsWith('http') && ['localhost', '127.0.0.1'].includes(location.hostname);
   if (!local) return;
-  const FILES = ['index.html', 'workspace.html', 'admin.html', 'css/style.css', 'css/admin.css', 'js/admin.js', 'js/store.js', 'js/formatter.js', 'js/dashboard.js', 'js/workspace.js', 'js/livereload.js'];
+  const FILES = ['index.html', 'workspace.html', 'admin.html', 'login.html', 'js/login.js', 'css/style.css', 'css/admin.css', 'js/admin.js', 'js/store.js', 'js/formatter.js', 'js/dashboard.js', 'js/workspace.js', 'js/livereload.js'];
   let last = null;
   async function stamp() {
     const parts = await Promise.all(FILES.map(f =>

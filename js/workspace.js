@@ -1,4 +1,4 @@
-(() => {
+Store.ready(() => {
   const $ = s => document.querySelector(s);
   const params = new URLSearchParams(location.search);
   let doc = Store.get(params.get('id')) || Store.get(localStorage.getItem('ruangtulis.open'));
@@ -22,12 +22,31 @@
     saveTimer = setTimeout(saveNow, 600);
   }
   function saveNow() {
-    clearTimeout(saveTimer);
+    clearTimeout(saveTimer); saveTimer = null;
     Store.update(doc);
-    $('#saveState').classList.remove('saving');
-    $('#saveState span').textContent = 'Tersimpan';
+    if (Store.mode !== 'server') setSaveState('saved');
   }
-  window.addEventListener('beforeunload', () => { if (saveTimer) saveNow(); });
+  function setSaveState(state, message) {
+    const el = $('#saveState');
+    el.classList.toggle('saving', state === 'saving');
+    el.classList.toggle('error', state === 'error');
+    el.querySelector('span').textContent = state === 'saving' ? 'Menyimpan…'
+      : state === 'error' ? 'Gagal tersimpan, mencoba lagi…' : (Store.mode === 'server' ? 'Tersimpan di server' : 'Tersimpan');
+    el.title = message || '';
+  }
+  // mode server: status mengikuti jawaban server; bila gagal, coba simpan ulang
+  let retryTimer = null;
+  window.addEventListener('store:sync', e => {
+    // jangan tampilkan "tersimpan" bila masih ada ketikan yang belum dikirim
+    if (e.detail.state === 'saved' && (saveTimer || Store.hasUnsaved())) return;
+    setSaveState(e.detail.state, e.detail.message);
+    clearTimeout(retryTimer);
+    if (e.detail.state === 'error') retryTimer = setTimeout(() => Store.update(doc), 5000);
+  });
+  // simpan perubahan terakhir lalu kirim segera ke server sebelum halaman ditutup
+  const saveOnLeave = () => { if (saveTimer) saveNow(); if (Store.mode === 'server') Store.flush(); };
+  window.addEventListener('beforeunload', saveOnLeave);
+  window.addEventListener('pagehide', saveOnLeave);
 
   function toast(msg) {
     const t = $('#toast'); t.textContent = msg; t.classList.add('show');
@@ -411,4 +430,4 @@
   applyFormat();
   openChapter(cur);
   editor.focus();
-})();
+});

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masuk · Ruang Tulis</title>
+<meta name="claude:search" content="Halaman masuk aplikasi menulis skripsi Ruang Tulis: login dengan nama pengguna dan kata sandi, daftar akun mahasiswa, atau membuat akun admin pertama.">
+<link rel="stylesheet" href="css/style.css?v=5">
+<style>
+  body { background: #13203a; }
+  .auth { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+  .auth-card { width: 100%; max-width: 400px; background: #fff; border-radius: 14px; padding: 26px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+  .auth-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; font-weight: 700; font-size: 17px; }
+  .auth-card h1 { font-size: 20px; margin: 0 0 4px; }
+  .auth-card .sub { color: var(--muted); margin: 0 0 16px; }
+  .auth-err { background: #fdecec; color: var(--danger); border-radius: 8px; padding: 8px 12px; font-size: 13px; margin-bottom: 12px; }
+  .auth-switch { text-align: center; font-size: 13px; color: var(--muted); margin-top: 14px; }
+  .auth-switch a { color: var(--brand); font-weight: 600; }
+  .auth-card .btn-primary { width: 100%; justify-content: center; padding: 10px; }
+  .auth-note { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+</style>
+</head>
+<body>
+<main class="auth">
+  <div class="auth-card">
+    <div class="auth-brand"><div class="logo-mark">RT</div>Ruang Tulis</div>
+    <div class="auth-err" id="err" hidden></div>
+
+    <!-- Akun admin pertama -->
+    <form id="setupForm" hidden>
+      <h1>Buat akun admin</h1>
+      <p class="sub">Server baru dijalankan. Buat akun admin pertama untuk mengatur pedoman format dan akun mahasiswa.</p>
+      <div class="field"><label for="sName">Nama lengkap</label><input id="sName" name="name" autocomplete="name" required></div>
+      <div class="field"><label for="sUser">Nama pengguna</label><input id="sUser" name="username" autocomplete="username" required placeholder="admin" pattern="[a-z0-9._\-]{3,32}"></div>
+      <div class="field"><label for="sPass">Kata sandi (min. 6 karakter)</label><input id="sPass" name="password" type="password" autocomplete="new-password" minlength="6" required></div>
+      <button class="btn btn-primary">Buat Admin &amp; Masuk</button>
+    </form>
+
+    <!-- Masuk -->
+    <form id="loginForm" hidden>
+      <h1>Masuk</h1>
+      <p class="sub">Lanjutkan menulis dari perangkat mana pun.</p>
+      <div class="field"><label for="lUser">Nama pengguna</label><input id="lUser" name="username" autocomplete="username" required autocapitalize="none"></div>
+      <div class="field"><label for="lPass">Kata sandi</label><input id="lPass" name="password" type="password" autocomplete="current-password" required></div>
+      <button class="btn btn-primary">Masuk</button>
+      <p class="auth-switch" id="toRegister">Belum punya akun? <a href="#daftar">Daftar sebagai mahasiswa</a></p>
+      <p class="auth-switch" id="noRegister" hidden>Belum punya akun? Minta admin membuatkannya.</p>
+    </form>
+
+    <!-- Daftar mahasiswa -->
+    <form id="registerForm" hidden>
+      <h1>Daftar akun mahasiswa</h1>
+      <p class="sub">Data ini dipakai untuk halaman sampul dokumen Anda.</p>
+      <div class="field"><label for="rName">Nama lengkap</label><input id="rName" name="name" autocomplete="name" required></div>
+      <div class="row">
+        <div class="field"><label for="rNim">NIM</label><input id="rNim" name="nim" inputmode="numeric"></div>
+        <div class="field"><label for="rProdi">Program studi</label><input id="rProdi" name="prodi" placeholder="Teknik Informatika"></div>
+      </div>
+      <div class="field"><label for="rUser">Nama pengguna</label><input id="rUser" name="username" autocomplete="username" required autocapitalize="none" pattern="[a-z0-9._\-]{3,32}" title="3–32 karakter: huruf kecil, angka, titik, garis bawah, atau strip"></div>
+      <div class="field"><label for="rPass">Kata sandi (min. 6 karakter)</label><input id="rPass" name="password" type="password" autocomplete="new-password" minlength="6" required></div>
+      <button class="btn btn-primary">Daftar &amp; Masuk</button>
+      <p class="auth-switch">Sudah punya akun? <a href="#masuk">Masuk</a></p>
+    </form>
+
+    <p class="auth-note" id="localNote" hidden>Halaman ini hanya berfungsi saat aplikasi dijalankan dengan <code>server.py</code> (lewat <code>sync.bat</code>). <a href="index.html" style="color:var(--brand)">Kembali ke Dashboard</a></p>
+  </div>
+</main>
+<script src="js/store.js?v=5"></script>
+<script src="js/login.js?v=5"></script>
+<script src="js/livereload.js"></script>
+</body>
+</html>
