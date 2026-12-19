@@ -38,14 +38,75 @@ const Store = (() => {
     font: 'Times New Roman', size: 12, line: 1.5, chapterSize: 14,
     top: 4, right: 3, bottom: 3, left: 4, indent: 1.25, gap: 6, align: 'justify',
   };
-  const FORMAT_KEY = 'ruangtulis.defaultFormat';
-  function defaultFormat() {
-    try { return { ...DEFAULT_FORMAT, ...(JSON.parse(localStorage.getItem(FORMAT_KEY)) || {}) }; }
-    catch { return { ...DEFAULT_FORMAT }; }
+  const FORMAT_FIELDS = Object.keys(DEFAULT_FORMAT);
+  const pickFormat = f => Object.fromEntries(FORMAT_FIELDS.map(k => [k, f && f[k] != null ? f[k] : DEFAULT_FORMAT[k]]));
+
+  // ---------- Pengaturan admin ----------
+  const SETTINGS_KEY = 'ruangtulis.settings.v1';
+  const TEMPLATE_DESC = { skripsi: 'BAB I–V lengkap', proposal: 'BAB I–III', kp: 'Laporan magang/KP', kosong: 'Mulai dari nol' };
+
+  function builtinTemplates() {
+    return Object.entries(TEMPLATES).map(([key, t]) => ({
+      key, label: t.label, desc: TEMPLATE_DESC[key] || '',
+      chapters: t.chapters.map(([title, body]) => ({ title, body })),
+    }));
   }
-  function setDefaultFormat(f) { try { localStorage.setItem(FORMAT_KEY, JSON.stringify(f)); } catch {} }
-  // dokumen lama belum punya format: pakai bawaan
-  function formatOf(doc) { return { ...DEFAULT_FORMAT, ...(doc.format || {}) }; }
+  function defaultSettings() {
+    const formats = [
+      { id: 'standar', name: 'Standar Skripsi', ...DEFAULT_FORMAT },
+      { id: 'm4433', name: 'Margin 4-4-3-3', ...DEFAULT_FORMAT, top: 4, left: 4, bottom: 3, right: 3 },
+      { id: 'spasi2', name: 'Spasi 2', ...DEFAULT_FORMAT, line: 2 },
+      { id: 'arial11', name: 'Arial 11', ...DEFAULT_FORMAT, font: 'Arial', size: 11, chapterSize: 13 },
+    ];
+    let defaultFormatId = 'standar';
+    // pindahkan format bawaan lama (versi sebelum ada admin)
+    try {
+      const old = JSON.parse(localStorage.getItem('ruangtulis.defaultFormat'));
+      if (old) { formats.unshift({ id: 'lama', name: 'Format bawaan sebelumnya', ...pickFormat(old) }); defaultFormatId = 'lama'; }
+    } catch {}
+    return {
+      formats, defaultFormatId, lockFormat: false,
+      institution: { university: 'NAMA UNIVERSITAS', faculty: 'FAKULTAS TEKNIK', logo: '' },
+      templates: builtinTemplates(),
+      pinHash: hashPin('admin'),
+    };
+  }
+  function hashPin(pin) {
+    // bukan pengamanan sungguhan: hanya penghalang agar mahasiswa tidak asal mengubah
+    let h = 5381; for (const c of 'ruangtulis:' + pin) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0;
+    return h.toString(36);
+  }
+  function getSettings() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)); } catch {}
+    const base = defaultSettings();
+    if (!saved) return base;
+    const s = { ...base, ...saved, institution: { ...base.institution, ...(saved.institution || {}) } };
+    if (!Array.isArray(s.formats) || !s.formats.length) s.formats = base.formats;
+    s.formats = s.formats.map(f => ({ id: f.id || uid(), name: f.name || 'Format', ...pickFormat(f) }));
+    if (!s.formats.some(f => f.id === s.defaultFormatId)) s.defaultFormatId = s.formats[0].id;
+    if (!Array.isArray(s.templates) || !s.templates.length) s.templates = base.templates;
+    return s;
+  }
+  function saveSettings(s) {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); return true; }
+    catch (e) { console.warn('Gagal menyimpan pengaturan', e); return false; }
+  }
+  function checkPin(pin) { return hashPin(pin) === getSettings().pinHash; }
+
+  function templates() { return getSettings().templates; }
+  function template(key) { const t = templates(); return t.find(x => x.key === key) || t[0]; }
+
+  function defaultFormat() {
+    const s = getSettings();
+    return pickFormat(s.formats.find(f => f.id === s.defaultFormatId));
+  }
+  function isFormatLocked() { return !!getSettings().lockFormat; }
+  // format yang berlaku untuk dokumen: dikunci admin -> format pedoman, selain itu milik dokumen
+  function formatOf(doc) {
+    if (isFormatLocked()) return defaultFormat();
+    return pickFormat({ ...defaultFormat(), ...(doc.format || {}) });
+  }
 
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
@@ -58,12 +119,12 @@ const Store = (() => {
   function get(id) { return load().find(d => d.id === id); }
 
   function create({ title, type, author = '', nim = '', prodi = '', advisor = '', year = new Date().getFullYear() }) {
-    const tpl = TEMPLATES[type] || TEMPLATES.kosong;
+    const tpl = template(type);
     const now = Date.now();
     const doc = {
-      id: uid(), title: title || 'Dokumen Tanpa Judul', type, typeLabel: tpl.label,
+      id: uid(), title: title || 'Dokumen Tanpa Judul', type: tpl.key, typeLabel: tpl.label,
       author, nim, prodi, advisor, year: String(year),
-      chapters: tpl.chapters.map(([t, body]) => ({ id: uid(), title: t, body })),
+      chapters: (tpl.chapters.length ? tpl.chapters : [{ title: 'BAB BARU', body: '' }]).map(c => ({ id: uid(), title: c.title, body: c.body })),
       references: [], format: defaultFormat(), createdAt: now, updatedAt: now, history: [],
     };
     const docs = load(); docs.push(doc); save(docs);
@@ -98,7 +159,13 @@ const Store = (() => {
     return Math.round(doc.chapters.reduce((n, c) => n + chapterProgress(c), 0) / doc.chapters.length);
   }
 
-  return { TEMPLATES, DEFAULT_FORMAT, defaultFormat, setDefaultFormat, formatOf, all, get, create, update, remove, uid, wordsIn, countWords, chapterProgress, docProgress };
+  // terapkan format ke semua dokumen yang ada
+  function applyFormatToAll(f) {
+    const docs = load(); docs.forEach(d => { d.format = pickFormat(f); }); save(docs); return docs.length;
+  }
+
+  return { TEMPLATES, DEFAULT_FORMAT, FORMAT_FIELDS, pickFormat, builtinTemplates, defaultSettings, getSettings, saveSettings,
+    hashPin, checkPin, templates, template, defaultFormat, isFormatLocked, formatOf, applyFormatToAll, all, get, create, update, remove, uid, wordsIn, countWords, chapterProgress, docProgress };
 })();
 
 function escapeHtml(s) {

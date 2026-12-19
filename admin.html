@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · Ruang Tulis</title>
+<meta name="claude:search" content="Halaman admin aplikasi menulis skripsi: mengatur pedoman format (huruf, spasi, margin), mengunci format mahasiswa, menyusun templat bab, dan data sampul seperti nama universitas dan logo. Dilindungi PIN, dengan ekspor dan impor pengaturan.">
+<link rel="stylesheet" href="css/style.css?v=4">
+<link rel="stylesheet" href="css/admin.css?v=4">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="logo"><div class="logo-mark">RT</div><div>Ruang Tulis<small>Fokus nulis tanpa ribet format</small></div></div>
+    <a class="nav-item" href="index.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Dashboard</a>
+    <a class="nav-item" href="workspace.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Workspace</a>
+    <a class="nav-item active" href="admin.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Admin</a>
+    <div class="nav-label">Pengaturan</div>
+    <a class="nav-item sub" href="#format" data-tab-link="format">Pedoman Format</a>
+    <a class="nav-item sub" href="#templat" data-tab-link="templat">Templat Dokumen</a>
+    <a class="nav-item sub" href="#sampul" data-tab-link="sampul">Sampul &amp; Institusi</a>
+    <a class="nav-item sub" href="#keamanan" data-tab-link="keamanan">Keamanan &amp; Data</a>
+    <div class="sidebar-foot">Pengaturan tersimpan di browser ini.<br>Versi 1.4 (admin)</div>
+  </aside>
+
+  <main class="main">
+    <!-- Masuk admin -->
+    <section class="login" id="login">
+      <form class="card login-card" id="loginForm">
+        <h1>Masuk Admin</h1>
+        <p class="sub">Halaman ini untuk mengatur pedoman format, templat, dan sampul yang dipakai semua dokumen.</p>
+        <div class="field"><label for="pin">PIN admin</label><input id="pin" type="password" autocomplete="current-password" required autofocus></div>
+        <p class="login-err" id="loginErr" hidden>PIN salah.</p>
+        <button class="btn btn-primary" style="width:100%;justify-content:center">Masuk</button>
+        <p class="hint-small">PIN awal: <code>admin</code>. Segera ganti di tab Keamanan &amp; Data.</p>
+      </form>
+    </section>
+
+    <div id="adminApp" hidden>
+      <div class="topbar">
+        <div>
+          <h1>Admin</h1>
+          <p>Atur sekali, berlaku untuk semua dokumen mahasiswa di aplikasi ini.</p>
+        </div>
+        <button class="btn" id="btnLogout">Keluar Admin</button>
+      </div>
+
+      <nav class="tabs" id="tabs">
+        <a href="#format" data-tab-link="format">Pedoman Format</a>
+        <a href="#templat" data-tab-link="templat">Templat Dokumen</a>
+        <a href="#sampul" data-tab-link="sampul">Sampul &amp; Institusi</a>
+        <a href="#keamanan" data-tab-link="keamanan">Keamanan &amp; Data</a>
+      </nav>
+
+      <!-- ===== Pedoman format ===== -->
+      <section class="tab" data-tab="format">
+        <div class="card lock-card">
+          <label class="switch"><input type="checkbox" id="lockFormat"><span></span></label>
+          <div>
+            <b>Kunci format untuk mahasiswa</b>
+            <p id="lockText">Mahasiswa masih bisa mengubah format dokumennya sendiri.</p>
+          </div>
+        </div>
+
+        <div class="admin-grid">
+          <div class="card">
+            <div class="section-title">Daftar pedoman <button class="btn btn-sm btn-primary" id="btnNewFormat">+ Pedoman baru</button></div>
+            <div id="formatList"></div>
+          </div>
+
+          <form class="card" id="formatForm">
+            <div class="section-title"><span id="formatFormTitle">Ubah pedoman</span></div>
+            <div class="field"><label for="aName">Nama pedoman</label><input id="aName" name="name" required placeholder="Contoh: Pedoman Skripsi FT 2026"></div>
+            <fieldset class="fmt-group">
+              <legend>Huruf</legend>
+              <div class="row">
+                <div class="field" style="flex:2"><label for="aFont">Jenis huruf</label><select id="aFont" name="font"></select></div>
+                <div class="field"><label for="aSize">Ukuran isi (pt)</label><input id="aSize" name="size" type="number" min="8" max="16" step="0.5"></div>
+                <div class="field"><label for="aChapterSize">Judul bab (pt)</label><input id="aChapterSize" name="chapterSize" type="number" min="10" max="20" step="0.5"></div>
+              </div>
+            </fieldset>
+            <fieldset class="fmt-group">
+              <legend>Paragraf</legend>
+              <div class="row wrap">
+                <div class="field"><label for="aLine">Spasi baris</label>
+                  <select id="aLine" name="line"><option value="1">1</option><option value="1.15">1,15</option><option value="1.5">1,5</option><option value="2">2</option></select></div>
+                <div class="field"><label for="aAlign">Perataan</label>
+                  <select id="aAlign" name="align"><option value="justify">Rata kiri-kanan</option><option value="left">Rata kiri</option></select></div>
+                <div class="field"><label for="aIndent">Jorok (cm)</label><input id="aIndent" name="indent" type="number" min="0" max="3" step="0.25"></div>
+                <div class="field"><label for="aGap">Jarak paragraf (pt)</label><input id="aGap" name="gap" type="number" min="0" max="24" step="1"></div>
+              </div>
+            </fieldset>
+            <fieldset class="fmt-group">
+              <legend>Margin halaman A4 (cm)</legend>
+              <div class="fmt-margin">
+                <div class="field"><label for="aTop">Atas</label><input id="aTop" name="top" type="number" min="1" max="6" step="0.25"></div>
+                <div class="field"><label for="aRight">Kanan</label><input id="aRight" name="right" type="number" min="1" max="6" step="0.25"></div>
+                <div class="field"><label for="aBottom">Bawah</label><input id="aBottom" name="bottom" type="number" min="1" max="6" step="0.25"></div>
+                <div class="field"><label for="aLeft">Kiri</label><input id="aLeft" name="left" type="number" min="1" max="6" step="0.25"></div>
+              </div>
+            </fieldset>
+            <div class="form-actions">
+              <button type="button" class="btn btn-ghost" id="btnApplyAll" title="Timpa format semua dokumen dengan pedoman ini">Terapkan ke semua dokumen</button>
+              <span class="spacer"></span>
+              <button type="button" class="btn" id="btnCancelFormat">Batal</button>
+              <button class="btn btn-primary">Simpan Pedoman</button>
+            </div>
+          </form>
+
+          <div class="card page-preview-card">
+            <div class="section-title">Pratinjau halaman</div>
+            <div class="page-preview" id="formatPreview"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Templat ===== -->
+      <section class="tab" data-tab="templat" hidden>
+        <div class="admin-grid two">
+          <div class="card">
+            <div class="section-title">Jenis dokumen <button class="btn btn-sm btn-primary" id="btnNewTpl">+ Templat baru</button></div>
+            <div id="tplList"></div>
+            <button class="btn btn-sm btn-ghost" id="btnResetTpl" style="margin-top:10px">Kembalikan templat bawaan</button>
+          </div>
+          <form class="card" id="tplForm">
+            <div class="section-title"><span id="tplFormTitle">Ubah templat</span></div>
+            <div class="row">
+              <div class="field" style="flex:2"><label for="tLabel">Nama jenis dokumen</label><input id="tLabel" name="label" required placeholder="Contoh: Tugas Akhir D3"></div>
+              <div class="field" style="flex:2"><label for="tDesc">Keterangan singkat</label><input id="tDesc" name="desc" placeholder="BAB I–V lengkap"></div>
+            </div>
+            <div class="field">
+              <label for="tStructure">Struktur bab</label>
+              <textarea id="tStructure" name="structure" rows="14" spellcheck="false"></textarea>
+              <span class="hint-small">Satu baris satu judul. Baris biasa = judul bab. Baris diawali <code>## </code> = subbab di bab tersebut.</span>
+            </div>
+            <div class="tpl-outline" id="tplOutline"></div>
+            <div class="form-actions">
+              <button type="button" class="btn btn-ghost btn-danger" id="btnDelTpl">Hapus templat</button>
+              <span class="spacer"></span>
+              <button type="button" class="btn" id="btnCancelTpl">Batal</button>
+              <button class="btn btn-primary">Simpan Templat</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ===== Sampul ===== -->
+      <section class="tab" data-tab="sampul" hidden>
+        <div class="admin-grid two">
+          <form class="card" id="instForm">
+            <div class="section-title">Data institusi di halaman sampul</div>
+            <div class="field"><label for="iUniversity">Nama universitas</label><input id="iUniversity" name="university" placeholder="Universitas ..."></div>
+            <div class="field"><label for="iFaculty">Fakultas</label><input id="iFaculty" name="faculty" placeholder="Fakultas Teknik"></div>
+            <div class="field">
+              <label for="iLogo">Logo kampus (PNG/JPG)</label>
+              <div class="logo-row">
+                <div class="logo-box" id="logoBox">Belum ada logo</div>
+                <div>
+                  <input id="iLogo" type="file" accept="image/png,image/jpeg,image/webp">
+                  <button type="button" class="btn btn-sm btn-ghost btn-danger" id="btnRemoveLogo">Hapus logo</button>
+                </div>
+              </div>
+            </div>
+            <div class="form-actions"><span class="spacer"></span><button class="btn btn-primary">Simpan Sampul</button></div>
+          </form>
+          <div class="card page-preview-card">
+            <div class="section-title">Pratinjau sampul</div>
+            <div class="page-preview" id="coverPreview"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Keamanan & data ===== -->
+      <section class="tab" data-tab="keamanan" hidden>
+        <div class="admin-grid two">
+          <form class="card" id="pinForm">
+            <div class="section-title">Ganti PIN admin</div>
+            <div class="field"><label for="pOld">PIN sekarang</label><input id="pOld" type="password" autocomplete="current-password" required></div>
+            <div class="field"><label for="pNew">PIN baru (min. 4 karakter)</label><input id="pNew" type="password" autocomplete="new-password" minlength="4" required></div>
+            <div class="field"><label for="pNew2">Ulangi PIN baru</label><input id="pNew2" type="password" autocomplete="new-password" minlength="4" required></div>
+            <div class="form-actions"><span class="spacer"></span><button class="btn btn-primary">Ganti PIN</button></div>
+            <p class="hint-small">PIN hanya penghalang sederhana di browser ini, bukan pengamanan server.</p>
+          </form>
+          <div class="card">
+            <div class="section-title">Bagikan pengaturan</div>
+            <p class="muted">Ekspor pengaturan ke berkas, lalu impor di komputer lain agar semua memakai pedoman yang sama.</p>
+            <div class="btn-row">
+              <button class="btn" id="btnExportSettings">Unduh pengaturan (.json)</button>
+              <button class="btn" id="btnCopySettings">Salin sebagai teks</button>
+            </div>
+            <div class="field" style="margin-top:14px">
+              <label for="importFile">Impor dari berkas</label>
+              <input id="importFile" type="file" accept="application/json,.json">
+            </div>
+            <div class="field">
+              <label for="importText">atau tempel teks pengaturan</label>
+              <textarea id="importText" rows="4" placeholder='{"formats": [...]}'></textarea>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" id="btnImport">Impor</button>
+              <span class="spacer"></span>
+              <button class="btn btn-ghost btn-danger" id="btnResetAll">Kembalikan semua ke awal</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="js/store.js?v=4"></script>
+<script src="js/formatter.js?v=4"></script>
+<script src="js/admin.js?v=4"></script>
+<script src="js/livereload.js"></script>
+</body>
+</html>

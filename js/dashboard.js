@@ -2,7 +2,6 @@
   const $ = s => document.querySelector(s);
   let selectedType = 'skripsi';
 
-  const TPL_DESC = { skripsi: 'BAB I–V lengkap', proposal: 'BAB I–III', kp: 'Laporan magang/KP', kosong: 'Mulai dari nol' };
 
   function render() {
     const docs = Store.all();
@@ -63,8 +62,10 @@
 
   // modal dokumen baru
   function openModal() {
-    $('#tplGrid').innerHTML = Object.entries(Store.TEMPLATES).map(([k, t]) =>
-      `<button type="button" class="tpl ${k === selectedType ? 'selected' : ''}" data-tpl="${k}"><b>${t.label}</b><span>${TPL_DESC[k]}</span></button>`).join('');
+    const tpls = Store.templates();
+    if (!tpls.some(t => t.key === selectedType)) selectedType = tpls[0].key;
+    $('#tplGrid').innerHTML = tpls.map(t =>
+      `<button type="button" class="tpl ${t.key === selectedType ? 'selected' : ''}" data-tpl="${escapeHtml(t.key)}"><b>${escapeHtml(t.label)}</b><span>${escapeHtml(t.desc || t.chapters.length + ' bab')}</span></button>`).join('');
     $('#newForm').year.value = new Date().getFullYear();
     $('#newModal').classList.add('open');
     setTimeout(() => $('#newForm').title.focus(), 50);

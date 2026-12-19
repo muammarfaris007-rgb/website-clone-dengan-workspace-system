@@ -36,6 +36,21 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
   berlaku untuk pratinjau, PDF, dan Word. Ada preset (standar skripsi, margin 4-4-3-3, spasi 2, dll.)
   dan pilihan untuk menjadikannya format bawaan dokumen baru.
 
+## Admin
+
+Buka **Admin** di sidebar Dashboard (`admin.html`). PIN awal: `admin`, segera ganti di tab *Keamanan & Data*.
+
+- **Pedoman Format**: buat, ubah, duplikat, atau hapus pedoman (huruf, spasi, margin, dll.), pilih satu sebagai
+  *Standar* untuk dokumen baru, dan **kunci format** agar mahasiswa tidak bisa mengubahnya. Tombol
+  *Terapkan ke semua dokumen* menimpa format dokumen yang sudah ada.
+- **Templat Dokumen**: atur jenis dokumen dan struktur bab/subbab yang muncul saat membuat dokumen baru.
+- **Sampul & Institusi**: nama universitas, fakultas, dan logo di halaman sampul.
+- **Keamanan & Data**: ganti PIN, ekspor/impor pengaturan (.json) untuk dipakai di komputer lain.
+
+Catatan: pengaturan admin tersimpan di browser (localStorage), sama seperti dokumen. Admin dan mahasiswa
+harus memakai browser yang sama, atau bagikan pengaturan lewat ekspor/impor. PIN hanya penghalang sederhana,
+bukan pengamanan server.
+
 ## Cara menulis
 
 | Ketik | Hasil |

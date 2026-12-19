@@ -1,0 +1,65 @@
+/* ---------- Halaman admin ---------- */
+.nav-item.sub { padding-left: 38px; font-size: 13px; }
+.nav-item.sub.on { color: #fff; background: #1d2c4b; }
+
+.login { min-height: calc(100vh - 64px); display: grid; place-items: center; }
+.login-card { width: 100%; max-width: 380px; padding: 24px; }
+.login-card h1 { margin: 0 0 4px; font-size: 20px; }
+.login-card .sub { color: var(--muted); margin: 0 0 16px; }
+.login-err { color: var(--danger); margin: -4px 0 10px; font-size: 13px; }
+.hint-small { display: block; font-size: 12px; color: var(--muted); margin-top: 8px; }
+.hint-small code, .muted code { background: #f0f2f5; padding: 1px 5px; border-radius: 4px; }
+.muted { color: var(--muted); margin: 0 0 10px; }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 18px; overflow-x: auto; }
+.tabs a { padding: 9px 14px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; font-weight: 500; }
+.tabs a:hover { color: var(--ink); }
+.tabs a.on { color: var(--brand); border-bottom-color: var(--brand); }
+
+.admin-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.admin-grid.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+.section-title .btn { font-weight: 500; }
+.row.wrap { flex-wrap: wrap; }
+.row.wrap > * { min-width: 120px; }
+.form-actions, .btn-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.form-actions .spacer, .btn-row .spacer { flex: 1; }
+
+.lock-card { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+.lock-card p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.lock-card.on { border-color: #f2d48a; background: #fffaf0; }
+.switch { position: relative; width: 44px; height: 26px; flex: none; }
+.switch input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; cursor: pointer; z-index: 1; }
+.switch span { position: absolute; inset: 0; background: #cfd5df; border-radius: 999px; transition: background .15s; }
+.switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; background: #fff; border-radius: 50%; transition: transform .15s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.switch input:checked + span { background: var(--brand); }
+.switch input:checked + span::after { transform: translateX(18px); }
+.switch input:focus-visible + span { box-shadow: 0 0 0 3px var(--brand-2); }
+
+.item { display: flex; gap: 10px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 9px; margin-bottom: 8px; cursor: pointer; }
+.item:hover { border-color: #c9d3e6; }
+.item.sel { border-color: var(--brand); background: var(--brand-2); }
+.item .grow { flex: 1; min-width: 0; }
+.item b { display: block; font-size: 13.5px; }
+.item small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
+.badge { font-size: 11px; font-weight: 600; background: var(--brand); color: #fff; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.item-actions { display: flex; gap: 2px; }
+
+.page-preview { overflow: hidden; border-radius: 6px; background: #e9ebef; padding: 12px; }
+.page-preview .scaler { transform-origin: top left; }
+.page-preview .f-page { margin: 0; }
+
+.tpl-outline { font-size: 12.5px; color: var(--muted); margin: -4px 0 10px; }
+.tpl-outline b { color: var(--ink); }
+
+.logo-row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.logo-box { width: 96px; height: 96px; border: 1px dashed #b9c1cf; border-radius: 10px; display: grid; place-items: center; font-size: 11px; color: var(--muted); text-align: center; overflow: hidden; background: #fff; }
+.logo-box img { max-width: 100%; max-height: 100%; }
+.logo-row input[type=file] { display: block; margin-bottom: 6px; font-size: 13px; }
+
+@media (max-width: 1280px) {
+  .admin-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+  .admin-grid .page-preview-card { grid-column: 1 / -1; }
+}
+@media (max-width: 860px) {
+  .admin-grid, .admin-grid.two { grid-template-columns: minmax(0, 1fr); }
+}

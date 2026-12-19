@@ -107,24 +107,31 @@ const Formatter = (() => {
     return s;
   }
 
-  function cover(doc) {
+  // logo hanya diterima sebagai gambar data: (diunggah admin)
+  function logoHtml(inst) {
+    const ok = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(inst.logo || '');
+    return ok ? `<img class="f-cover-img" src="${inst.logo}" alt="Logo">` : '<div class="f-cover-logo">LOGO<br>KAMPUS</div>';
+  }
+
+  function cover(doc, institution) {
+    const inst = institution || (typeof Store !== 'undefined' ? Store.getSettings().institution : null) || {};
     return `<section class="f-page f-cover">
       <p class="f-cover-type">${escapeHtml((doc.typeLabel || '').toUpperCase())}</p>
       <h1 class="f-cover-title">${escapeHtml((doc.title || '').toUpperCase())}</h1>
-      <div class="f-cover-logo">LOGO<br>KAMPUS</div>
+      ${logoHtml(inst)}
       <p class="f-cover-by">Disusun oleh:</p>
       <p class="f-cover-name"><strong>${escapeHtml(doc.author || 'Nama Mahasiswa')}</strong><br>${escapeHtml(doc.nim || 'NIM')}</p>
       ${doc.advisor ? `<p class="f-cover-by">Dosen Pembimbing:<br><strong>${escapeHtml(doc.advisor)}</strong></p>` : ''}
-      <p class="f-cover-inst">${escapeHtml((doc.prodi || 'Program Studi').toUpperCase())}<br>FAKULTAS TEKNIK<br>${escapeHtml(doc.year || '')}</p>
+      <p class="f-cover-inst">${escapeHtml((doc.prodi || 'Program Studi').toUpperCase())}<br>${escapeHtml((inst.faculty || '').toUpperCase())}${inst.university ? '<br>' + escapeHtml(inst.university.toUpperCase()) : ''}<br>${escapeHtml(doc.year || '')}</p>
     </section>`;
   }
 
   // Menghasilkan HTML seluruh dokumen. onlyChapter: render satu bab saja (untuk pratinjau cepat)
-  function render(doc, { withCover = true, onlyChapter = null } = {}) {
+  function render(doc, { withCover = true, onlyChapter = null, institution = null } = {}) {
     const refs = refMap(doc);
     const used = new Set();
     const parts = [];
-    if (withCover && onlyChapter == null) parts.push(cover(doc));
+    if (withCover && onlyChapter == null) parts.push(cover(doc, institution));
     doc.chapters.forEach((ch, i) => {
       const html = renderChapter(ch, i, refs, used);
       if (onlyChapter == null || onlyChapter === i) parts.push(`<section class="f-page" data-chapter="${i}">${html}</section>`);
@@ -196,8 +203,33 @@ const Formatter = (() => {
       .f-cover { text-align: center; }
       .f-cover-title { font-size: ${f.chapterSize}pt; }
       .f-cover-logo { margin: 36pt auto; color: #999; }
+      .f-cover-img { width: 4cm; height: auto; margin: 24pt auto; }
       .cite-missing { background: #ffe9b3; }`;
   }
 
-  return { render, outline, ROMAN, citeLabel, FONT_STACK, cssVars, printCss, wordCss };
+  // ---- Helper form format (dipakai workspace dan admin) ----
+  const NUM_FIELDS = ['size', 'chapterSize', 'line', 'indent', 'gap', 'top', 'right', 'bottom', 'left'];
+  function fillForm(form, f) {
+    Store.FORMAT_FIELDS.forEach(k => { if (form.elements[k]) form.elements[k].value = f[k]; });
+  }
+  function readForm(form, base) {
+    const f = { ...base };
+    Store.FORMAT_FIELDS.forEach(k => {
+      const el = form.elements[k]; if (!el) return;
+      if (NUM_FIELDS.includes(k)) { const n = parseFloat(String(el.value).replace(',', '.')); if (!isNaN(n)) f[k] = n; }
+      else f[k] = el.value;
+    });
+    return f;
+  }
+  const num = v => String(v).replace('.', ',');
+  function describe(f) {
+    return `${f.font} ${num(f.size)} pt · spasi ${num(f.line)} · margin ${num(f.top)}-${num(f.right)}-${num(f.bottom)}-${num(f.left)} cm`;
+  }
+  function sample(el, f) {
+    el.style.cssText = `font-family:${FONT_STACK[f.font]};font-size:${f.size}pt;line-height:${f.line}`;
+    el.innerHTML = `<b style="font-size:${f.chapterSize}pt">BAB I PENDAHULUAN</b>
+      <p style="margin:6px 0 0;text-align:${f.align};text-indent:${f.indent}cm">Contoh paragraf: ${escapeHtml(describe(f))} (atas-kanan-bawah-kiri).</p>`;
+  }
+
+  return { render, outline, ROMAN, citeLabel, FONT_STACK, cssVars, printCss, wordCss, fillForm, readForm, describe, sample };
 })();

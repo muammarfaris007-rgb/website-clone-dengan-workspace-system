@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workspace · Ruang Tulis</title>
 <meta name="claude:search" content="Workspace menulis skripsi tanpa ribet format: editor teks polos di kiri, pratinjau halaman A4 berformat akademik di kanan. Penomoran bab, subbab, gambar, tabel, sitasi, dan daftar pustaka dibuat otomatis. Ada mode fokus dan ekspor ke Word atau PDF.">
-<link rel="stylesheet" href="css/style.css?v=3">
+<link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 <div class="ws">
@@ -67,7 +67,7 @@ Ketik ## di awal baris untuk membuat subbab."></textarea>
         <span id="wcChapter">0 kata di bab ini</span>
         <span id="wcDoc">0 kata total</span>
         <span id="readTime"></span>
-        <span class="hint">Tersimpan otomatis · Ctrl+B tebal · Ctrl+I miring · v1.3</span>
+        <span class="hint">Tersimpan otomatis · Ctrl+B tebal · Ctrl+I miring · v1.4</span>
       </div>
     </section>
 
@@ -149,7 +149,8 @@ Ketik ## di awal baris untuk membuat subbab."></textarea>
 <div class="modal-back" id="fmtModal">
   <form class="modal fmt-modal" id="fmtForm">
     <h2>Pengaturan Format</h2>
-    <p class="sub">Berlaku untuk dokumen ini: pratinjau, PDF, dan Word. Perubahan langsung terlihat di pratinjau.</p>
+    <p class="sub">Berlaku untuk dokumen ini: pratinjau, PDF, dan Word. Pilih pedoman dari admin atau atur sendiri.</p>
+    <p class="fmt-lock" id="fmtLockNote" hidden></p>
     <div class="fmt-presets" id="fmtPresets"></div>
 
     <fieldset class="fmt-group">
@@ -184,20 +185,19 @@ Ketik ## di awal baris untuk membuat subbab."></textarea>
     </fieldset>
 
     <div class="fmt-sample" id="fmtSample"></div>
-    <label class="fmt-check"><input type="checkbox" id="fDefault"> Jadikan format bawaan untuk dokumen baru</label>
     <div class="modal-actions">
-      <button type="button" class="btn btn-ghost" id="fmtReset" style="margin-right:auto">Kembalikan ke standar</button>
+      <button type="button" class="btn btn-ghost" id="fmtReset" style="margin-right:auto">Kembalikan ke pedoman</button>
       <button type="button" class="btn" id="fmtCancel">Batal</button>
-      <button class="btn btn-primary">Simpan Format</button>
+      <button class="btn btn-primary" id="fmtSave">Simpan Format</button>
     </div>
   </form>
 </div>
 
 <div class="toast" id="toast"></div>
 
-<script src="js/store.js?v=3"></script>
-<script src="js/formatter.js?v=3"></script>
-<script src="js/workspace.js?v=3"></script>
+<script src="js/store.js?v=4"></script>
+<script src="js/formatter.js?v=4"></script>
+<script src="js/workspace.js?v=4"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

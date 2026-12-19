@@ -311,45 +311,29 @@
   $('#btnHelp').onclick = () => $('#helpModal').classList.add('open');
 
   // ---------- Pengaturan format ----------
-  const FMT_PRESETS = [
-    { label: 'Standar skripsi (TNR 12, 1,5, 4-3-3-3)', f: {} },
-    { label: 'Margin 4-4-3-3', f: { top: 4, left: 4, bottom: 3, right: 3 } },
-    { label: 'Spasi 2', f: { line: 2 } },
-    { label: 'Arial 11, spasi 1,5', f: { font: 'Arial', size: 11, chapterSize: 13 } },
-    { label: 'Laporan ringkas (spasi 1,15, margin 3)', f: { line: 1.15, top: 3, right: 3, bottom: 3, left: 3, gap: 8 } },
-  ];
+  // Preset dan format standar berasal dari pedoman yang diatur admin
   const fmtForm = $('#fmtForm');
-  const NUM = ['size', 'chapterSize', 'line', 'indent', 'gap', 'top', 'right', 'bottom', 'left'];
   let fmtBefore = null;
+  $('#fFont').innerHTML = Object.keys(Formatter.FONT_STACK).map(n => `<option>${escapeHtml(n)}</option>`).join('');
 
-  $('#fFont').innerHTML = Object.keys(Formatter.FONT_STACK).map(n => `<option>${n}</option>`).join('');
-  $('#fmtPresets').innerHTML = FMT_PRESETS.map((p, i) => `<button type="button" data-preset="${i}">${p.label}</button>`).join('');
-
-  function fillFmt(f) {
-    Object.keys(Store.DEFAULT_FORMAT).forEach(k => { if (fmtForm[k]) fmtForm[k].value = f[k]; });
-    updateSample(f);
-  }
-  function readFmt() {
-    const f = { ...Store.formatOf(doc) };
-    Object.keys(Store.DEFAULT_FORMAT).forEach(k => {
-      const el = fmtForm[k]; if (!el) return;
-      if (NUM.includes(k)) { const n = parseFloat(String(el.value).replace(',', '.')); if (!isNaN(n)) f[k] = n; }
-      else f[k] = el.value;
-    });
-    return f;
-  }
-  function updateSample(f) {
-    const lineTxt = String(f.line).replace('.', ',');
-    $('#fmtSample').style.cssText = `font-family:${Formatter.FONT_STACK[f.font]};font-size:${f.size}pt;line-height:${f.line}`;
-    $('#fmtSample').innerHTML = `<b style="font-size:${f.chapterSize}pt">BAB I PENDAHULUAN</b>
-      <p style="margin:6px 0 0;text-align:${f.align};text-indent:${f.indent}cm">Contoh paragraf: ${escapeHtml(f.font)} ${String(f.size).replace('.', ',')} pt, spasi ${lineTxt}, margin ${f.top}-${f.right}-${f.bottom}-${f.left} cm (atas-kanan-bawah-kiri).</p>`;
-  }
-  function previewFmt() { const f = readFmt(); updateSample(f); applyFormat(f); fitPreview(); }
+  function fillFmt(f) { Formatter.fillForm(fmtForm, f); Formatter.sample($('#fmtSample'), f); }
+  function readFmt() { return Formatter.readForm(fmtForm, Store.formatOf(doc)); }
+  function previewFmt() { const f = readFmt(); Formatter.sample($('#fmtSample'), f); applyFormat(f); fitPreview(); }
 
   $('#btnFormat').onclick = () => {
+    const st = Store.getSettings();
+    const locked = !!st.lockFormat;
+    const def = st.formats.find(f => f.id === st.defaultFormatId);
+    $('#fmtPresets').innerHTML = locked ? '' : st.formats.map((p, i) =>
+      `<button type="button" data-preset="${i}" title="${escapeHtml(Formatter.describe(p))}">${escapeHtml(p.name)}${p.id === st.defaultFormatId ? ' (standar)' : ''}</button>`).join('');
+    $('#fmtLockNote').hidden = !locked;
+    $('#fmtLockNote').innerHTML = locked ? `Format dikunci admin sesuai pedoman <b>${escapeHtml(def ? def.name : '')}</b>. Anda tetap bisa melihatnya, tapi tidak bisa mengubahnya.` : '';
+    fmtForm.querySelectorAll('input, select').forEach(el => { el.disabled = locked; });
+    $('#fmtReset').hidden = locked;
+    $('#fmtSave').hidden = locked;
+    $('#fmtCancel').textContent = locked ? 'Tutup' : 'Batal';
     fmtBefore = Store.formatOf(doc);
     fillFmt(fmtBefore);
-    $('#fDefault').checked = false;
     // pratinjau perlu terlihat supaya perubahan langsung tampak
     if ($('#wsBody').classList.contains('focus')) toggleFocus(false);
     if ($('#wsBody').classList.contains('mode-write')) setMode('split');
@@ -358,10 +342,10 @@
   fmtForm.addEventListener('input', previewFmt);
   fmtForm.addEventListener('change', previewFmt);
   $('#fmtPresets').onclick = e => {
-    const p = FMT_PRESETS[e.target.dataset.preset]; if (!p) return;
-    fillFmt({ ...Store.DEFAULT_FORMAT, ...p.f }); previewFmt();
+    const p = Store.getSettings().formats[e.target.dataset.preset]; if (!p) return;
+    fillFmt(Store.pickFormat(p)); previewFmt();
   };
-  $('#fmtReset').onclick = () => { fillFmt({ ...Store.DEFAULT_FORMAT }); previewFmt(); };
+  $('#fmtReset').onclick = () => { fillFmt(Store.defaultFormat()); previewFmt(); };
   function closeFmt(keep) {
     if (!keep && fmtBefore) { applyFormat(fmtBefore); fitPreview(); }
     fmtBefore = null;
@@ -371,12 +355,17 @@
   $('#fmtModal').addEventListener('click', e => { if (e.target.id === 'fmtModal') closeFmt(false); });
   fmtForm.onsubmit = e => {
     e.preventDefault();
-    doc.format = readFmt();
-    if ($('#fDefault').checked) Store.setDefaultFormat(doc.format);
+    if (Store.isFormatLocked()) return closeFmt(false);
+    doc.format = Store.pickFormat(readFmt());
     saveNow(); applyFormat(); renderPreview();
     closeFmt(true);
-    toast($('#fDefault').checked ? 'Format disimpan dan jadi bawaan dokumen baru' : 'Format disimpan');
+    toast('Format disimpan');
   };
+
+  // pengaturan admin diubah di tab lain: perbarui pratinjau
+  window.addEventListener('storage', e => {
+    if (e.key === 'ruangtulis.settings.v1' && !fmtBefore) { applyFormat(); renderPreview(); }
+  });
 
   // ---------- Ekspor ----------
   $('#btnExport').onclick = e => { e.stopPropagation(); const m = $('#exportMenu'); m.style.display = m.style.display === 'none' ? 'block' : 'none'; };
