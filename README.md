@@ -20,6 +20,10 @@ lalu buka http://localhost:8000.
 - **Workspace** (`workspace.html`): struktur bab, editor teks polos, dan pratinjau A4
   (Times New Roman 12, spasi 1,5, margin 4-3-3-3 cm, halaman sampul).
 - Mode Fokus, simpan otomatis, ekspor ke Word (.doc), PDF (cetak), dan .txt.
+- **Pengaturan Format** (tombol *Format* di workspace): jenis dan ukuran huruf, ukuran judul bab,
+  spasi baris, perataan, jorok paragraf, jarak antarparagraf, dan margin. Disimpan per dokumen,
+  berlaku untuk pratinjau, PDF, dan Word. Ada preset (standar skripsi, margin 4-4-3-3, spasi 2, dll.)
+  dan pilihan untuk menjadikannya format bawaan dokumen baru.
 
 ## Cara menulis
 

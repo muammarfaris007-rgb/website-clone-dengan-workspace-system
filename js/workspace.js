@@ -205,6 +205,7 @@
     if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveNow(); toast('Dokumen tersimpan'); }
     if (mod && e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); toggleFocus(); }
     if (e.key === 'Escape') {
+      if ($('#fmtModal').classList.contains('open')) closeFmt(false);
       document.querySelectorAll('.modal-back.open').forEach(m => m.classList.remove('open'));
       if ($('#wsBody').classList.contains('focus')) toggleFocus(false);
       $('#exportMenu').style.display = 'none';
@@ -212,6 +213,15 @@
   });
 
   // ---------- Pratinjau ----------
+  // Terapkan pengaturan format ke pratinjau dan aturan cetak
+  function applyFormat(f = Store.formatOf(doc)) {
+    const box = $('#preview');
+    Object.entries(Formatter.cssVars(f)).forEach(([k, v]) => box.style.setProperty(k, v));
+    let st = document.getElementById('fmtPrint');
+    if (!st) { st = document.createElement('style'); st.id = 'fmtPrint'; document.head.appendChild(st); }
+    st.textContent = Formatter.printCss(f);
+  }
+
   function renderPreview(scrollToChapter) {
     const pane = $('#previewPane');
     if (getComputedStyle(pane).display === 'none') return;
@@ -300,6 +310,74 @@
   };
   $('#btnHelp').onclick = () => $('#helpModal').classList.add('open');
 
+  // ---------- Pengaturan format ----------
+  const FMT_PRESETS = [
+    { label: 'Standar skripsi (TNR 12, 1,5, 4-3-3-3)', f: {} },
+    { label: 'Margin 4-4-3-3', f: { top: 4, left: 4, bottom: 3, right: 3 } },
+    { label: 'Spasi 2', f: { line: 2 } },
+    { label: 'Arial 11, spasi 1,5', f: { font: 'Arial', size: 11, chapterSize: 13 } },
+    { label: 'Laporan ringkas (spasi 1,15, margin 3)', f: { line: 1.15, top: 3, right: 3, bottom: 3, left: 3, gap: 8 } },
+  ];
+  const fmtForm = $('#fmtForm');
+  const NUM = ['size', 'chapterSize', 'line', 'indent', 'gap', 'top', 'right', 'bottom', 'left'];
+  let fmtBefore = null;
+
+  $('#fFont').innerHTML = Object.keys(Formatter.FONT_STACK).map(n => `<option>${n}</option>`).join('');
+  $('#fmtPresets').innerHTML = FMT_PRESETS.map((p, i) => `<button type="button" data-preset="${i}">${p.label}</button>`).join('');
+
+  function fillFmt(f) {
+    Object.keys(Store.DEFAULT_FORMAT).forEach(k => { if (fmtForm[k]) fmtForm[k].value = f[k]; });
+    updateSample(f);
+  }
+  function readFmt() {
+    const f = { ...Store.formatOf(doc) };
+    Object.keys(Store.DEFAULT_FORMAT).forEach(k => {
+      const el = fmtForm[k]; if (!el) return;
+      if (NUM.includes(k)) { const n = parseFloat(String(el.value).replace(',', '.')); if (!isNaN(n)) f[k] = n; }
+      else f[k] = el.value;
+    });
+    return f;
+  }
+  function updateSample(f) {
+    const lineTxt = String(f.line).replace('.', ',');
+    $('#fmtSample').style.cssText = `font-family:${Formatter.FONT_STACK[f.font]};font-size:${f.size}pt;line-height:${f.line}`;
+    $('#fmtSample').innerHTML = `<b style="font-size:${f.chapterSize}pt">BAB I PENDAHULUAN</b>
+      <p style="margin:6px 0 0;text-align:${f.align};text-indent:${f.indent}cm">Contoh paragraf: ${escapeHtml(f.font)} ${String(f.size).replace('.', ',')} pt, spasi ${lineTxt}, margin ${f.top}-${f.right}-${f.bottom}-${f.left} cm (atas-kanan-bawah-kiri).</p>`;
+  }
+  function previewFmt() { const f = readFmt(); updateSample(f); applyFormat(f); fitPreview(); }
+
+  $('#btnFormat').onclick = () => {
+    fmtBefore = Store.formatOf(doc);
+    fillFmt(fmtBefore);
+    $('#fDefault').checked = false;
+    // pratinjau perlu terlihat supaya perubahan langsung tampak
+    if ($('#wsBody').classList.contains('focus')) toggleFocus(false);
+    if ($('#wsBody').classList.contains('mode-write')) setMode('split');
+    $('#fmtModal').classList.add('open');
+  };
+  fmtForm.addEventListener('input', previewFmt);
+  fmtForm.addEventListener('change', previewFmt);
+  $('#fmtPresets').onclick = e => {
+    const p = FMT_PRESETS[e.target.dataset.preset]; if (!p) return;
+    fillFmt({ ...Store.DEFAULT_FORMAT, ...p.f }); previewFmt();
+  };
+  $('#fmtReset').onclick = () => { fillFmt({ ...Store.DEFAULT_FORMAT }); previewFmt(); };
+  function closeFmt(keep) {
+    if (!keep && fmtBefore) { applyFormat(fmtBefore); fitPreview(); }
+    fmtBefore = null;
+    $('#fmtModal').classList.remove('open');
+  }
+  $('#fmtCancel').onclick = () => closeFmt(false);
+  $('#fmtModal').addEventListener('click', e => { if (e.target.id === 'fmtModal') closeFmt(false); });
+  fmtForm.onsubmit = e => {
+    e.preventDefault();
+    doc.format = readFmt();
+    if ($('#fDefault').checked) Store.setDefaultFormat(doc.format);
+    saveNow(); applyFormat(); renderPreview();
+    closeFmt(true);
+    toast($('#fDefault').checked ? 'Format disimpan dan jadi bawaan dokumen baru' : 'Format disimpan');
+  };
+
   // ---------- Ekspor ----------
   $('#btnExport').onclick = e => { e.stopPropagation(); const m = $('#exportMenu'); m.style.display = m.style.display === 'none' ? 'block' : 'none'; };
   document.addEventListener('click', () => { $('#exportMenu').style.display = 'none'; });
@@ -317,22 +395,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   function exportWord() {
-    const css = `
-      @page Section1 { size: 21cm 29.7cm; margin: 4cm 3cm 3cm 4cm; }
-      div.Section1 { page: Section1; }
-      body { font-family: "Times New Roman"; font-size: 12pt; line-height: 150%; }
-      .f-page { page-break-after: always; }
-      .f-chapter { text-align: center; font-size: 14pt; font-weight: bold; margin: 0 0 24pt; }
-      .f-h2, .f-h3 { font-size: 12pt; font-weight: bold; margin: 12pt 0 6pt; }
-      .f-p { text-align: justify; text-indent: 1.25cm; margin: 0 0 6pt; }
-      .f-caption { text-align: center; }
-      .f-figbox { border: 1px dashed #999; height: 5cm; text-align: center; color: #888; }
-      .f-table { border-collapse: collapse; width: 100%; }
-      .f-table td, .f-table th { border: 1px solid #000; padding: 3pt 6pt; }
-      .f-ref { margin-left: 1.25cm; text-indent: -1.25cm; text-align: justify; }
-      .f-cover { text-align: center; }
-      .f-cover-logo { margin: 36pt auto; color: #999; }
-      .cite-missing { background: #ffe9b3; }`;
+    const css = Formatter.wordCss(Store.formatOf(doc));
     const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
       <head><meta charset="utf-8"><title>${escapeHtml(doc.title)}</title>
       <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
@@ -356,6 +419,7 @@
   const savedMode = localStorage.getItem('ruangtulis.mode') || (innerWidth < 1100 ? 'write' : 'split');
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === savedMode));
   if (savedMode !== 'split') $('#wsBody').classList.add('mode-' + savedMode);
+  applyFormat();
   openChapter(cur);
   editor.focus();
 })();

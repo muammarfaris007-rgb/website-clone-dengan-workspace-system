@@ -151,5 +151,53 @@ const Formatter = (() => {
     return items;
   }
 
-  return { render, outline, ROMAN, citeLabel };
+  const FONT_STACK = {
+    'Times New Roman': '"Times New Roman", Times, serif',
+    'Arial': 'Arial, Helvetica, sans-serif',
+    'Calibri': 'Calibri, Carlito, "Segoe UI", sans-serif',
+    'Cambria': 'Cambria, Caladea, Georgia, serif',
+    'Georgia': 'Georgia, serif',
+    'Book Antiqua': '"Book Antiqua", Palatino, "Palatino Linotype", serif',
+  };
+
+  // Variabel CSS untuk pratinjau di layar
+  function cssVars(f) {
+    return {
+      '--f-font': FONT_STACK[f.font] || `"${f.font}", serif`,
+      '--f-size': f.size + 'pt', '--f-line': f.line, '--f-chsize': f.chapterSize + 'pt',
+      '--f-mt': f.top + 'cm', '--f-mr': f.right + 'cm', '--f-mb': f.bottom + 'cm', '--f-ml': f.left + 'cm',
+      '--f-indent': f.indent + 'cm', '--f-gap': f.gap + 'pt', '--f-align': f.align,
+    };
+  }
+
+  // Aturan @page untuk cetak / PDF
+  function printCss(f) {
+    return `@media print { @page { size: A4; margin: ${f.top}cm ${f.right}cm ${f.bottom}cm ${f.left}cm; } }`;
+  }
+
+  // CSS lengkap untuk berkas Word
+  function wordCss(f) {
+    const font = FONT_STACK[f.font] || `"${f.font}", serif`;
+    const lh = Math.round(f.line * 100) + '%';
+    return `
+      @page Section1 { size: 21cm 29.7cm; margin: ${f.top}cm ${f.right}cm ${f.bottom}cm ${f.left}cm; }
+      div.Section1 { page: Section1; }
+      body, p, li, td, th { font-family: ${font}; font-size: ${f.size}pt; line-height: ${lh}; }
+      .f-page { page-break-after: always; }
+      .f-chapter { text-align: center; font-size: ${f.chapterSize}pt; font-weight: bold; margin: 0 0 24pt; line-height: ${lh}; }
+      .f-h2, .f-h3 { font-size: ${f.size}pt; font-weight: bold; margin: 12pt 0 6pt; line-height: ${lh}; }
+      .f-p { text-align: ${f.align}; text-indent: ${f.indent}cm; margin: 0 0 ${f.gap}pt; }
+      .f-list { margin: 0 0 ${f.gap}pt ${f.indent}cm; }
+      .f-caption { text-align: center; }
+      .f-figbox { border: 1px dashed #999; height: 5cm; text-align: center; color: #888; }
+      .f-table { border-collapse: collapse; width: 100%; }
+      .f-table td, .f-table th { border: 1px solid #000; padding: 3pt 6pt; font-size: ${Math.max(8, f.size - 1)}pt; }
+      .f-ref { margin-left: 1.25cm; text-indent: -1.25cm; text-align: ${f.align}; }
+      .f-cover { text-align: center; }
+      .f-cover-title { font-size: ${f.chapterSize}pt; }
+      .f-cover-logo { margin: 36pt auto; color: #999; }
+      .cite-missing { background: #ffe9b3; }`;
+  }
+
+  return { render, outline, ROMAN, citeLabel, FONT_STACK, cssVars, printCss, wordCss };
 })();

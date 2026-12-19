@@ -21,6 +21,7 @@
     </div>
     <button class="btn btn-sm" id="btnFocus" title="Ctrl+Shift+F">Mode Fokus</button>
     <button class="btn btn-sm" id="btnRefs">Referensi</button>
+    <button class="btn btn-sm" id="btnFormat" title="Font, spasi, margin">Format</button>
     <button class="btn btn-sm" id="btnInfo">Info Dokumen</button>
     <button class="btn btn-sm btn-ghost" id="btnHelp" title="Panduan menulis">?</button>
     <div style="position:relative">
@@ -127,7 +128,7 @@ Ketik ## di awal baris untuk membuat subbab."></textarea>
 <div class="modal-back" id="helpModal">
   <div class="modal">
     <h2>Panduan Menulis</h2>
-    <p class="sub">Tulis teks polos. Format akademik (Times New Roman 12, spasi 1,5, margin 4-3-3-3, penomoran) diatur otomatis.</p>
+    <p class="sub">Tulis teks polos. Format akademik (huruf, spasi, margin, penomoran) diatur otomatis. Ubah huruf, spasi, dan margin lewat tombol <b>Format</b>.</p>
     <table class="help-table">
       <tr><td><code>## Latar Belakang</code></td><td>Subbab bernomor otomatis (1.1)</td></tr>
       <tr><td><code>### Rincian</code></td><td>Sub-subbab (1.1.1)</td></tr>
@@ -142,6 +143,54 @@ Ketik ## di awal baris untuk membuat subbab."></textarea>
     </table>
     <div class="modal-actions"><button class="btn btn-primary" data-close>Mengerti</button></div>
   </div>
+</div>
+
+<!-- Modal pengaturan format -->
+<div class="modal-back" id="fmtModal">
+  <form class="modal fmt-modal" id="fmtForm">
+    <h2>Pengaturan Format</h2>
+    <p class="sub">Berlaku untuk dokumen ini: pratinjau, PDF, dan Word. Perubahan langsung terlihat di pratinjau.</p>
+    <div class="fmt-presets" id="fmtPresets"></div>
+
+    <fieldset class="fmt-group">
+      <legend>Huruf</legend>
+      <div class="row">
+        <div class="field" style="flex:2"><label for="fFont">Jenis huruf</label><select id="fFont" name="font"></select></div>
+        <div class="field"><label for="fSize">Ukuran isi (pt)</label><input id="fSize" name="size" type="number" min="8" max="16" step="0.5"></div>
+        <div class="field"><label for="fChapterSize">Judul bab (pt)</label><input id="fChapterSize" name="chapterSize" type="number" min="10" max="20" step="0.5"></div>
+      </div>
+    </fieldset>
+
+    <fieldset class="fmt-group">
+      <legend>Paragraf</legend>
+      <div class="row">
+        <div class="field"><label for="fLine">Spasi baris</label>
+          <select id="fLine" name="line"><option value="1">1</option><option value="1.15">1,15</option><option value="1.5">1,5</option><option value="2">2</option></select></div>
+        <div class="field"><label for="fAlign">Perataan</label>
+          <select id="fAlign" name="align"><option value="justify">Rata kiri-kanan</option><option value="left">Rata kiri</option></select></div>
+        <div class="field"><label for="fIndent">Jorok baris pertama (cm)</label><input id="fIndent" name="indent" type="number" min="0" max="3" step="0.25"></div>
+        <div class="field"><label for="fGap">Jarak antarparagraf (pt)</label><input id="fGap" name="gap" type="number" min="0" max="24" step="1"></div>
+      </div>
+    </fieldset>
+
+    <fieldset class="fmt-group">
+      <legend>Margin halaman A4 (cm)</legend>
+      <div class="fmt-margin">
+        <div class="field"><label for="fTop">Atas</label><input id="fTop" name="top" type="number" min="1" max="6" step="0.25"></div>
+        <div class="field"><label for="fRight">Kanan</label><input id="fRight" name="right" type="number" min="1" max="6" step="0.25"></div>
+        <div class="field"><label for="fBottom">Bawah</label><input id="fBottom" name="bottom" type="number" min="1" max="6" step="0.25"></div>
+        <div class="field"><label for="fLeft">Kiri</label><input id="fLeft" name="left" type="number" min="1" max="6" step="0.25"></div>
+      </div>
+    </fieldset>
+
+    <div class="fmt-sample" id="fmtSample"></div>
+    <label class="fmt-check"><input type="checkbox" id="fDefault"> Jadikan format bawaan untuk dokumen baru</label>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" id="fmtReset" style="margin-right:auto">Kembalikan ke standar</button>
+      <button type="button" class="btn" id="fmtCancel">Batal</button>
+      <button class="btn btn-primary">Simpan Format</button>
+    </div>
+  </form>
 </div>
 
 <div class="toast" id="toast"></div>

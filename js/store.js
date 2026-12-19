@@ -33,6 +33,20 @@ const Store = (() => {
     kosong: { label: 'Dokumen Kosong', chapters: [['BAB BARU', '']] },
   };
 
+  // Format halaman bawaan (pedoman umum skripsi)
+  const DEFAULT_FORMAT = {
+    font: 'Times New Roman', size: 12, line: 1.5, chapterSize: 14,
+    top: 4, right: 3, bottom: 3, left: 4, indent: 1.25, gap: 6, align: 'justify',
+  };
+  const FORMAT_KEY = 'ruangtulis.defaultFormat';
+  function defaultFormat() {
+    try { return { ...DEFAULT_FORMAT, ...(JSON.parse(localStorage.getItem(FORMAT_KEY)) || {}) }; }
+    catch { return { ...DEFAULT_FORMAT }; }
+  }
+  function setDefaultFormat(f) { try { localStorage.setItem(FORMAT_KEY, JSON.stringify(f)); } catch {} }
+  // dokumen lama belum punya format: pakai bawaan
+  function formatOf(doc) { return { ...DEFAULT_FORMAT, ...(doc.format || {}) }; }
+
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
   function load() {
@@ -50,7 +64,7 @@ const Store = (() => {
       id: uid(), title: title || 'Dokumen Tanpa Judul', type, typeLabel: tpl.label,
       author, nim, prodi, advisor, year: String(year),
       chapters: tpl.chapters.map(([t, body]) => ({ id: uid(), title: t, body })),
-      references: [], createdAt: now, updatedAt: now, history: [],
+      references: [], format: defaultFormat(), createdAt: now, updatedAt: now, history: [],
     };
     const docs = load(); docs.push(doc); save(docs);
     return doc;
@@ -84,7 +98,7 @@ const Store = (() => {
     return Math.round(doc.chapters.reduce((n, c) => n + chapterProgress(c), 0) / doc.chapters.length);
   }
 
-  return { TEMPLATES, all, get, create, update, remove, uid, wordsIn, countWords, chapterProgress, docProgress };
+  return { TEMPLATES, DEFAULT_FORMAT, defaultFormat, setDefaultFormat, formatOf, all, get, create, update, remove, uid, wordsIn, countWords, chapterProgress, docProgress };
 })();
 
 function escapeHtml(s) {
