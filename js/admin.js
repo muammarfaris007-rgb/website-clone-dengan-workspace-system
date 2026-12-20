@@ -257,7 +257,18 @@ Store.ready(() => {
       tentangStyle: tm ? Store.cleanStyles(tRows) : [],
       kepada: e.kepada.value, body: e.body.value,
       signers: Number(e.signers.value), jabatanPos: e.jabatanPos.value, tujuan: e.tujuan.value,
-      useTentang: tm, authority: Store.cleanRows(tplAuthority) };
+      useTentang: tm, authority: Store.cleanRows(tplAuthority),
+      spacing: readNums('sp_', Formatter.SPACING_DEF), signLayout: readNums('sl_', Formatter.SIGN_DEF) };
+  }
+  // jarak naskah (pt) dan letak blok tanda tangan (cm)
+  function readNums(prefix, def) {
+    return Object.fromEntries(Object.entries(def).map(([k, d]) => {
+      const el = tForm.elements[prefix + k], v = el ? parseFloat(String(el.value).replace(',', '.')) : NaN;
+      return [k, Number.isFinite(v) && v >= 0 ? v : d];
+    }));
+  }
+  function fillNums(prefix, def, val) {
+    Object.entries(def).forEach(([k, d]) => { const el = tForm.elements[prefix + k]; if (el) el.value = (val && val[k] != null) ? val[k] : d; });
   }
   const authEditor = rowsEditor($('#authRows'), () => tplAuthority, () => renderTplPreview());
   const judulEditor = rowsEditor($('#judulRows'), () => tplJudul, () => renderTplPreview());
@@ -273,6 +284,8 @@ Store.ready(() => {
     tForm.querySelectorAll('[data-tl]').forEach(el => { el.hidden = el.dataset.tl !== lay; });
     const tm = tentangMode();
     $('#tentangField').hidden = !tm; $('#perihalField').hidden = tm;
+    tForm.querySelectorAll('[data-sk]').forEach(el => { el.hidden = !tm; });
+    tForm.querySelectorAll('[data-nosk]').forEach(el => { el.hidden = tm; });
   }
   function loadTplForm() {
     const t = editingNewTpl ? { label: '', kode: '', desc: '', layout: 'surat', judul: '', perihal: '', kepada: 'Bapak/Ibu ...\ndi\nTempat', body: 'Dengan hormat,\n\n...\n\nDemikian surat ini kami sampaikan. Atas perhatiannya, kami ucapkan terima kasih.' } : S.templates.find(x => x.key === selTpl);
@@ -288,6 +301,8 @@ Store.ready(() => {
     tForm.elements.useTentang.checked = !!t.useTentang;
     tplAuthority = JSON.parse(JSON.stringify(t.authority || []));
     authEditor.draw();
+    fillNums('sp_', Formatter.SPACING_DEF, t.spacing);
+    fillNums('sl_', Formatter.SIGN_DEF, t.signLayout);
     $('#btnDelTpl').hidden = editingNewTpl;
     syncTplLayout(); renderTplPreview();
   }
@@ -297,7 +312,7 @@ Store.ready(() => {
     const doc = sampleDoc({ type: '__draft', layout: t.layout, typeLabel: t.label, judul: t.judul || t.label, perihal: t.perihal, kepada: t.kepada, body: t.body,
       signCount: t.signers, jabatanPos: t.jabatanPos, useTentang: t.useTentang, authority: t.authority, tujuan: t.tujuan,
       nomor: sampleNomor(t.kode || 'UM', 1, t.tujuan) });
-    const settings = { ...S, templates: [{ key: '__draft', judulStyle: t.judulStyle, tentangStyle: t.tentangStyle }] };
+    const settings = { ...S, templates: [{ key: '__draft', judulStyle: t.judulStyle, tentangStyle: t.tentangStyle, spacing: t.spacing, signLayout: t.signLayout }] };
     renderPage('#tplPreview', Formatter.render(doc, { settings }), Store.defaultFormat());
   }
   tForm.addEventListener('input', renderTplPreview);
@@ -419,6 +434,8 @@ Store.ready(() => {
     iForm.elements.bismW.closest('.field').hidden = !b.data;
     $('#bismInfo').textContent = b.data ? 'Memakai gambar Bismillah unggahan.' : 'Memakai kaligrafi bawaan (font Amiri). Bisa diganti gambar sendiri:';
     iForm.querySelector('[data-remove="bism"]').hidden = !b.data;
+    $('#stampThumb').innerHTML = kopEdit.stempel ? `<img src="${kopEdit.stempel}" alt="Stempel">` : 'Belum ada';
+    iForm.querySelector('[data-remove="stamp"]').hidden = !kopEdit.stempel;
   }
   function kopDraft() {
     KOP_FIELDS.forEach(f => { kopEdit[f] = iForm.elements[f].value.trim(); });
@@ -455,14 +472,28 @@ Store.ready(() => {
     }
     renderCoverPreview();
   });
-  function readImage(file, max, done) {
+  function readImage(file, max, done, clearWhite) {
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return toast('Gunakan gambar PNG, JPG, atau WebP');
     const img = new Image();
     img.onload = () => {
       const r = Math.min(1, max / Math.max(img.width, img.height));
       const c = document.createElement('canvas');
       c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, c.width, c.height);
+      if (clearWhite) {
+        // tanda tangan/stempel hasil pindai: latar putih jadi transparan agar tidak menutupi teks
+        const px = g.getImageData(0, 0, c.width, c.height), d = px.data;
+        let opaque = true;
+        for (let i = 3; i < d.length; i += 4) if (d[i] < 250) { opaque = false; break; }
+        if (opaque) {
+          for (let i = 0; i < d.length; i += 4) {
+            const lo = Math.min(d[i], d[i + 1], d[i + 2]);
+            if (lo > 235) d[i + 3] = 0; else if (lo > 200) d[i + 3] = Math.round(255 * (235 - lo) / 35);
+          }
+          g.putImageData(px, 0, 0);
+        }
+      }
       URL.revokeObjectURL(img.src);
       done(c.toDataURL('image/png'), c.height / c.width);
     };
@@ -485,6 +516,9 @@ Store.ready(() => {
     if (side === 'bism') {
       return readImage(file, 1400, data => { kopEdit.bismillah = { ...kopDraft().bismillah, data, show: true }; t.value = ''; showLogos(); renderCoverPreview(); });
     }
+    if (side === 'stamp') {
+      return readImage(file, 900, data => { kopEdit.stempel = data; t.value = ''; showLogos(); toast('Stempel dipasang. Simpan kop surat untuk memakainya.'); }, true);
+    }
     readImage(file, 600, (data, ratio) => {
       const key = logoKey(side), old = kopEdit[key];
       const w = (old && old.w) || 2.3;
@@ -504,6 +538,7 @@ Store.ready(() => {
     }
     const side = e.target.dataset.remove; if (!side) return;
     if (side === 'bism') kopEdit.bismillah = { ...kopDraft().bismillah, data: '' };
+    else if (side === 'stamp') kopEdit.stempel = '';
     else kopEdit[logoKey(side)] = null;
     showLogos(); renderCoverPreview();
   });
@@ -565,13 +600,24 @@ Store.ready(() => {
         <span class="item-actions"><button type="button" class="icon-btn" data-act="up" data-i="${i}" title="Naikkan">↑</button></span>
       </div>`).join('') : '<p class="muted">Belum ada penanda tangan.</p>';
   }
+  let sigImg = '';
+  function showSigImg() {
+    $('#sigThumb').innerHTML = sigImg ? `<img src="${sigImg}" alt="Tanda tangan">` : 'Belum ada';
+    $('#btnSigDel').hidden = !sigImg;
+  }
   function loadSignerForm() {
     const x = editingNewSigner ? { jabatan: '', nama: '', nip: '' } : S.signers.find(y => y.id === selSigner);
     if (!x) { editingNewSigner = true; return loadSignerForm(); }
     $('#signerFormTitle').textContent = editingNewSigner ? 'Penanda tangan baru' : 'Ubah penanda tangan';
     ['jabatan', 'nama', 'nip'].forEach(k => { sForm.elements[k].value = x[k] || ''; });
+    sigImg = x.img || ''; showSigImg();
     $('#btnDelSigner').hidden = editingNewSigner;
   }
+  $('#sigFile').addEventListener('change', e => {
+    const f = e.target.files[0]; if (!f) return;
+    readImage(f, 900, data => { sigImg = data; e.target.value = ''; showSigImg(); toast('Gambar tanda tangan dipasang. Klik Simpan.'); }, true);
+  });
+  $('#btnSigDel').onclick = () => { sigImg = ''; showSigImg(); };
   $('#signerList').onclick = e => {
     const up = e.target.closest('[data-act="up"]');
     if (up) {
@@ -585,7 +631,7 @@ Store.ready(() => {
   $('#btnCancelSigner').onclick = () => { editingNewSigner = !S.signers.length; renderSigners(); loadSignerForm(); };
   sForm.onsubmit = e => {
     e.preventDefault();
-    const data = { jabatan: sForm.elements.jabatan.value.trim(), nama: sForm.elements.nama.value.trim(), nip: sForm.elements.nip.value.trim() };
+    const data = { jabatan: sForm.elements.jabatan.value.trim(), nama: sForm.elements.nama.value.trim(), nip: sForm.elements.nip.value.trim(), img: sigImg };
     if (editingNewSigner) { const id = Store.uid(); S.signers.push({ id, ...data }); selSigner = id; editingNewSigner = false; }
     else { const i = S.signers.findIndex(y => y.id === selSigner); S.signers[i] = { id: selSigner, ...data }; }
     save('Penanda tangan disimpan'); renderSigners(); loadSignerForm();

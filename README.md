@@ -61,7 +61,13 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
   tanggal Hijriah dan Masehi (huruf H dan M rata ke margin kanan), lalu baris *pihak berwenang* yang
   huruf, ukuran, dan warnanya bisa diatur.
 - **1 atau 2 penanda tangan** per jenis surat (misalnya Ketua Umum dan Sekretaris Umum); dengan dua
-  penanda tangan, jabatan dan nama keduanya sejajar.
+  penanda tangan, jabatan dan nama keduanya sejajar. Blok kanan (Ditetapkan di, Pada Tanggal, pihak berwenang,
+  penanda tangan kanan) mulai 9,8 cm dari margin kiri, penanda tangan kiri menjorok 1 cm; keduanya bisa diubah admin.
+- **Tanda tangan dan stempel**: unggah gambarnya (atau pakai gambar dari admin), centang untuk membubuhkan,
+  lalu seret di pratinjau untuk memindahkan dan tarik sudut kanan bawah untuk mengubah ukuran.
+  Latar putih hasil pindai dibuat transparan otomatis.
+- **Lampiran**: centang *Ada lampiran* di atas kotak tulis; tab *Lampiran* muncul dan isinya dicetak di halaman baru
+  dengan kepala Lampiran, Nomor, Tanggal, Perihal. Hapus centang bila tidak ada lampiran (isinya tetap tersimpan).
 - **Workspace** (`workspace.html`):
   - Panel kiri *Kelengkapan Surat*: nomor, tempat dan tanggal, sifat, lampiran, perihal, kepada,
     penanda tangan (pilih dari daftar admin), tembusan, kop ya/tidak, dan daftar periksa sebelum cetak.
@@ -76,7 +82,12 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
   - Editor teks polos dengan toolbar dan pratinjau A4 lengkap dengan kop surat.
   - Dua bentuk: *surat dinas* (nomor/perihal di kiri, tanggal di kanan, Kepada Yth.) dan
     *naskah berjudul* (judul bergaris bawah di tengah, nomor di bawahnya, tanggal di atas tanda tangan).
-  - Mode Fokus, simpan otomatis, ekspor ke Word (.doc), PDF (cetak), dan .txt.
+  - Garis merah di pratinjau = batas bawah area tulis tiap halaman (tinggi A4 dikurangi margin atas dan bawah).
+  - Mode Fokus, simpan otomatis, ekspor ke **Word (.docx)**, PDF (cetak), dan .txt.
+    - Word: file .docx asli yang dibaca dari tata letak pratinjau (lebar kolom, jarak, huruf, garis, logo,
+      tanda tangan, stempel), bisa dibuka di Word, LibreOffice, dan Google Docs.
+    - PDF: kertas A4 penuh tanpa margin printer; margin surat diulang di setiap halaman sehingga tidak ada yang terpotong.
+  - Pintasan: Ctrl+B/I/U, Ctrl+Z/Y, Ctrl+S simpan, Ctrl+P PDF, Ctrl+Shift+F mode fokus, Ctrl+Alt+L isi surat/lampiran, Esc.
 - **Pengaturan Format** (tombol *Format*): huruf, ukuran, spasi, perataan, jorok, dan margin per surat.
 
 ## Admin
@@ -87,15 +98,20 @@ Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun be
 - **Pedoman Format**: pedoman huruf/spasi/margin, pilih satu sebagai *Standar*, dan **kunci format**.
 - **Jenis Surat**: nama, kode nomor (UND, KET, ...), bentuk (surat dinas/naskah), judul, perihal dan tujuan bawaan,
   serta isi baku. Judul naskah dan *Tentang* (pokok keputusan) diatur per baris: huruf, ukuran, warna. Ada pratinjau langsung.
+  - **Jarak antarbagian naskah** (pt, khusus naskah berjudul). Bawaan: Bismillah 6 pt dari garis kop, judul 6 pt dari
+    Bismillah, nomor 6 pt dari judul, TENTANG 8 pt dari nomor, garis 6 pt dari Tentang, isi surat 6 pt dari garis.
+  - **Letak blok tanda tangan** (cm): posisi blok kanan, jorok penanda tangan kiri, tinggi ruang tanda tangan.
+- Panel **Pratinjau Saja** di setiap halaman admin ikut terlihat saat halaman digulir dan bisa digulir sendiri.
 - **Kop Surat**: nama instansi per baris (huruf, ukuran, warna, tebal/miring/garis bawah tiap baris), alamat,
   kontak, kota, kode unit, dan **logo kiri dan/atau kanan**. Di pratinjau, seret logo untuk memindahkan
   (kursor ✥) atau seret sudut kanan bawahnya untuk mengubah ukuran (kursor ⤡).
   - **Format Gambar** tiap logo: tata letak teks (*Sejajar teks, Persegi, Rapat, Menembus, Atas dan bawah,
     Di belakang teks, Di depan teks*), tinggi dan lebar dengan kunci rasio, pangkas (crop) tiap sisi, dan posisi.
     Bawaannya *Di depan teks*, jadi nama instansi bertingkat tidak bergeser.
+  - **Stempel instansi**: gambar stempel yang bisa dibubuhkan pengguna di workspace.
   - **Lafaz Bismillah** di bawah garis kop: kaligrafi bawaan (font Amiri, lisensi OFL, di `fonts/`) dengan
     ukuran yang bisa diatur, atau gambar unggahan sendiri.
-- **Penanda Tangan**: daftar pejabat (Nama Lengkap, Jabatan, NIP/NBM) yang bisa dipilih pengguna.
+- **Penanda Tangan**: daftar pejabat (Nama Lengkap, Jabatan, NIP/NBM, gambar tanda tangan) yang bisa dipilih pengguna.
 - **Penomoran**: pola nomor dengan token `{urut}` `{kode}` `{instansi}` (A internal / B eksternal) `{unit}`
   `{bulan}` (bulan Hijriah, Romawi) `{tahun}` (tahun Hijriah, mis. 1448) `{bulanM}` (bulan Masehi, Romawi)
   `{tahunM}` (tahun Masehi) `{blnH}` `{bln}`, jumlah digit, reset tahunan (bawaan: tahun Hijriah),
@@ -110,8 +126,6 @@ Pengaturan admin versi skripsi diganti bawaan surat; logo dan nama instansi diba
 
 Semua markup bisa diketik sendiri atau dibuat lewat **toolbar** di atas editor
 (Paragraf/Judul bagian, B I U, daftar, perataan, tabel, gambar, Rincian, Kalimat baku). Pintasan: Ctrl+B, Ctrl+I, Ctrl+U.
-
-> Ekspor Word yang berisi gambar (termasuk logo kop) memakai format MHTML: terbuka di Microsoft Word, tetapi tidak di LibreOffice/Google Docs.
 
 | Ketik | Hasil |
 |---|---|
@@ -134,6 +148,7 @@ Semua markup bisa diketik sendiri atau dibuat lewat **toolbar** di atas editor
 - `server.py`: server, API, dan database SQLite (akun, surat, pengaturan, penghitung nomor)
 - `js/store.js`: penyimpanan (server atau localStorage), jenis surat, pengaturan admin, nomor surat
 - `js/formatter.js`: mengubah teks polos menjadi surat berformat (kop, nomor, tanda tangan)
-- `js/toolbar.js`: toolbar editor
+- `js/toolbar.js`: toolbar editor; `js/stylebar.js`: ikon huruf, warna, ukuran, spasi
+- `js/docx.js`: ekspor Word (.docx) dari tata letak pratinjau
 - `js/dashboard.js`, `js/workspace.js`, `js/admin.js`, `js/login.js`: logika halaman
 - `css/style.css`, `css/admin.css`: tampilan aplikasi dan halaman A4

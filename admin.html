@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin · Ruang Tulis</title>
 <meta name="claude:search" content="Halaman admin aplikasi surat menyurat: mengatur pedoman format surat (huruf, spasi, margin), jenis surat dan isi bakunya, kop surat dengan logo, daftar pejabat penanda tangan, serta pola dan penghitung nomor surat otomatis. Ada pengelolaan pengguna, ekspor dan impor pengaturan.">
-<link rel="stylesheet" href="css/style.css?v=10">
-<link rel="stylesheet" href="css/admin.css?v=10">
+<link rel="stylesheet" href="css/style.css?v=11">
+<link rel="stylesheet" href="css/admin.css?v=11">
 </head>
 <body>
 <div class="app">
@@ -26,7 +26,7 @@
     <a class="nav-item sub" href="#nomor" data-tab-link="nomor">Penomoran</a>
     <a class="nav-item sub server-only" href="#pengguna" data-tab-link="pengguna">Pengguna</a>
     <a class="nav-item sub" href="#keamanan" data-tab-link="keamanan">Keamanan &amp; Data</a>
-    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 2.2</div>
+    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 2.3</div>
   </aside>
 
   <main class="main">
@@ -122,7 +122,7 @@
           </form>
 
           <div class="card page-preview-card">
-            <div class="section-title">Pratinjau halaman</div>
+            <div class="section-title">Pratinjau Saja</div>
             <div class="page-preview" id="formatPreview"></div>
           </div>
         </div>
@@ -169,6 +169,27 @@
               <label>Pihak berwenang yang mengeluarkan surat (di bawah "Ditetapkan di", di atas tanda tangan)</label>
               <div class="rows-editor" id="authRows"></div>
             </div>
+            <fieldset class="lay-box" data-tl="naskah">
+              <legend>Jarak antarbagian naskah (pt) <span class="hint-small">1 pt = 0,0353 cm</span></legend>
+              <div class="lay-grid">
+                <label>Bismillah dari garis kop<input type="number" name="sp_bismKop" min="0" max="72" step="any"></label>
+                <label>Judul naskah dari Bismillah<input type="number" name="sp_judulBism" min="0" max="72" step="any"></label>
+                <label>Nomor surat dari judul<input type="number" name="sp_nomorJudul" min="0" max="72" step="any"></label>
+                <label data-sk>TENTANG dari nomor surat<input type="number" name="sp_tentangNomor" min="0" max="72" step="any"></label>
+                <label data-sk>Garis dari Tentang<input type="number" name="sp_garisTentang" min="0" max="72" step="any"></label>
+                <label data-sk>Isi surat dari garis<input type="number" name="sp_isiGaris" min="0" max="72" step="any"></label>
+                <label data-nosk>Isi surat dari nomor<input type="number" name="sp_isiNomor" min="0" max="72" step="any"></label>
+              </div>
+            </fieldset>
+            <fieldset class="lay-box">
+              <legend>Letak blok tanda tangan (cm, diukur dari margin kiri)</legend>
+              <div class="lay-grid">
+                <label>Blok kanan mulai di<input type="number" name="sl_rightStart" min="0" max="18" step="any" title="Huruf depan Ditetapkan di, Pada Tanggal, pihak berwenang, dan penanda tangan kanan"></label>
+                <label>Penanda tangan kiri menjorok<input type="number" name="sl_leftIndent" min="0" max="10" step="any"></label>
+                <label>Tinggi ruang tanda tangan<input type="number" name="sl_gap" min="0.5" max="8" step="any"></label>
+              </div>
+              <span class="hint-small">Blok kanan: huruf depan "Ditetapkan di", "Pada Tanggal", pihak berwenang, dan penanda tangan kanan. H dan M selalu di ujung margin kanan; bila tanggalnya panjang, blok bergeser ke kiri secukupnya.</span>
+            </fieldset>
             <div class="field" data-tl="surat"><label for="tKepada">Kepada bawaan</label><textarea id="tKepada" name="kepada" rows="3" spellcheck="false"></textarea></div>
             <div class="field">
               <label for="tBody">Isi baku</label>
@@ -183,7 +204,7 @@
             </div>
           </form>
           <div class="card page-preview-card">
-            <div class="section-title">Pratinjau</div>
+            <div class="section-title">Pratinjau Saja</div>
             <div class="page-preview" id="tplPreview"></div>
           </div>
         </div>
@@ -267,10 +288,17 @@
                 <input type="file" accept="image/png,image/jpeg,image/webp" data-file="bism" aria-label="Unggah gambar Bismillah">
                 <button type="button" class="btn btn-sm btn-ghost btn-danger" data-remove="bism" hidden>Pakai kaligrafi bawaan</button></div>
             </div>
+            <div class="bism stamp-box">
+              <b class="pf-sub">Stempel instansi</b>
+              <div class="stamp-row"><span class="stamp-thumb" id="stampThumb">Belum ada</span>
+                <span><input type="file" accept="image/png,image/jpeg,image/webp" data-file="stamp" aria-label="Unggah gambar stempel">
+                <button type="button" class="btn btn-sm btn-ghost btn-danger" data-remove="stamp" hidden>Hapus stempel</button>
+                <span class="hint-small">Dipakai saat pengguna mencentang "Stempel" di workspace. Latar putih dibuat transparan otomatis.</span></span></div>
+            </div>
             <div class="form-actions"><span class="spacer"></span><button class="btn btn-primary">Simpan Kop Surat</button></div>
           </form>
           <div class="card page-preview-card">
-            <div class="section-title">Pratinjau surat</div>
+            <div class="section-title">Pratinjau Saja</div>
             <div class="page-preview" id="coverPreview"></div>
           </div>
         </div>
@@ -289,6 +317,12 @@
             <div class="field"><label for="sNama">Nama Lengkap</label><input id="sNama" name="nama" required placeholder="Dr. Budi Santoso, M.T."></div>
             <div class="field"><label for="sJabatan">Jabatan</label><textarea id="sJabatan" name="jabatan" rows="2" required placeholder="Ketua Umum"></textarea></div>
             <div class="field"><label for="sNip">NIP / NBM / NIDN (boleh kosong)</label><input id="sNip" name="nip"></div>
+            <div class="field"><label>Gambar tanda tangan (boleh kosong)</label>
+              <div class="stamp-row"><span class="stamp-thumb" id="sigThumb">Belum ada</span>
+                <span><input type="file" accept="image/png,image/jpeg,image/webp" id="sigFile" aria-label="Unggah gambar tanda tangan">
+                <button type="button" class="btn btn-sm btn-ghost btn-danger" id="btnSigDel" hidden>Hapus gambar</button>
+                <span class="hint-small">Pindaian tanda tangan. Latar putih dibuat transparan otomatis. Dibubuhkan bila dicentang di workspace.</span></span></div>
+            </div>
             <div class="form-actions">
               <button type="button" class="btn btn-ghost btn-danger" id="btnDelSigner">Hapus</button>
               <span class="spacer"></span>
@@ -421,9 +455,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/store.js?v=10"></script>
-<script src="js/formatter.js?v=10"></script>
-<script src="js/admin.js?v=10"></script>
+<script src="js/store.js?v=11"></script>
+<script src="js/formatter.js?v=11"></script>
+<script src="js/admin.js?v=11"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

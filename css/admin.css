@@ -45,6 +45,20 @@
 .item-actions { display: flex; gap: 2px; }
 
 .page-preview { overflow: hidden; border-radius: 6px; background: #e9ebef; padding: 12px; }
+/* Pratinjau Saja: ikut terlihat saat halaman digulir, dan bisa digulir sendiri bila suratnya panjang */
+.page-preview-card { position: sticky; top: 14px; max-height: calc(100vh - 28px); overflow-y: auto; scrollbar-gutter: stable; }
+.lay-box { border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px 10px; margin: 0 0 12px; }
+.lay-box legend { font-size: 12.5px; font-weight: 600; padding: 0 4px; }
+.lay-box[hidden] { display: none; }
+.lay-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 12px; margin-bottom: 4px; }
+.lay-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+.lay-grid label[hidden] { display: none; }
+.lay-grid input { border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; font-size: 13px; width: 100%; }
+.stamp-row { display: flex; gap: 12px; align-items: flex-start; }
+.stamp-row > span:last-child { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.stamp-thumb { width: 84px; height: 84px; flex: none; border: 1px dashed #b9c1cf; border-radius: 10px; display: grid; place-items: center; font-size: 11px; color: var(--muted); overflow: hidden; background: #fff repeating-conic-gradient(#f1f3f6 0 25%, #fff 0 50%) 0 0 / 12px 12px; }
+.stamp-thumb img { max-width: 100%; max-height: 100%; }
+.pf-sub { display: block; font-size: 13px; margin-bottom: 6px; }
 .page-preview .scaler { transform-origin: top left; }
 .page-preview .f-page { margin: 0; }
 
@@ -58,7 +72,7 @@
 
 @media (max-width: 1280px) {
   .admin-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
-  .admin-grid .page-preview-card { grid-column: 1 / -1; }
+  .admin-grid .page-preview-card { grid-column: 1 / -1; position: static; max-height: none; }
 }
 @media (max-width: 860px) {
   .admin-grid, .admin-grid.two { grid-template-columns: minmax(0, 1fr); }
@@ -129,3 +143,4 @@ body.logo-moving, body.logo-moving * { cursor: move !important; user-select: non
 body.logo-resizing, body.logo-resizing * { cursor: nwse-resize !important; user-select: none !important; }
 .num-sample small { color: var(--muted); font-family: var(--sans); }
 @media (max-width: 600px) { .logo-grid { grid-template-columns: minmax(0, 1fr); } }
+.lay-box legend .hint-small { display: inline; font-weight: 400; margin-left: 6px; }

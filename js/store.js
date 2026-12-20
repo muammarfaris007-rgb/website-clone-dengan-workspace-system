@@ -124,12 +124,18 @@ const Store = (() => {
     },
     kosong: { label: 'Surat Kosong', desc: 'Mulai dari nol', kode: 'UM', layout: 'surat', perihal: '', kepada: '', body: 'Dengan hormat,\n\n' },
   };
-  const TPL_FIELDS = ['label', 'desc', 'kode', 'layout', 'judul', 'perihal', 'kepada', 'body', 'signers', 'jabatanPos', 'useTentang', 'authority', 'tujuan', 'judulStyle', 'tentangStyle'];
+  const TPL_FIELDS = ['label', 'desc', 'kode', 'layout', 'judul', 'perihal', 'kepada', 'body', 'signers', 'jabatanPos', 'useTentang', 'authority', 'tujuan', 'judulStyle', 'tentangStyle', 'spacing', 'signLayout'];
   // baris bergaya: kop surat dan pihak berwenang
   const cleanRow = r => ({ text: String((r && r.text) || ''), font: String((r && r.font) || ''), size: Math.min(40, Math.max(6, Number(r && r.size) || 12)),
     color: /^#[0-9a-f]{6}$/i.test((r && r.color) || '') ? r.color : '#000000', bold: !(r && r.bold === false), italic: !!(r && r.italic), underline: !!(r && r.underline) });
   const cleanRows = rows => Array.isArray(rows) ? rows.map(cleanRow) : [];
   // gaya per baris tanpa teks (judul naskah, TENTANG); teksnya tetap di judul/perihal
+  // Tata letak per jenis surat. Jarak dalam pt (1 pt = 0,0353 cm), posisi dalam cm dari margin kiri.
+  const SPACING = { bismKop: 6, judulBism: 6, nomorJudul: 6, tentangNomor: 8, garisTentang: 6, isiGaris: 6, isiNomor: 18 };
+  const SIGN_LAYOUT = { rightStart: 9.8, leftIndent: 1, gap: 2.2 };
+  const cleanNums = (o, def, lo, hi) => Object.fromEntries(Object.entries(def).map(([k, d]) => {
+    const v = Number(o && o[k]); return [k, Number.isFinite(v) && o[k] !== '' && o[k] != null ? Math.min(hi, Math.max(lo, v)) : d];
+  }));
   const cleanStyles = st => Array.isArray(st) ? st.slice(0, 12).map(r => { const { text, ...rest } = cleanRow(r); return rest; }) : [];
   const cleanTemplate = t => {
     const naskah = t.layout === 'naskah';
@@ -143,6 +149,8 @@ const Store = (() => {
       authority: cleanRows(t.authority),
       tujuan: t.tujuan === 'internal' || t.tujuan === 'eksternal' ? t.tujuan : (naskah ? 'internal' : 'eksternal'),
       judulStyle: cleanStyles(t.judulStyle), tentangStyle: cleanStyles(t.tentangStyle),
+      spacing: cleanNums(t.spacing, SPACING, 0, 72),
+      signLayout: cleanNums(t.signLayout, SIGN_LAYOUT, 0, 18),
     };
   };
 
@@ -204,7 +212,7 @@ const Store = (() => {
     if (k.instansi && !k.unitMigrated) k.unit = k.instansi;
     return { rows: cleanRows(k.rows), alamat: String(k.alamat || ''), kontak: String(k.kontak || ''), kota: String(k.kota || ''),
       unit: String(k.unit || ''), logoLeft: cleanLogo(k.logoLeft), logoRight: cleanLogo(k.logoRight), unitMigrated: true,
-      bismillah: cleanBismillah(k.bismillah) };
+      bismillah: cleanBismillah(k.bismillah), stempel: LOGO_RE.test(k.stempel || '') ? k.stempel : '' };
   }
   const OLD_BUILTINS = ['undangan', 'permohonan', 'pemberitahuan', 'keterangan', 'tugas', 'pengumuman', 'beritaacara', 'kosong'];
   function defaultSettings(inst) {
@@ -256,7 +264,7 @@ const Store = (() => {
     base.templates.forEach(t => { if (!known.includes(t.key) && !s.templates.some(x => x.key === t.key)) s.templates.splice(s.templates.length - (s.templates.some(x => x.key === 'kosong') ? 1 : 0), 0, t); });
     s.builtinKeys = base.templates.map(t => t.key);
     if (!Array.isArray(s.signers)) s.signers = [];
-    s.signers = s.signers.map(x => ({ id: x.id || uid(), jabatan: String(x.jabatan || ''), nama: String(x.nama || ''), nip: String(x.nip || '') }));
+    s.signers = s.signers.map(x => ({ id: x.id || uid(), jabatan: String(x.jabatan || ''), nama: String(x.nama || ''), nip: String(x.nip || ''), img: LOGO_RE.test(x.img || '') ? x.img : '' }));
     return s;
   }
   // Mode server: mengembalikan Promise. Mode lokal: true/false.
@@ -367,8 +375,8 @@ const Store = (() => {
       title: p, perihal: p, judul: tpl.judul || tpl.label.toUpperCase(),
       nomor: '', sifat: 'Biasa', lampiran: '-', tanggal: tanggal || todayIso(), tempat: S.kop.kota || '',
       kepada: kepada != null && kepada !== '' ? kepada : tpl.kepada, body: tpl.body,
-      ttd: { jabatan: signer.jabatan || '', nama: signer.nama || '', nip: signer.nip || '' },
-      ttd2: (() => { const s2 = S.signers.find(x => x.id === signer2Id) || S.signers.find(x => x !== signer) || {}; return { jabatan: s2.jabatan || '', nama: s2.nama || '', nip: s2.nip || '' }; })(),
+      ttd: { jabatan: signer.jabatan || '', nama: signer.nama || '', nip: signer.nip || '', img: signer.img || '' },
+      ttd2: (() => { const s2 = S.signers.find(x => x.id === signer2Id) || S.signers.find(x => x !== signer) || {}; return { jabatan: s2.jabatan || '', nama: s2.nama || '', nip: s2.nip || '', img: s2.img || '' }; })(),
       signCount: tpl.signers, jabatanPos: tpl.jabatanPos, useTentang: tpl.useTentang, tujuan: tpl.tujuan,
       authority: JSON.parse(JSON.stringify(tpl.authority || [])),
       tembusan: '', showKop: true, images: {}, format: defaultFormat(), createdAt: now, updatedAt: now, history: [],
@@ -465,7 +473,7 @@ const Store = (() => {
     get mode() { return mode; }, get user() { return user; }, get status() { return status; },
     get hasServerSettings() { return !!settingsCache; },
     logout: () => api('POST', 'logout', undefined, { allow401: true }).finally(() => location.replace('login.html')),
-    TEMPLATES, TPL_FIELDS, DEFAULT_FORMAT, FORMAT_FIELDS, pickFormat, builtinTemplates, defaultSettings, getSettings, saveSettings,
+    TEMPLATES, TPL_FIELDS, SPACING, SIGN_LAYOUT, DEFAULT_FORMAT, FORMAT_FIELDS, pickFormat, builtinTemplates, defaultSettings, getSettings, saveSettings,
     hashPin, checkPin, templates, template, defaultFormat, isFormatLocked, formatOf, applyFormatToAll,
     nextNumber, counterYear, getCounters, setCounters, formatNomor, todayIso, cleanRow, cleanRows, cleanStyles, cleanLogo, cleanBismillah, WRAPS, BISMILLAH,
     all, get, create, duplicate, update, remove, uid, wordsIn, countWords, checklist, isFinal };

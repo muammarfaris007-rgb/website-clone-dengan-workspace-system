@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workspace · Ruang Tulis</title>
 <meta name="claude:search" content="Workspace menulis surat resmi tanpa ribet format: isi kelengkapan surat (nomor, tanggal, perihal, tujuan, penanda tangan) di panel kiri, tulis isi surat sebagai teks polos, dan lihat pratinjau A4 lengkap dengan kop surat. Nomor surat otomatis, rincian titik dua sejajar, kalimat baku, ekspor Word atau PDF.">
-<link rel="stylesheet" href="css/style.css?v=10">
+<link rel="stylesheet" href="css/style.css?v=11">
 </head>
 <body>
 <div class="ws">
@@ -17,7 +17,7 @@
     <div class="seg" id="modeSeg">
       <button data-mode="write">Tulis</button>
       <button data-mode="split" class="on">Tulis + Pratinjau</button>
-      <button data-mode="preview">Pratinjau</button>
+      <button data-mode="preview">Pratinjau Saja</button>
     </div>
     <button class="btn btn-sm" id="btnFocus" title="Ctrl+Shift+F">Mode Fokus</button>
     <button class="btn btn-sm" id="btnFormat" title="Font, spasi, margin">Format</button>
@@ -25,8 +25,8 @@
     <div style="position:relative">
       <button class="btn btn-sm btn-primary" id="btnExport">Ekspor ▾</button>
       <div class="card" id="exportMenu" style="display:none;position:absolute;right:0;top:36px;padding:6px;z-index:20;min-width:190px">
-        <button class="btn btn-ghost btn-sm" style="width:100%" data-export="doc">Word (.doc)</button>
-        <button class="btn btn-ghost btn-sm" style="width:100%" data-export="pdf">PDF (cetak)</button>
+        <button class="btn btn-ghost btn-sm" style="width:100%" data-export="doc">Word (.docx)</button>
+        <button class="btn btn-ghost btn-sm" style="width:100%" data-export="pdf" title="Ctrl+P">PDF (cetak)</button>
         <button class="btn btn-ghost btn-sm" style="width:100%" data-export="txt">Teks polos (.txt)</button>
       </div>
     </div>
@@ -94,6 +94,28 @@
           </div>
         </div>
 
+        <div class="lp-group" id="marksGroup">
+          <div class="pane-label" style="padding-left:0">Tanda tangan &amp; stempel</div>
+          <div class="mark-row" data-mk="sig1">
+            <label class="fmt-check"><input type="checkbox" data-mark-on="sig1"> <span id="sigTitle1">Tanda tangan</span></label>
+            <span class="mark-state" data-mk-state></span>
+            <button type="button" class="btn btn-sm" data-mark-up="sig1">Unggah</button>
+          </div>
+          <div class="mark-row" data-mk="sig2">
+            <label class="fmt-check"><input type="checkbox" data-mark-on="sig2"> Tanda tangan kedua (kanan)</label>
+            <span class="mark-state" data-mk-state></span>
+            <button type="button" class="btn btn-sm" data-mark-up="sig2">Unggah</button>
+          </div>
+          <div class="mark-row" data-mk="stamp">
+            <label class="fmt-check"><input type="checkbox" data-mark-on="stamp"> Stempel</label>
+            <span class="mark-state" data-mk-state></span>
+            <button type="button" class="btn btn-sm" data-mark-up="stamp">Unggah</button>
+          </div>
+          <span class="hint-small">Seret gambar di pratinjau untuk memindahkan. Tarik sudut kanan bawahnya untuk mengubah ukuran. PNG berlatar transparan hasilnya paling rapi.</span>
+          <button type="button" class="btn btn-sm btn-ghost" data-mark-reset style="align-self:flex-start">Kembalikan posisi</button>
+          <input type="file" id="markFile" accept="image/png,image/jpeg,image/webp" hidden>
+        </div>
+
         <div class="lp-group">
           <div class="field"><label for="mTembusan">Tembusan (satu per baris)</label>
             <textarea id="mTembusan" name="tembusan" rows="2" placeholder="Arsip"></textarea></div>
@@ -109,7 +131,14 @@
 
     <section class="editor-pane">
       <div class="editor-head">
-        <div class="bab" id="babLabel">ISI SURAT</div>
+        <div class="src-row">
+          <div class="bab" id="babLabel">ISI SURAT</div>
+          <div class="src-tabs" id="srcTabs" role="tablist" aria-label="Bagian yang ditulis">
+            <button type="button" role="tab" data-src="body" class="on" aria-selected="true">Isi surat</button>
+            <button type="button" role="tab" data-src="lampiran" id="srcLampTab" hidden title="Ctrl+Alt+L">Lampiran</button>
+            <label class="src-toggle" title="Tambah halaman lampiran pada surat ini"><input type="checkbox" id="lampOn"> Ada lampiran</label>
+          </div>
+        </div>
         <div class="editor-sub">Tulis isinya saja. Kop, nomor, tanggal, tujuan, dan tanda tangan disusun otomatis.</div>
       </div>
       <div class="toolbar" id="toolbar" role="toolbar" aria-label="Format teks">
@@ -148,7 +177,7 @@ Ketik  Nama : Budi  untuk rincian yang titik duanya sejajar."></textarea>
       <div class="editor-foot">
         <span id="wcDoc">0 kata</span>
         <span id="pageEst"></span>
-        <span class="hint">Tersimpan otomatis · Ctrl+B tebal · Ctrl+I miring · v2.2</span>
+        <span class="hint">Tersimpan otomatis · Ctrl+B tebal · Ctrl+I miring · Ctrl+P PDF · v2.3</span>
       </div>
     </section>
 
@@ -164,6 +193,9 @@ Ketik  Nama : Budi  untuk rincian yang titik duanya sejajar."></textarea>
     <h2>Panduan Menulis</h2>
     <p class="sub">Tulis teks polos. Format surat (kop, letak nomor, tanggal, tujuan, tanda tangan, huruf, margin) diatur otomatis. Ubah huruf, spasi, dan margin lewat tombol <b>Format</b>.</p>
     <table class="help-table">
+      <tr><td>Pintasan</td><td>Ctrl+B / Ctrl+I / Ctrl+U tebal, miring, garis bawah · Ctrl+Z / Ctrl+Y batal, ulang · Ctrl+S simpan · Ctrl+P PDF · Ctrl+Shift+F mode fokus · Ctrl+Alt+L pindah isi surat/lampiran · Esc tutup</td></tr>
+      <tr><td>Ada lampiran</td><td>Centang di atas kotak tulis. Tab <b>Lampiran</b> muncul; isinya dicetak di halaman baru dengan kepala Lampiran, Nomor, Tanggal, Perihal. Hapus centang bila surat tidak berlampiran (isinya tetap tersimpan).</td></tr>
+      <tr><td>Tanda tangan &amp; stempel</td><td>Panel kiri: unggah atau pakai gambar dari admin, centang untuk membubuhkan, lalu seret di pratinjau.</td></tr>
       <tr><td>Panel kiri</td><td>Nomor, tanggal, perihal, tujuan, penanda tangan, tembusan. Tampil di tempat yang benar secara otomatis.</td></tr>
       <tr><td>Tombol <b>Ambil nomor</b></td><td>Nomor urut berikutnya sesuai pola admin, contoh 007/UND/INST/XII/2026</td></tr>
       <tr><td>Baris kosong</td><td>Paragraf baru</td></tr>
@@ -236,11 +268,12 @@ Ketik  Nama : Budi  untuk rincian yang titik duanya sejajar."></textarea>
 
 <div class="toast" id="toast"></div>
 
-<script src="js/store.js?v=10"></script>
-<script src="js/formatter.js?v=10"></script>
-<script src="js/toolbar.js?v=10"></script>
-<script src="js/stylebar.js?v=10"></script>
-<script src="js/workspace.js?v=10"></script>
+<script src="js/store.js?v=11"></script>
+<script src="js/formatter.js?v=11"></script>
+<script src="js/toolbar.js?v=11"></script>
+<script src="js/stylebar.js?v=11"></script>
+<script src="js/docx.js?v=11"></script>
+<script src="js/workspace.js?v=11"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>
