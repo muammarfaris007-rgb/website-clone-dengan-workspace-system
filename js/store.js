@@ -136,7 +136,7 @@ const Store = (() => {
     kosong: { label: 'Surat Kosong', desc: 'Mulai dari nol', kode: 'UM', layout: 'surat', perihal: '', kepada: '', body: 'Dengan hormat,\n\n' },
   };
   const TPL_FIELDS = ['label', 'desc', 'kode', 'layout', 'judul', 'perihal', 'kepada', 'body', 'signers', 'jabatanPos', 'useTentang', 'authority', 'tujuan', 'judulStyle', 'tentangStyle', 'spacing', 'signLayout',
-    'sifat', 'lampiranText', 'lampiranStyle', 'salam', 'salamBuka', 'salamTutup', 'tembusan', 'showKop', 'signerId', 'signer2Id', 'marks', 'lampiranOn', 'lampiranIsi', 'images', 'style'];
+    'sifat', 'lampiranText', 'lampiranStyle', 'salam', 'salamBuka', 'salamTutup', 'tembusan', 'showKop', 'signerId', 'signer2Id', 'marks', 'lampiranOn', 'lampiranIsi', 'lampiranJudul', 'images', 'style'];
   // baris bergaya: kop surat dan pihak berwenang
   const cleanRow = r => ({ text: String((r && r.text) || ''), font: String((r && r.font) || ''), size: Math.min(40, Math.max(6, Number(r && r.size) || 12)),
     color: /^#[0-9a-f]{6}$/i.test((r && r.color) || '') ? r.color : '#000000', bold: !(r && r.bold === false), italic: !!(r && r.italic), underline: !!(r && r.underline) });
@@ -187,7 +187,8 @@ const Store = (() => {
       showKop: t.showKop !== false,
       signerId: String(t.signerId || ''), signer2Id: String(t.signer2Id || ''),
       marks: { sig1: !!(t.marks && t.marks.sig1), sig2: !!(t.marks && t.marks.sig2), stamp: !!(t.marks && t.marks.stamp) },
-      lampiranOn: !!t.lampiranOn, lampiranIsi: String(t.lampiranIsi || ''),
+      // halaman lampiran dibakukan admin: ada/tidak, judul kepala, dan isinya (tidak diubah di workspace)
+      lampiranOn: !!t.lampiranOn, lampiranIsi: String(t.lampiranIsi || ''), lampiranJudul: String(t.lampiranJudul || ''),
       // gambar di isi baku / lampiran baku, dan gaya seluruh isi (huruf, warna, ukuran, spasi) dari toolbar admin
       images: cleanImages(t.images, String(t.body || '') + '\n' + String(t.lampiranIsi || '')),
       style: t.style && typeof t.style === 'object' && t.style.isi && typeof t.style.isi === 'object' ? { isi: { ...t.style.isi } } : {},
@@ -455,6 +456,9 @@ const Store = (() => {
     const [t1, t2] = templateSigners(tpl, S);
     doc.typeLabel = tpl.label; doc.layout = tpl.layout; doc.kode = tpl.kode;
     doc.sifat = tpl.sifat;
+    // lampiran sepenuhnya dari admin
+    doc.lampiranOn = tpl.lampiranOn; doc.lampiranIsi = tpl.lampiranIsi; doc.lampiranJudul = tpl.lampiranJudul || tpl.label;
+    if (tpl.lampiranOn) doc.images = { ...(doc.images || {}), ...(tpl.images || {}) };
     const lt = tpl.lampiranText.split('\n').map(x => x.trim()).filter(Boolean).join('\n');
     doc.lampiran = doc.lampiranOn ? (lt && lt !== '-' ? lt : '1 (satu) berkas') : '-';
     doc.salam = tpl.salam; doc.salamBuka = tpl.salamBuka; doc.salamTutup = tpl.salamTutup;
@@ -470,7 +474,7 @@ const Store = (() => {
   }
   // Isi baku, Kepada bawaan, lampiran baku, dan gaya isi dari admin ikut berubah selama penulis belum mengubahnya:
   // doc.tplBase menyimpan nilai bawaan yang terakhir dipasang; bila isi surat masih sama dengannya, nilai baru dipasang.
-  const BASE_KEYS = ['body', 'kepada', 'lampiranIsi', 'style'];
+  const BASE_KEYS = ['body', 'kepada', 'style'];
   const same = (a, b) => JSON.stringify(a == null ? '' : a) === JSON.stringify(b == null ? '' : b);
   function followTemplate(doc, tpl) {
     if (!doc.tplBase) {
@@ -484,7 +488,7 @@ const Store = (() => {
       if (same(tpl[k], doc.tplBase[k])) return;
       doc[k] = JSON.parse(JSON.stringify(tpl[k] == null ? '' : tpl[k]));
       doc.tplBase[k] = JSON.parse(JSON.stringify(tpl[k] == null ? '' : tpl[k]));
-      if (k === 'body' || k === 'lampiranIsi') doc.images = { ...(tpl.images || {}), ...(doc.images || {}) };
+      if (k === 'body') doc.images = { ...(tpl.images || {}), ...(doc.images || {}) };
     });
   }
   function create({ type, perihal = '', kepada = null, tanggal = '' }) {

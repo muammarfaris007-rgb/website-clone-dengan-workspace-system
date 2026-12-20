@@ -73,9 +73,9 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
 - **Tanda tangan dan stempel**: admin memilih per jenis surat apakah dibubuhkan (gambar dari tab Penanda Tangan
   dan Kop Surat). Di pratinjau workspace, seret untuk memindahkan dan tarik sudut kanan bawah untuk mengubah ukuran.
   Latar putih hasil pindai dibuat transparan otomatis.
-- **Lampiran**: tombol *+ Lampiran* di atas kotak tulis; tab *Lampiran* muncul (terisi isi baku lampiran dari admin
-  bila ada) dan isinya dicetak di halaman baru dengan kepala Lampiran, Nomor, Tanggal, Perihal.
-  Tombol × menonaktifkan lampiran (isinya tetap tersimpan).
+- **Lampiran baku**: halaman lampiran dan isinya diatur admin per jenis surat (Admin → Jenis Surat → Lampiran),
+  bukan di workspace. Workspace hanya menandai *+ halaman lampiran baku* di atas kotak tulis; halaman lampiran dicetak
+  di halaman baru dengan kepala Lampiran (judul dari admin), Nomor, Tanggal, Perihal/Tentang yang terisi otomatis.
 - **Workspace** (`workspace.html`):
   - Hanya kotak tulis dan pratinjau. Tombol **Data Surat** (Ctrl+Shift+D) membuka isian yang berbeda tiap surat:
     nomor, kode instansi, tempat, tanggal, perihal, Kepada Yth., judul naskah, dan daftar periksa sebelum cetak.
@@ -100,10 +100,10 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
     - Word: file .docx asli yang dibaca dari tata letak pratinjau (lebar kolom, jarak, huruf, garis, logo,
       tanda tangan, stempel), bisa dibuka di Word, LibreOffice, dan Google Docs.
     - PDF: kertas A4 penuh tanpa margin printer; margin surat diulang di setiap halaman sehingga tidak ada yang terpotong.
-  - Pintasan: Ctrl+B/I/U, Ctrl+Z/Y, Ctrl+S simpan, Ctrl+P PDF, Ctrl+Shift+F mode fokus, Ctrl+Alt+L isi surat/lampiran, Esc.
+  - Pintasan: Ctrl+B/I/U, Ctrl+Z/Y, Ctrl+S simpan, Ctrl+P PDF, Ctrl+Shift+F mode fokus, Ctrl+Shift+D Data Surat, Esc.
 - **Perubahan admin langsung terlihat di workspace**, juga pada surat yang sedang terbuka (mode server: saat jendela
   kembali aktif dan tiap 15 detik): kelengkapan surat, tata letak, Pedoman Format standar, serta isi baku, Kepada
-  bawaan, dan lampiran baku selama penulis belum mengubahnya. Format surat yang diubah sendiri lewat tombol *Format*
+  bawaan selama penulis belum mengubahnya, dan lampiran baku (selalu mengikuti admin). Format surat yang diubah sendiri lewat tombol *Format*
   tetap dipakai; *Kembalikan ke pedoman* membuatnya mengikuti admin lagi.
 - **Pengaturan Format** (tombol *Format*): ukuran kertas (A4 21 × 29,7 cm, F4 21 × 33 cm, atau Legal 22 × 36 cm), huruf, ukuran, spasi, perataan, jorok, dan margin per surat. Ukuran kertas ikut ke pratinjau, PDF, dan Word.
 
@@ -113,8 +113,11 @@ Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun be
 (tanpa server: PIN awal `admin`).
 
 - **Pedoman Format**: pedoman huruf/spasi/margin, pilih satu sebagai *Standar*, dan **kunci format**.
-- **Jenis Surat**: nama, kode nomor (UND, KET, ...), bentuk (surat dinas/naskah), judul, perihal dan tujuan bawaan,
-  serta isi baku. Judul naskah dan *Tentang* (pokok keputusan) diatur per baris: huruf, ukuran, warna. Ada pratinjau langsung.
+- **Jenis Surat**: pilih kartu jenis surat, lalu atur lewat lima bagian: **Umum** (nama, kode nomor, keterangan,
+  bentuk, kop, sifat, kode instansi), **Isi surat** (judul/Tentang, perihal, Kepada, salam, isi baku, tembusan),
+  **Tanda tangan** (jumlah, pejabat, letak jabatan, gambar tanda tangan/stempel, pihak berwenang), **Tata letak**
+  (blok kanan, spasi isi, jarak naskah), dan **Lampiran**. Saat Simpan, kolom wajib yang kosong langsung dibukakan
+  bagiannya. Judul naskah dan *Tentang* (pokok keputusan) diatur per baris: huruf, ukuran, warna. Ada pratinjau langsung.
   - **Jarak antarbagian naskah** (pt, khusus naskah berjudul). Bawaan: Bismillah 6 pt dari garis kop, judul 6 pt dari
     Bismillah, nomor 6 pt dari judul, TENTANG 8 pt dari nomor, garis 6 pt dari Tentang, isi surat 6 pt dari garis.
   - **Letak blok kanan dan tanda tangan** (cm): posisi blok kanan (Kepada Yth. pada surat bersalam, tanggal, pihak
@@ -127,17 +130,18 @@ Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun be
   - **Atur langsung** di atas pratinjau Jenis Surat: tombol − / + untuk blok kanan, spasi baris, serta jarak sebelum dan
     sesudah paragraf, dengan tombol Simpan yang muncul saat ada perubahan.
   - **Spasi isi surat** per jenis: spasi baris, sebelum dan sesudah paragraf (kosong = ikut Pedoman Format).
-  - **Kelengkapan surat**: jumlah dan pilihan penanda tangan, letak jabatan, sifat, kop ya/tidak, bubuhkan tanda tangan
-    dan/atau stempel, tembusan.
-  - **Toolbar format seperti di workspace** di setiap kolom teks admin. *Isi baku* dan *isi baku lampiran* punya toolbar
+  - **Kelengkapan surat** (tersebar di Umum dan Tanda tangan): jumlah dan pilihan penanda tangan, letak jabatan, sifat,
+    kop ya/tidak, bubuhkan tanda tangan dan/atau stempel, tembusan.
+  - **Toolbar format seperti di workspace** di setiap kolom teks admin. *Isi baku* dan *isi lampiran* punya toolbar
     lengkap (Paragraf, B I U, huruf/warna/ukuran/spasi, daftar, perataan, tabel, bingkai, gambar, Rincian, Kalimat baku);
     gaya isi surat dan gambar yang disisipkan ikut tersimpan di jenis surat dan terbawa ke surat baru.
     Kolom satu baris (perihal, Kepada Yth., tembusan, alamat dan kontak kop, jabatan) memunculkan toolbar kecil
     (B I U, huruf, warna, ukuran, spasi) saat diklik.
-  - **Lampiran**: surat baru langsung berlampiran atau tidak, tulisan baris *Lampiran* per baris dengan huruf, ukuran,
-    warna, dan tebal/miring/garis bawah tiap baris (seperti *Tentang*; mis. `1 (satu) berkas`),
-    dan **isi baku lampiran** (teks awal halaman lampiran, boleh berisi tabel dan rincian).
-- Panel **Pratinjau Saja** di setiap halaman admin ikut terlihat saat halaman digulir, bisa digulir sendiri,
+  - **Lampiran (baku)**: centang *Jenis surat ini memakai halaman lampiran*, lalu isi **judul kepala lampiran**
+    (kosong = nama jenis surat), tulisan baris *Lampiran* per baris dengan huruf, ukuran, warna, dan
+    tebal/miring/garis bawah tiap baris (mis. `1 (satu) berkas`), dan **isi lampiran** (boleh berisi tabel dan
+    rincian). Isinya dipakai semua surat jenis itu, termasuk yang sudah dibuat, dan tidak diubah di workspace.
+- Panel **Pratinjau** di setiap halaman admin ikut terlihat saat halaman digulir, bisa digulir sendiri,
   dan tombol **Perbesar** membukanya dalam ukuran besar.
 - Tampilan admin: satu baris menu bagian berikon, judul dan keterangan tiap bagian, daftar pedoman/jenis surat
   berupa kartu di atas formulir, dan tombol Simpan yang selalu terlihat di bawah formulir.

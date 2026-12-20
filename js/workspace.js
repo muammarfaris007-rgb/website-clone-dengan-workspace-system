@@ -155,43 +155,19 @@ Store.ready(() => {
     btn.disabled = false;
   };
 
-  // ---------- Editor: isi surat atau lampiran ----------
-  let src = 'body';
-  const srcKey = () => src === 'lampiran' ? 'lampiranIsi' : 'body';
+  // ---------- Editor: isi surat (lampiran dibakukan admin, tidak ditulis di sini) ----------
+  const srcKey = () => 'body';
   editor.addEventListener('input', () => {
-    doc[srcKey()] = editor.value;
+    doc.body = editor.value;
     markDirty(); updateCounts(); schedulePreview();
   });
-  function setSource(next, focus = true) {
-    src = next === 'lampiran' && doc.lampiranOn ? 'lampiran' : 'body';
-    editor.value = doc[srcKey()] || '';
-    editor.placeholder = src === 'lampiran' ? editor.dataset.phLamp : editor.dataset.phBody;
-    document.querySelectorAll('#srcTabs [data-src]').forEach(b => { b.classList.toggle('on', b.dataset.src === src); b.setAttribute('aria-selected', b.dataset.src === src); });
-    $('#srcLampTab').hidden = !doc.lampiranOn;
-    $('#lampOff').hidden = !doc.lampiranOn;
-    $('#lampAdd').hidden = !!doc.lampiranOn;
-    $('#babLabel').textContent = src === 'lampiran' ? 'LAMPIRAN ' + (doc.typeLabel || 'SURAT').toUpperCase() : 'ISI ' + (doc.typeLabel || 'SURAT').toUpperCase();
+  function setSource(_next, focus = true) {
+    editor.value = doc.body || '';
+    $('#lampNote').hidden = !doc.lampiranOn;
+    $('#babLabel').textContent = 'ISI ' + (doc.typeLabel || 'SURAT').toUpperCase();
     editor.scrollTop = 0;
     if (focus) editor.focus();
   }
-  editor.dataset.phBody = editor.placeholder;
-  editor.dataset.phLamp = 'Tulis isi lampiran di sini: daftar nama, tabel, rincian, dan sebagainya.\nKepala lampiran (Nomor, Tanggal, Perihal) disusun otomatis di halaman baru.';
-  $('#srcTabs').addEventListener('click', e => { const b = e.target.closest('[data-src]'); if (b) setSource(b.dataset.src); });
-  function setLampiran(on) {
-    doc.lampiranOn = on;
-    // lampiran kosong diisi isi baku lampiran dari admin; baris "Lampiran" di surat mengikuti admin
-    const tpl = Store.templates().find(t => t.key === doc.type);
-    if (on && !String(doc.lampiranIsi || '').trim() && tpl && tpl.lampiranIsi) { doc.lampiranIsi = tpl.lampiranIsi; doc.images = { ...(tpl.images || {}), ...(doc.images || {}) }; }
-    Store.applyTemplateMeta(doc);
-    setSource(doc.lampiranOn ? 'lampiran' : 'body');
-    toast(doc.lampiranOn ? 'Lampiran aktif: halaman lampiran ditambahkan' : 'Lampiran dinonaktifkan (isinya tetap tersimpan)');
-    markDirty(); renderPreview(); renderChecklist();
-  }
-  $('#lampAdd').addEventListener('click', () => setLampiran(true));
-  $('#lampOff').addEventListener('click', async () => {
-    if (String(doc.lampiranIsi || '').trim() && !(await askConfirm('Nonaktifkan lampiran? Halaman lampiran tidak dicetak, tetapi isinya tetap tersimpan dan bisa diaktifkan lagi.', 'Nonaktifkan'))) return;
-    setLampiran(false);
-  });
   $('#docTitle').addEventListener('input', e => {
     doc.title = e.target.value; markDirty();
     document.title = (doc.title || 'Workspace') + ' · Ruang Tulis';
@@ -234,7 +210,6 @@ Store.ready(() => {
     else if (mod && !e.shiftKey && !e.altKey && k === 'p') { e.preventDefault(); saveNow(); exportPdf(); }
     else if (mod && e.shiftKey && (k === 'f' || e.code === 'KeyF')) { e.preventDefault(); toggleFocus(); }
     else if (mod && e.shiftKey && (k === 'd' || e.code === 'KeyD')) { e.preventDefault(); openData(); }
-    else if (mod && e.altKey && (k === 'l' || e.code === 'KeyL') && doc.lampiranOn) { e.preventDefault(); setSource(src === 'lampiran' ? 'body' : 'lampiran'); }
     if (e.key === 'Escape') {
       if ($('#fmtModal').classList.contains('open')) closeFmt(false);
       document.querySelectorAll('.modal-back.open').forEach(m => m.classList.remove('open'));
@@ -332,7 +307,7 @@ Store.ready(() => {
   const previewBox = $('#preview');
   let colDrag = null;
   function columnEdge(e) {
-    const cell = e.target.closest && e.target.closest('.f-table td, .f-table th');
+    const cell = e.target.closest && e.target.closest('[data-src="body"] .f-table td, [data-src="body"] .f-table th');
     if (!cell) return null;
     const table = cell.closest('.f-table');
     const r = cell.getBoundingClientRect();
@@ -347,10 +322,11 @@ Store.ready(() => {
   });
   previewBox.addEventListener('mousedown', e => {
     const hit = columnEdge(e); if (!hit) return;
-    e.preventDefault();
     const { table, idx } = hit;
+    // tabel lampiran dibakukan admin: lebar kolomnya diatur di admin, bukan di sini
     const owner = (table.closest('[data-src]') || {}).dataset;
-    if (owner && owner.src && owner.src !== src) setSource(owner.src, false);
+    if (owner && owner.src && owner.src !== 'body') return;
+    e.preventDefault();
     const C = Number(table.dataset.cols);
     const row = [...table.rows].find(r => r.cells.length === C) || table.rows[0];
     const tw = table.getBoundingClientRect().width;
@@ -512,6 +488,7 @@ Store.ready(() => {
       if (editor.value !== v) { const a = editor.selectionStart, b = editor.selectionEnd; editor.value = v; try { editor.setSelectionRange(a, b); } catch {} updateCounts(); }
       Store.update(doc);
     }
+    $('#lampNote').hidden = !doc.lampiranOn;
     applyFormat(); syncPanel(); renderPreview(); renderChecklist();
   }
   window.addEventListener('storage', e => { if (e.key === 'ruangtulis.settings.v1') refreshFromAdmin(); });

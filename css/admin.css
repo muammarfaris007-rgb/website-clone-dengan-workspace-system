@@ -263,3 +263,15 @@ body.logo-resizing, body.logo-resizing * { cursor: nwse-resize !important; user-
 .tb-host-mini > .adm-tb { position: absolute; bottom: 100%; right: 0; z-index: 6; margin: 0 0 4px; display: none; box-shadow: 0 6px 18px rgba(20,30,50,.12); border-radius: 10px; }
 .tb-host-mini:focus-within > .adm-tb { display: flex; }
 .tb-host-mini > .adm-tb .tb-row { background: #fff; }
+
+/* ---------- Bagian formulir Jenis Surat ---------- */
+.sub-tabs { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 4px; margin: -4px -18px 14px; padding: 8px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.sub-tabs button { border: 1px solid transparent; background: #f2f4f8; color: #3f4757; border-radius: 999px; padding: 6px 13px; font: 600 13px var(--sans); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.sub-tabs button:hover { background: #e9edf4; color: var(--ink); }
+.sub-tabs button[aria-selected="true"] { background: var(--brand); color: #fff; }
+.sub-tabs button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.sec-badge { font-size: 10.5px; font-weight: 700; background: #e3f4e8; color: #1e6b3a; border-radius: 999px; padding: 1px 7px; }
+.sub-tabs button[aria-selected="true"] .sec-badge { background: rgba(255,255,255,.22); color: #fff; }
+.sec-badge[hidden], .tpl-sec[hidden], #lampFields[hidden] { display: none; }
+.lbl-note { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 4px; }
+.lbl-note::before { content: "· "; }

@@ -59,9 +59,9 @@ Store.ready(() => {
   const TABS = ['format', 'templat', 'sampul', 'pejabat', 'nomor'].concat(Store.mode === 'server' ? ['pengguna', 'keamanan'] : ['keamanan']);
   const TAB_INFO = {
     format: ['Pedoman Format', 'Huruf, spasi, kertas, dan margin. Pedoman berlabel Standar dipakai untuk surat baru.'],
-    templat: ['Jenis Surat', 'Bentuk, kode nomor, isi baku, dan letak tanda tangan untuk tiap jenis surat.'],
+    templat: ['Jenis Surat', 'Pilih jenis surat, lalu atur per bagian: Umum, Isi surat, Tanda tangan, Tata letak, Lampiran.'],
     sampul: ['Kop Surat', 'Nama instansi, alamat, logo, Bismillah, dan stempel yang tampil di kepala surat.'],
-    pejabat: ['Penanda Tangan', 'Daftar pejabat yang bisa dipilih pengguna saat menulis surat.'],
+    pejabat: ['Penanda Tangan', 'Daftar pejabat penanda tangan beserta gambar tanda tangannya.'],
     nomor: ['Penomoran', 'Pola nomor surat otomatis dan nomor terakhir tiap jenis surat.'],
     pengguna: ['Pengguna', 'Akun staf dan admin yang memakai aplikasi ini.'],
     keamanan: ['Keamanan & Data', 'PIN atau kata sandi, serta ekspor dan impor pengaturan.'],
@@ -296,7 +296,7 @@ Store.ready(() => {
       sifat: e.sifat.value, showKop: e.showKop.value !== '0', tembusan: e.tembusan.value.trim(),
       signerId: e.signerId.value, signer2Id: e.signer2Id.value,
       marks: { sig1: e.mk_sig1.checked, sig2: e.mk_sig2.checked, stamp: e.mk_stamp.checked },
-      lampiranOn: e.lampiranOn.checked, lampiranText: lRows.map(r => r.text.trim()).join('\n'), lampiranStyle: Store.cleanStyles(lRows), lampiranIsi: e.lampiranIsi.value,
+      lampiranOn: e.lampiranOn.checked, lampiranText: lRows.map(r => r.text.trim()).join('\n'), lampiranStyle: Store.cleanStyles(lRows), lampiranIsi: e.lampiranIsi.value, lampiranJudul: e.lampiranJudul.value.trim(),
       images: { ...tplHolder.images }, style: JSON.parse(JSON.stringify(tplHolder.style || {})) };
   }
   // pilihan penanda tangan dari daftar di tab Penanda Tangan
@@ -330,6 +330,17 @@ Store.ready(() => {
   const judulEditor = rowsEditor($('#judulRows'), () => tplJudul, () => renderTplPreview());
   const tentangEditor = rowsEditor($('#tentangRows'), () => tplTentang, () => renderTplPreview());
   const lampEditor = rowsEditor($('#lampRows'), () => tplLamp, () => renderTplPreview());
+  // bagian formulir jenis surat (Umum · Isi surat · Tanda tangan · Tata letak · Lampiran)
+  let tplSec = 'umum';
+  function showTplSec(sec) {
+    tplSec = sec;
+    tForm.querySelectorAll('.tpl-sec').forEach(el => { el.hidden = el.dataset.sec !== sec; });
+    $('#tplSecs').querySelectorAll('[data-sec]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.sec === sec)));
+  }
+  $('#tplSecs').addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (b) showTplSec(b.dataset.sec); });
+  // kolom wajib yang kosong di bagian tersembunyi: buka bagiannya dulu
+  tForm.addEventListener('invalid', e => { const sec = e.target.closest('.tpl-sec'); if (sec && sec.hidden) showTplSec(sec.dataset.sec); }, true);
+  function syncLamp() { const on = tForm.elements.lampiranOn.checked; $('#lampFields').hidden = !on; $('#lampBadge').hidden = !on; }
   function renderTpls() {
     $('#tplList').innerHTML = S.templates.map(t => `
       <div class="item item-col ${t.key === selTpl && !editingNewTpl ? 'sel' : ''}" data-tkey="${escapeHtml(t.key)}">
@@ -373,18 +384,20 @@ Store.ready(() => {
     e.salamBuka.value = t.salamBuka == null ? "Assalamu'alaikum Wr. Wb." : t.salamBuka;
     e.salamTutup.value = t.salamTutup == null ? "Billahittaufiq Wal Hidayah\nWassalamu'alaikum Wr. Wb." : t.salamTutup;
     e.lampiranIsi.value = t.lampiranIsi || '';
+    e.lampiranJudul.value = t.lampiranJudul || '';
     fillSignerPicks(t); syncSignerFields();
     tplHolder.images = JSON.parse(JSON.stringify(t.images || {}));
     tplHolder.style = JSON.parse(JSON.stringify(t.style || {}));
     fillSpacing();
     $('#btnDelTpl').hidden = editingNewTpl;
+    syncLamp(); showTplSec(editingNewTpl ? 'umum' : tplSec);
     syncTplLayout(); renderTplPreview(); setDirty(false);
   }
   function renderTplPreview() {
     if ($('[data-tab="templat"]').hidden) return;
     const t = tplDraft();
     const sg = id => { const x = S.signers.find(y => y.id === id); return x ? { jabatan: x.jabatan, nama: x.nama, img: x.img || '' } : undefined; };
-    const lampOn = t.lampiranOn || !!t.lampiranIsi.trim();
+    const lampOn = t.lampiranOn;
     const doc = sampleDoc({ type: '__draft', layout: t.layout, typeLabel: t.label, judul: t.judul || t.label, perihal: t.perihal, kepada: t.kepada, body: t.body,
       signCount: t.signers, jabatanPos: t.jabatanPos, useTentang: t.useTentang, authority: t.authority, tujuan: t.tujuan,
       nomor: sampleNomor(t.kode || 'UM', 1, t.tujuan),
@@ -392,7 +405,7 @@ Store.ready(() => {
       ...(sg(t.signerId) ? { ttd: sg(t.signerId) } : {}), ...(sg(t.signer2Id) ? { ttd2: sg(t.signer2Id) } : {}),
       stampImg: (S.kop && S.kop.stempel) || '',
       marks: { sig1: { on: t.marks.sig1 }, sig2: { on: t.marks.sig2 }, stamp: { on: t.marks.stamp } },
-      lampiranOn: lampOn, lampiranIsi: t.lampiranIsi, images: t.images, style: t.style,
+      lampiranOn: lampOn, lampiranIsi: t.lampiranIsi, lampiranJudul: t.lampiranJudul || t.label, images: t.images, style: t.style,
       lampiran: lampOn ? (t.lampiranText || '1 (satu) berkas') : '-' });
     const settings = { ...S, templates: [{ key: '__draft', judulStyle: t.judulStyle, tentangStyle: t.tentangStyle, lampiranStyle: t.lampiranStyle, spacing: t.spacing, signLayout: t.signLayout }] };
     renderPage('#tplPreview', Formatter.render(doc, { settings }), Store.defaultFormat());
@@ -407,13 +420,19 @@ Store.ready(() => {
     }
     if (e.target.name === 'layout' || e.target.name === 'useTentang') { syncTplLayout(); renderTplPreview(); }
     if (e.target.name === 'signers') { syncSignerFields(); renderTplPreview(); }
+    if (e.target.name === 'lampiranOn') syncLamp();
     if (e.target.type === 'checkbox' || e.target.tagName === 'SELECT') renderTplPreview();
   });
-  $('#tplList').onclick = e => {
+  // perubahan yang belum disimpan tidak hilang diam-diam saat pindah jenis surat
+  const tplDirty = () => !$('#qSave').hidden;
+  const okToLeave = async () => !tplDirty() || askConfirm('Perubahan pada jenis surat ini belum disimpan. Buang perubahan?', 'Buang');
+  $('#tplList').onclick = async e => {
     const it = e.target.closest('[data-tkey]'); if (!it) return;
+    if (it.dataset.tkey === selTpl && !editingNewTpl) return;
+    if (!(await okToLeave())) return;
     selTpl = it.dataset.tkey; editingNewTpl = false; renderTpls(); loadTplForm();
   };
-  $('#btnNewTpl').onclick = () => { editingNewTpl = true; renderTpls(); loadTplForm(); tForm.elements.label.focus(); };
+  $('#btnNewTpl').onclick = async () => { if (!(await okToLeave())) return; editingNewTpl = true; renderTpls(); loadTplForm(); tForm.elements.label.focus(); };
   $('#btnCancelTpl').onclick = () => { editingNewTpl = false; renderTpls(); loadTplForm(); };
   tForm.onsubmit = e => {
     e.preventDefault();
@@ -987,7 +1006,7 @@ Store.ready(() => {
     const mode = cl && cl.dataset.fit;
     note.hidden = !(mode === 'abbr' || mode === 'shift');
     if (mode === 'abbr') note.textContent = `Nama kota disingkat menjadi "${cl.dataset.place}" agar sebaris dengan tanggal Hijriah.`;
-    if (mode === 'shift') note.textContent = `Baris tanggal tidak muat di posisi blok kanan, jadi baris tanggal saja yang mulai di ${fmtNum(Number(cl.dataset.start), ' cm')}${cl.dataset.place ? ` (kota ditulis "${cl.dataset.place}")` : ''}. Kepada Yth., pihak berwenang, dan tanda tangan tetap di ${fmtNum(Number(cl.dataset.rs), ' cm')}. Supaya semuanya lurus, geser blok kanan ke ${fmtNum(Number(cl.dataset.start), ' cm')}.`;
+    if (mode === 'shift') note.textContent = `Tanggal tidak muat di ${fmtNum(Number(cl.dataset.rs), ' cm')}, jadi hanya baris tanggal yang mulai di ${fmtNum(Number(cl.dataset.start), ' cm')}${cl.dataset.place ? ` (kota: "${cl.dataset.place}")` : ''}. Agar semua lurus, geser blok kanan ke ${fmtNum(Number(cl.dataset.start), ' cm')}.`;
   }
   $('#tplQuick').addEventListener('click', e => {
     const b = e.target.closest('[data-q]'); if (!b) return;

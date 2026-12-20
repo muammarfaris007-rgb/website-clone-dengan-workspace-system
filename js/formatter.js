@@ -483,7 +483,7 @@ const Formatter = (() => {
       ${row('Tanggal', escapeHtml(tanggal(doc.tanggal)) || ph('Tanggal', plain), 1)}
       ${row(doc.useTentang ? 'Tentang' : 'Perihal', doc.perihal ? inline(lines(doc.perihal).join(' ')) : ph('Perihal', plain))}
     </table>`;
-    const body = String(doc.lampiranIsi || '').trim() ? renderBody(doc.lampiranIsi, doc.images || {}) : `<p class="f-p">${ph('Tulis isi lampiran di tab Lampiran pada ISI SURAT', plain)}</p>`;
+    const body = String(doc.lampiranIsi || '').trim() ? renderBody(doc.lampiranIsi, doc.images || {}) : `<p class="f-p">${ph('Isi lampiran belum diisi: Admin → Jenis Surat → Lampiran', plain)}</p>`;
     // halaman lampiran juga memakai kop (tanpa Bismillah); di pratinjau tampil sebagai salinan
     const ghost = kopHtml ? `<div class="l-kop-block l-kop-ghost" aria-hidden="true">${kopHtml.replace('<p class="l-kop-line">', '<p class="l-kop-line" style="margin-bottom:0">').replace(/ data-logo="(left|right)"/g, '')}</div>` : '';
     return `<section class="f-page f-letter f-lamp" data-src="lampiran">${ghost}${head}<div class="l-body" data-src="lampiran"${is ? ` style="${is}"` : ''}>${body}</div></section>`;
@@ -618,7 +618,7 @@ const Formatter = (() => {
     });
     const cc = lines(doc.tembusan);
     if (cc.length) out.push('Tembusan:', ...cc.map((c, i) => `${i + 1}. ${c.replace(/^\d+[.)]\s*/, '')}`));
-    if (doc.lampiranOn) out.push('', '-'.repeat(60), `Lampiran ${doc.typeLabel || 'Surat'}`, `Nomor   : ${doc.nomor || '....'}`, `Tanggal : ${tanggal(doc.tanggal)}`, '', String(doc.lampiranIsi || '').replace(/\[gaya [^\]]*\]|\[\/gaya\]/gi, ''));
+    if (doc.lampiranOn) out.push('', '-'.repeat(60), `Lampiran ${doc.lampiranJudul || doc.typeLabel || 'Surat'}`, `Nomor   : ${doc.nomor || '....'}`, `Tanggal : ${tanggal(doc.tanggal)}`, '', String(doc.lampiranIsi || '').replace(/\[gaya [^\]]*\]|\[\/gaya\]/gi, ''));
     return out.join('\n');
   }
 

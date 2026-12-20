@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin · Ruang Tulis</title>
 <meta name="claude:search" content="Halaman admin aplikasi surat menyurat: mengatur pedoman format surat (huruf, spasi, margin), jenis surat dan isi bakunya, kop surat dengan logo, daftar pejabat penanda tangan, serta pola dan penghitung nomor surat otomatis. Ada pengelolaan pengguna, ekspor dan impor pengaturan.">
-<link rel="stylesheet" href="css/style.css?v=21">
-<link rel="stylesheet" href="css/admin.css?v=21">
+<link rel="stylesheet" href="css/style.css?v=22">
+<link rel="stylesheet" href="css/admin.css?v=22">
 </head>
 <body>
 <div class="app">
@@ -18,7 +18,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Workspace</a>
     <a class="nav-item active" href="admin.html">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Admin</a>
-    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 2.11</div>
+    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 2.12</div>
   </aside>
 
   <main class="main">
@@ -91,7 +91,7 @@
               <div class="row wrap">
                 <div class="field"><label for="aLine">Spasi baris</label>
                   <select id="aLine" name="line"><option value="1">1</option><option value="1.15">1,15</option><option value="1.5">1,5</option><option value="2">2</option></select></div>
-                <div class="field"><label for="aAlign">Perataan</label>
+                <div class="field" style="flex:1.5"><label for="aAlign">Perataan</label>
                   <select id="aAlign" name="align"><option value="justify">Rata kiri-kanan</option><option value="left">Rata kiri</option></select></div>
                 <div class="field"><label for="aIndent">Jorok (cm)</label><input id="aIndent" name="indent" type="number" min="0" max="3" step="0.25"></div>
                 <div class="field"><label for="aGap">Jarak paragraf (pt)</label><input id="aGap" name="gap" type="number" min="0" max="24" step="1"></div>
@@ -117,7 +117,7 @@
           </form>
 
           <div class="card page-preview-card">
-            <div class="section-title"><span>Pratinjau Saja</span> <button type="button" class="btn btn-sm" data-zoom="#formatPreview">Perbesar</button></div>
+            <div class="section-title"><span>Pratinjau</span> <button type="button" class="btn btn-sm" data-zoom="#formatPreview">Perbesar</button></div>
             <div class="page-preview" id="formatPreview"></div>
           </div>
         </div>
@@ -134,47 +134,64 @@
           </div>
           <form class="card" id="tplForm">
             <div class="section-title"><span id="tplFormTitle">Ubah jenis surat</span></div>
-            <div class="row">
-              <div class="field" style="flex:2"><label for="tLabel">Nama jenis surat</label><input id="tLabel" name="label" required placeholder="Contoh: Surat Izin Kegiatan"></div>
-              <div class="field"><label for="tKode">Kode nomor</label><input id="tKode" name="kode" required maxlength="16" pattern="[A-Za-z0-9.\-]{1,16}" title="Huruf, angka, titik, atau strip" placeholder="UND"></div>
-            </div>
-            <div class="row">
-              <div class="field" style="flex:2"><label for="tDesc">Keterangan singkat</label><input id="tDesc" name="desc" placeholder="Rapat, acara, kegiatan"></div>
-              <div class="field"><label for="tLayout">Bentuk</label>
-                <select id="tLayout" name="layout"><option value="surat" title="Ada nomor, perihal, Kepada Yth.">Surat dinas</option><option value="salam" title="Nomor/Lamp/Perihal di kiri, Kepada Yth. di kanan, Assalamu'alaikum ... Wassalamu'alaikum, tanggal di atas tanda tangan">Surat dinas bersalam</option><option value="naskah" title="Judul di tengah, misalnya Surat Keterangan">Naskah berjudul</option></select></div>
-            </div>
-            <div class="field" data-tl="naskah">
-              <label>Judul naskah (satu baris satu isian; atur huruf, ukuran, dan warna tiap baris)</label>
-              <div class="rows-editor" id="judulRows"></div>
-            </div>
-            <label class="fmt-check" data-tl="naskah"><input type="checkbox" name="useTentang" id="tUseTentang"> Pakai "TENTANG" (pokok keputusan) dan garis pembatas sebelum konsideran, untuk Surat Keputusan</label>
-            <div class="field" id="tentangField" hidden>
-              <label>Tentang (pokok keputusan) bawaan, per baris</label>
-              <div class="rows-editor" id="tentangRows"></div>
-            </div>
-            <fieldset class="lay-box" data-tl="salam">
-              <legend>Salam <span class="hint-small">dicetak tebal miring; isi surat, salam, dan tembusan mulai sejajar titik dua Nomor/Lamp/Perihal</span></legend>
+            <nav class="sub-tabs" id="tplSecs" role="tablist" aria-label="Bagian jenis surat">
+              <button type="button" role="tab" data-sec="umum">Umum</button>
+              <button type="button" role="tab" data-sec="isi">Isi surat</button>
+              <button type="button" role="tab" data-sec="ttd">Tanda tangan</button>
+              <button type="button" role="tab" data-sec="tata">Tata letak</button>
+              <button type="button" role="tab" data-sec="lamp">Lampiran <span class="sec-badge" id="lampBadge" hidden>aktif</span></button>
+            </nav>
+            <div class="tpl-sec" data-sec="umum">
               <div class="row">
-                <div class="field"><label for="tSalamBuka">Salam pembuka</label><textarea id="tSalamBuka" name="salamBuka" rows="2"></textarea></div>
-                <div class="field"><label for="tSalamTutup">Salam penutup (satu per baris)</label><textarea id="tSalamTutup" name="salamTutup" rows="2"></textarea></div>
-              </div>
-            </fieldset>
-            <div class="field" id="perihalField"><label for="tPerihal" id="lblTPerihal">Perihal bawaan</label><textarea id="tPerihal" name="perihal" rows="2" placeholder="Undangan Rapat"></textarea></div>
-            <fieldset class="lay-box">
-              <legend>Kelengkapan surat <span class="hint-small">dulu di panel kiri workspace; kini berlaku untuk semua surat jenis ini</span></legend>
-              <div class="row">
-                <div class="field"><label for="tSigners">Jumlah penanda tangan</label>
-                  <select id="tSigners" name="signers"><option value="1">1 orang</option><option value="2">2 orang (mis. Ketua Umum &amp; Sekretaris Umum)</option></select></div>
-                <div class="field"><label for="tJabPos">Letak jabatan</label>
-                  <select id="tJabPos" name="jabatanPos"><option value="atas">Di atas nama</option><option value="bawah">Di bawah nama</option></select></div>
-                <div class="field"><label for="tTujuan">Kode instansi bawaan</label>
-                  <select id="tTujuan" name="tujuan"><option value="internal">Internal</option><option value="eksternal">Eksternal</option></select></div>
+                <div class="field" style="flex:2"><label for="tLabel">Nama jenis surat</label><input id="tLabel" name="label" required placeholder="Contoh: Surat Izin Kegiatan"></div>
+                <div class="field"><label for="tKode">Kode nomor</label><input id="tKode" name="kode" required maxlength="16" pattern="[A-Za-z0-9.\-]{1,16}" title="Huruf, angka, titik, atau strip" placeholder="UND"></div>
               </div>
               <div class="row">
-                <div class="field" data-tl="surat naskah"><label for="tSifat">Sifat</label>
-                  <select id="tSifat" name="sifat"><option>Biasa</option><option>Penting</option><option>Segera</option><option>Rahasia</option><option value="-">(tidak ditulis)</option></select></div>
+                <div class="field" style="flex:2"><label for="tDesc">Keterangan singkat</label><input id="tDesc" name="desc" placeholder="Rapat, acara, kegiatan"></div>
+                <div class="field"><label for="tLayout">Bentuk</label>
+                  <select id="tLayout" name="layout"><option value="surat" title="Ada nomor, perihal, Kepada Yth.">Surat dinas</option><option value="salam" title="Nomor/Lamp/Perihal di kiri, Kepada Yth. di kanan, Assalamu'alaikum ... Wassalamu'alaikum, tanggal di atas tanda tangan">Surat dinas bersalam</option><option value="naskah" title="Judul di tengah, misalnya Surat Keterangan">Naskah berjudul</option></select></div>
+              </div>
+              <div class="row">
                 <div class="field"><label for="tShowKop">Kop surat</label>
                   <select id="tShowKop" name="showKop"><option value="1">Pakai kop surat</option><option value="0">Tanpa kop</option></select></div>
+                <div class="field" data-tl="surat naskah"><label for="tSifat">Sifat</label>
+                  <select id="tSifat" name="sifat"><option>Biasa</option><option>Penting</option><option>Segera</option><option>Rahasia</option><option value="-">(tidak ditulis)</option></select></div>
+                <div class="field"><label for="tTujuan" title="Mengisi {instansi} pada nomor surat; penulis masih bisa menggantinya di Data Surat">Kode instansi bawaan</label>
+                  <select id="tTujuan" name="tujuan"><option value="internal">Internal</option><option value="eksternal">Eksternal</option></select></div>
+              </div>
+              <label class="fmt-check" data-tl="naskah"><input type="checkbox" name="useTentang" id="tUseTentang"> Pakai "TENTANG" dan garis pembatas (Surat Keputusan)</label>
+            </div>
+            <div class="tpl-sec" data-sec="isi" hidden>
+              <div class="field" data-tl="naskah">
+                <label>Judul naskah <span class="lbl-note">per baris</span></label>
+                <div class="rows-editor" id="judulRows"></div>
+              </div>
+              <div class="field" id="tentangField" hidden>
+                <label>Tentang (pokok keputusan) bawaan <span class="lbl-note">per baris</span></label>
+                <div class="rows-editor" id="tentangRows"></div>
+              </div>
+              <div class="field" id="perihalField"><label for="tPerihal" id="lblTPerihal">Perihal bawaan</label><textarea id="tPerihal" name="perihal" rows="2" placeholder="Undangan Rapat"></textarea></div>
+              <div class="field" data-tl="surat salam"><label for="tKepada">Kepada bawaan</label><textarea id="tKepada" name="kepada" rows="3" spellcheck="false"></textarea></div>
+              <fieldset class="lay-box" data-tl="salam">
+                <legend>Salam <span class="hint-small">dicetak tebal miring</span></legend>
+                <div class="row">
+                  <div class="field"><label for="tSalamBuka">Salam pembuka</label><textarea id="tSalamBuka" name="salamBuka" rows="2"></textarea></div>
+                  <div class="field"><label for="tSalamTutup">Salam penutup <span class="lbl-note">per baris</span></label><textarea id="tSalamTutup" name="salamTutup" rows="2"></textarea></div>
+                </div>
+              </fieldset>
+              <div class="field">
+                <label for="tBody">Isi baku</label>
+                <textarea id="tBody" name="body" rows="12"></textarea>
+                <span class="hint-small">Teks awal yang diubah penulis. <code>...</code> = bagian yang harus diisi; <code>Label : isi</code> = rincian sejajar.</span>
+              </div>
+              <div class="field"><label for="tTembusan">Tembusan <span class="lbl-note">satu per baris, boleh kosong</span></label><textarea id="tTembusan" name="tembusan" rows="2" placeholder="Arsip"></textarea></div>
+            </div>
+            <div class="tpl-sec" data-sec="ttd" hidden>
+              <div class="row">
+                <div class="field"><label for="tSigners">Jumlah penanda tangan</label>
+                  <select id="tSigners" name="signers"><option value="1">1 orang</option><option value="2">2 orang (kiri dan kanan)</option></select></div>
+                <div class="field"><label for="tJabPos">Letak jabatan</label>
+                  <select id="tJabPos" name="jabatanPos"><option value="atas">Di atas nama</option><option value="bawah">Di bawah nama</option></select></div>
               </div>
               <div class="row">
                 <div class="field"><label for="tSigner1" id="lblTSigner1">Penanda tangan</label><select id="tSigner1" name="signerId"></select></div>
@@ -186,63 +203,63 @@
                   <label class="fmt-check" id="mkSig2Wrap"><input type="checkbox" name="mk_sig2"> Tanda tangan kedua</label>
                   <label class="fmt-check"><input type="checkbox" name="mk_stamp"> Stempel</label>
                 </div>
-                <span class="hint-small">Gambar tanda tangan diambil dari tab Penanda Tangan, stempel dari tab Kop Surat. Penulis bisa menggeser letaknya di pratinjau workspace.</span></div>
-              <div class="field"><label for="tTembusan">Tembusan (satu per baris, boleh kosong)</label><textarea id="tTembusan" name="tembusan" rows="2" placeholder="Arsip"></textarea></div>
-            </fieldset>
-            <div class="field">
-              <label>Pihak berwenang yang mengeluarkan surat (di bawah "Ditetapkan di" atau tanggal surat, di atas tanda tangan)</label>
-              <div class="rows-editor" id="authRows"></div>
-            </div>
-            <fieldset class="lay-box" data-tl="naskah">
-              <legend>Jarak antarbagian naskah (pt) <span class="hint-small">1 pt = 0,0353 cm</span></legend>
-              <div class="lay-grid">
-                <label>Bismillah dari garis kop<input type="number" name="sp_bismKop" min="0" max="72" step="any"></label>
-                <label>Judul naskah dari Bismillah<input type="number" name="sp_judulBism" min="0" max="72" step="any"></label>
-                <label>Nomor surat dari judul<input type="number" name="sp_nomorJudul" min="0" max="72" step="any"></label>
-                <label data-sk>TENTANG dari nomor surat<input type="number" name="sp_tentangNomor" min="0" max="72" step="any"></label>
-                <label data-sk>Garis dari Tentang<input type="number" name="sp_garisTentang" min="0" max="72" step="any"></label>
-                <label data-sk>Isi surat dari garis<input type="number" name="sp_isiGaris" min="0" max="72" step="any"></label>
-                <label data-nosk>Isi surat dari nomor<input type="number" name="sp_isiNomor" min="0" max="72" step="any"></label>
-              </div>
-            </fieldset>
-            <fieldset class="lay-box">
-              <legend>Letak blok kanan dan tanda tangan (cm, diukur dari margin kiri)</legend>
-              <div class="lay-grid">
-                <label>Blok kanan mulai di<input type="number" name="sl_rightStart" min="0" max="18" step="any" title="Huruf depan Ditetapkan di, Pada Tanggal, pihak berwenang, dan penanda tangan kanan"></label>
-                <label>Penanda tangan kiri menjorok<input type="number" name="sl_leftIndent" min="0" max="10" step="any"></label>
-                <label>Tinggi ruang tanda tangan<input type="number" name="sl_gap" min="0.5" max="8" step="any"></label>
-              </div>
-              <div class="nudge-row"><span>Geser blok kanan</span>
-                <button type="button" class="btn btn-sm" data-nudge="-1">← 1 cm</button><button type="button" class="btn btn-sm" data-nudge="-0.5">← 0,5</button>
-                <button type="button" class="btn btn-sm" data-nudge="0.5">0,5 →</button><button type="button" class="btn btn-sm" data-nudge="1">1 cm →</button>
-                <span class="hint-small">atau seret "Kepada Yth.", tanggal, atau tanda tangan kanan ke kiri/kanan di pratinjau</span></div>
-              <span class="hint-small">Blok kanan: huruf depan "Ditetapkan di", "Pada Tanggal", pihak berwenang, dan penanda tangan kanan (surat bersalam: juga "Kepada Yth." dan tanggal surat). H dan M selalu di ujung margin kanan; bila tanggalnya panjang, blok bergeser ke kiri secukupnya.</span>
-            </fieldset>
-            <fieldset class="lay-box">
-              <legend>Spasi isi surat <span class="hint-small">kosongkan = ikut Pedoman Format</span></legend>
-              <div class="lay-grid">
-                <label>Spasi baris (×)<input type="number" name="sx_line" min="0.8" max="4" step="0.05" placeholder="1,15"></label>
-                <label>Sebelum paragraf (pt)<input type="number" name="sx_before" min="0" max="72" step="any" placeholder="0"></label>
-                <label>Sesudah paragraf (pt)<input type="number" name="sx_after" min="0" max="72" step="any" placeholder="6"></label>
-              </div>
-              <span class="hint-small">Berlaku untuk isi surat dan lampiran jenis ini; sama dengan ikon spasi (A↕) pada toolbar Isi baku.</span>
-            </fieldset>
-            <div class="field" data-tl="surat salam"><label for="tKepada">Kepada bawaan</label><textarea id="tKepada" name="kepada" rows="3" spellcheck="false"></textarea></div>
-            <div class="field">
-              <label for="tBody">Isi baku</label>
-              <textarea id="tBody" name="body" rows="12"></textarea>
-              <span class="hint-small">Teks awal isi surat. Tulis <code>...</code> di bagian yang harus diisi pengguna. <code>Label : isi</code> jadi rincian sejajar.</span>
-            </div>
-            <fieldset class="lay-box">
-              <legend>Lampiran</legend>
-              <label class="fmt-check"><input type="checkbox" name="lampiranOn" id="tLampOn"> Surat baru langsung berlampiran</label>
-              <div class="field" style="margin-top:8px"><label>Tulisan pada baris "Lampiran" di surat, per baris</label><div class="rows-editor" id="lampRows"></div></div>
+                <span class="hint-small">Gambar tanda tangan dari tab Penanda Tangan, stempel dari tab Kop Surat.</span></div>
               <div class="field">
-                <label for="tLampIsi">Isi baku lampiran</label>
-                <textarea id="tLampIsi" name="lampiranIsi" rows="8" placeholder="Contoh:&#10;[tabel]&#10;| No | Nama | Jabatan |&#10;| 1 | ... | ... |"></textarea>
-                <span class="hint-small">Teks awal halaman lampiran. Dipakai saat surat baru dibuat atau saat penulis menekan <b>+ Lampiran</b> dan lampirannya masih kosong. Cara menulisnya sama dengan isi surat (tabel, rincian, daftar).</span>
+                <label>Pihak berwenang <span class="lbl-note">di atas tanda tangan, per baris</span></label>
+                <div class="rows-editor" id="authRows"></div>
               </div>
-            </fieldset>
+            </div>
+            <div class="tpl-sec" data-sec="tata" hidden>
+              <fieldset class="lay-box">
+                <legend>Letak blok kanan dan tanda tangan <span class="hint-small">cm, dari margin kiri</span></legend>
+                <div class="lay-grid">
+                  <label>Blok kanan mulai di<input type="number" name="sl_rightStart" min="0" max="18" step="any" title="Huruf depan Ditetapkan di, Pada Tanggal, pihak berwenang, dan penanda tangan kanan"></label>
+                  <label>Penanda tangan kiri menjorok<input type="number" name="sl_leftIndent" min="0" max="10" step="any"></label>
+                  <label>Tinggi ruang tanda tangan<input type="number" name="sl_gap" min="0.5" max="8" step="any"></label>
+                </div>
+                <div class="nudge-row"><span>Geser blok kanan</span>
+                  <button type="button" class="btn btn-sm" data-nudge="-1">← 1 cm</button><button type="button" class="btn btn-sm" data-nudge="-0.5">← 0,5</button>
+                  <button type="button" class="btn btn-sm" data-nudge="0.5">0,5 →</button><button type="button" class="btn btn-sm" data-nudge="1">1 cm →</button>
+                  <span class="hint-small">atau seret langsung di pratinjau</span></div>
+                <span class="hint-small">Blok kanan = huruf depan "Ditetapkan di"/tanggal, pihak berwenang, dan penanda tangan kanan; pada surat bersalam juga "Kepada Yth.". Bila baris tanggal tidak muat, hanya baris tanggal yang mundur ke kiri.</span>
+              </fieldset>
+              <fieldset class="lay-box">
+                <legend>Spasi isi surat <span class="hint-small">kosongkan = ikut Pedoman Format</span></legend>
+                <div class="lay-grid">
+                  <label>Spasi baris (×)<input type="number" name="sx_line" min="0.8" max="4" step="0.05" placeholder="1,15"></label>
+                  <label>Sebelum paragraf (pt)<input type="number" name="sx_before" min="0" max="72" step="any" placeholder="0"></label>
+                  <label>Sesudah paragraf (pt)<input type="number" name="sx_after" min="0" max="72" step="any" placeholder="6"></label>
+                </div>
+                <span class="hint-small">Berlaku untuk isi surat dan lampiran jenis ini.</span>
+              </fieldset>
+              <fieldset class="lay-box" data-tl="naskah">
+                <legend>Jarak antarbagian naskah (pt) <span class="hint-small">1 pt = 0,0353 cm</span></legend>
+                <div class="lay-grid">
+                  <label>Bismillah dari garis kop<input type="number" name="sp_bismKop" min="0" max="72" step="any"></label>
+                  <label>Judul naskah dari Bismillah<input type="number" name="sp_judulBism" min="0" max="72" step="any"></label>
+                  <label>Nomor surat dari judul<input type="number" name="sp_nomorJudul" min="0" max="72" step="any"></label>
+                  <label data-sk>TENTANG dari nomor surat<input type="number" name="sp_tentangNomor" min="0" max="72" step="any"></label>
+                  <label data-sk>Garis dari Tentang<input type="number" name="sp_garisTentang" min="0" max="72" step="any"></label>
+                  <label data-sk>Isi surat dari garis<input type="number" name="sp_isiGaris" min="0" max="72" step="any"></label>
+                  <label data-nosk>Isi surat dari nomor<input type="number" name="sp_isiNomor" min="0" max="72" step="any"></label>
+                </div>
+              </fieldset>
+            </div>
+            <div class="tpl-sec" data-sec="lamp" hidden>
+              <fieldset class="lay-box">
+                <legend>Lampiran <span class="hint-small">baku; tidak diubah di workspace</span></legend>
+                <label class="fmt-check"><input type="checkbox" name="lampiranOn" id="tLampOn"> Jenis surat ini memakai halaman lampiran</label>
+                <div id="lampFields">
+                  <div class="field" style="margin-top:8px"><label for="tLampJudul">Judul pada kepala lampiran</label><input id="tLampJudul" name="lampiranJudul" placeholder="Sama dengan nama jenis surat"></div>
+                  <div class="field"><label>Tulisan pada baris "Lampiran" di surat, per baris</label><div class="rows-editor" id="lampRows"></div></div>
+                  <div class="field">
+                    <label for="tLampIsi">Isi lampiran</label>
+                    <textarea id="tLampIsi" name="lampiranIsi" rows="8" placeholder="Contoh:&#10;[tabel]&#10;| No | Nama | Jabatan |&#10;| 1 | ... | ... |"></textarea>
+                    <span class="hint-small">Kepala lampiran (Lampiran, Nomor, Tanggal, Tentang) terisi otomatis dari surat. Cara menulis isinya sama dengan isi surat: tabel, rincian, daftar.</span>
+                  </div>
+                </div>
+              </fieldset>
+            </div>
             <div class="form-actions">
               <button type="button" class="btn btn-ghost btn-danger" id="btnDelTpl">Hapus jenis</button>
               <span class="spacer"></span>
@@ -251,7 +268,7 @@
             </div>
           </form>
           <div class="card page-preview-card">
-            <div class="section-title"><span>Pratinjau Saja</span> <button type="button" class="btn btn-sm" data-zoom="#tplPreview">Perbesar</button></div>
+            <div class="section-title"><span>Pratinjau</span> <button type="button" class="btn btn-sm" data-zoom="#tplPreview">Perbesar</button></div>
             <div class="quick-bar" id="tplQuick" role="group" aria-label="Atur langsung">
               <b class="qb-title">Atur langsung</b>
               <div class="qb-grid">
@@ -356,12 +373,12 @@
               <div class="stamp-row"><span class="stamp-thumb" id="stampThumb">Belum ada</span>
                 <span><input type="file" accept="image/png,image/jpeg,image/webp" data-file="stamp" aria-label="Unggah gambar stempel">
                 <button type="button" class="btn btn-sm btn-ghost btn-danger" data-remove="stamp" hidden>Hapus stempel</button>
-                <span class="hint-small">Dipakai saat pengguna mencentang "Stempel" di workspace. Latar putih dibuat transparan otomatis.</span></span></div>
+                <span class="hint-small">Dibubuhkan pada jenis surat yang mencentang Stempel (tab Jenis Surat → Tanda tangan). Latar putih dibuat transparan otomatis.</span></span></div>
             </div>
             <div class="form-actions"><span class="spacer"></span><button class="btn btn-primary">Simpan Kop Surat</button></div>
           </form>
           <div class="card page-preview-card">
-            <div class="section-title"><span>Pratinjau Saja</span> <button type="button" class="btn btn-sm" data-zoom="#coverPreview">Perbesar</button></div>
+            <div class="section-title"><span>Pratinjau</span> <button type="button" class="btn btn-sm" data-zoom="#coverPreview">Perbesar</button></div>
             <div class="page-preview" id="coverPreview"></div>
           </div>
         </div>
@@ -372,7 +389,7 @@
         <div class="admin-grid two">
           <div class="card">
             <div class="section-title">Pejabat penanda tangan <button class="btn btn-sm btn-primary" id="btnNewSigner">+ Tambah</button></div>
-            <p class="muted" style="margin-top:0">Pengguna tinggal memilih dari daftar ini. Jumlah penanda tangan (1 atau 2) dan letak jabatan diatur per jenis surat.</p>
+            <p class="muted" style="margin-top:0">Daftar pejabat. Siapa yang menandatangani tiap jenis surat dipilih di tab Jenis Surat → Tanda tangan.</p>
             <div id="signerList"></div>
           </div>
           <form class="card" id="signerForm">
@@ -383,7 +400,7 @@
               <div class="stamp-row"><span class="stamp-thumb" id="sigThumb">Belum ada</span>
                 <span><input type="file" accept="image/png,image/jpeg,image/webp" id="sigFile" aria-label="Unggah gambar tanda tangan">
                 <button type="button" class="btn btn-sm btn-ghost btn-danger" id="btnSigDel" hidden>Hapus gambar</button>
-                <span class="hint-small">Pindaian tanda tangan. Latar putih dibuat transparan otomatis. Dibubuhkan bila dicentang di workspace.</span></span></div>
+                <span class="hint-small">Pindaian tanda tangan; latar putih dibuat transparan otomatis. Dibubuhkan pada jenis surat yang mencentang Tanda tangan.</span></span></div>
             </div>
             <div class="form-actions">
               <button type="button" class="btn btn-ghost btn-danger" id="btnDelSigner">Hapus</button>
@@ -460,8 +477,8 @@
             <div class="field"><label for="pOld">PIN sekarang</label><input id="pOld" type="password" autocomplete="current-password" required></div>
             <div class="field"><label for="pNew">PIN baru (min. 4 karakter)</label><input id="pNew" type="password" autocomplete="new-password" minlength="4" required></div>
             <div class="field"><label for="pNew2">Ulangi PIN baru</label><input id="pNew2" type="password" autocomplete="new-password" minlength="4" required></div>
-            <div class="form-actions"><span class="spacer"></span><button class="btn btn-primary">Ganti PIN</button></div>
             <p class="hint-small">PIN hanya penghalang sederhana di browser ini, bukan pengamanan server.</p>
+            <div class="form-actions"><span class="spacer"></span><button class="btn btn-primary">Ganti PIN</button></div>
           </form>
           <div class="card">
             <div class="section-title">Bagikan pengaturan</div>
@@ -515,7 +532,7 @@
 <!-- Modal pratinjau besar -->
 <div class="modal-back" id="zoomModal">
   <div class="modal zoom-modal" role="dialog" aria-label="Pratinjau besar">
-    <div class="zoom-head"><b>Pratinjau Saja</b><span class="muted">Hanya untuk dilihat. Ubah isian di formulir.</span><button type="button" class="btn btn-sm" data-close>Tutup</button></div>
+    <div class="zoom-head"><b>Pratinjau</b><span class="muted">Hanya untuk dilihat. Ubah isian di formulir.</span><button type="button" class="btn btn-sm" data-close>Tutup</button></div>
     <div class="zoom-body" id="zoomBody"></div>
   </div>
 </div>
@@ -563,11 +580,11 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/store.js?v=21"></script>
-<script src="js/formatter.js?v=21"></script>
-<script src="js/toolbar.js?v=21"></script>
-<script src="js/stylebar.js?v=21"></script>
-<script src="js/admin.js?v=21"></script>
+<script src="js/store.js?v=22"></script>
+<script src="js/formatter.js?v=22"></script>
+<script src="js/toolbar.js?v=22"></script>
+<script src="js/stylebar.js?v=22"></script>
+<script src="js/admin.js?v=22"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

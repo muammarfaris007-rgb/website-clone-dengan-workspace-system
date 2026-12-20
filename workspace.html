@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workspace · Ruang Tulis</title>
 <meta name="claude:search" content="Workspace menulis surat resmi tanpa ribet format: isi data surat (nomor, tanggal, perihal, tujuan) lewat tombol Data Surat, tulis isi surat sebagai teks polos, dan lihat pratinjau A4 lengkap dengan kop surat. Nomor surat otomatis, rincian titik dua sejajar, kalimat baku, ekspor Word atau PDF.">
-<link rel="stylesheet" href="css/style.css?v=21">
+<link rel="stylesheet" href="css/style.css?v=22">
 </head>
 <body>
 <div class="ws">
@@ -39,12 +39,7 @@
       <div class="editor-head">
         <div class="src-row">
           <div class="bab" id="babLabel">ISI SURAT</div>
-          <div class="src-tabs" id="srcTabs" role="tablist" aria-label="Bagian yang ditulis">
-            <button type="button" role="tab" data-src="body" class="on" aria-selected="true">Isi surat</button>
-            <button type="button" role="tab" data-src="lampiran" id="srcLampTab" hidden title="Ctrl+Alt+L">Lampiran</button>
-            <button type="button" class="src-x" id="lampOff" hidden title="Nonaktifkan lampiran (isinya tetap tersimpan)" aria-label="Nonaktifkan lampiran">×</button>
-            <button type="button" class="src-add" id="lampAdd" title="Tambah halaman lampiran pada surat ini">+ Lampiran</button>
-          </div>
+          <span class="lamp-note" id="lampNote" hidden title="Halaman lampiran dan isinya dibakukan admin (Admin → Jenis Surat → Lampiran)">+ halaman lampiran baku</span>
         </div>
       </div>
       <div class="toolbar" id="toolbar" role="toolbar" aria-label="Format teks">
@@ -86,7 +81,7 @@ Ketik  Nama : Budi  untuk rincian yang titik duanya sejajar."></textarea>
       <div class="editor-foot">
         <span id="wcDoc">0 kata</span>
         <span id="pageEst"></span>
-        <span class="hint" title="Ctrl+B tebal · Ctrl+I miring · Ctrl+U garis bawah · Ctrl+S simpan · Ctrl+P PDF · Ctrl+Shift+F fokus">Tersimpan otomatis · Ctrl+P PDF · v2.11</span>
+        <span class="hint" title="Ctrl+B tebal · Ctrl+I miring · Ctrl+U garis bawah · Ctrl+S simpan · Ctrl+P PDF · Ctrl+Shift+F fokus">Tersimpan otomatis · Ctrl+P PDF · v2.12</span>
       </div>
     </section>
 
@@ -149,8 +144,8 @@ Ketik  Nama : Budi  untuk rincian yang titik duanya sejajar."></textarea>
     <h2>Panduan Menulis</h2>
     <p class="sub">Tulis teks polos. Format surat (kop, letak nomor, tanggal, tujuan, tanda tangan, huruf, margin) diatur otomatis. Ubah huruf, spasi, dan margin lewat tombol <b>Format</b>.</p>
     <table class="help-table">
-      <tr><td>Pintasan</td><td>Ctrl+B / Ctrl+I / Ctrl+U tebal, miring, garis bawah · Ctrl+Z / Ctrl+Y batal, ulang · Ctrl+S simpan · Ctrl+P PDF · Ctrl+Shift+F mode fokus · Ctrl+Alt+L pindah isi surat/lampiran · Esc tutup</td></tr>
-      <tr><td>Ada lampiran</td><td>Tekan <b>+ Lampiran</b> di atas kotak tulis. Tab <b>Lampiran</b> muncul, terisi isi baku lampiran dari admin bila ada; isinya dicetak di halaman baru dengan kepala Lampiran, Nomor, Tanggal, Perihal. Tombol × menonaktifkan lampiran (isinya tetap tersimpan).</td></tr>
+      <tr><td>Pintasan</td><td>Ctrl+B / Ctrl+I / Ctrl+U tebal, miring, garis bawah · Ctrl+Z / Ctrl+Y batal, ulang · Ctrl+S simpan · Ctrl+P PDF · Ctrl+Shift+F mode fokus · Ctrl+Shift+D Data Surat · Esc tutup</td></tr>
+      <tr><td>Lampiran</td><td>Halaman lampiran dan isinya dibakukan admin per jenis surat (Admin → Jenis Surat → Lampiran). Kepala lampiran (Nomor, Tanggal, Perihal) mengikuti data surat ini.</td></tr>
       <tr><td>Tanda tangan &amp; stempel</td><td>Dibubuhkan sesuai pengaturan admin. Seret gambarnya di pratinjau untuk memindahkan, tarik sudut kanan bawah untuk mengubah ukuran.</td></tr>
       <tr><td>Tombol <b>Data Surat</b></td><td>Nomor, tanggal, tempat, perihal, dan Kepada Yth. (Ctrl+Shift+D). Sifat, lampiran, tembusan, kop, dan penanda tangan diatur admin per jenis surat.</td></tr>
       <tr><td>Tombol <b>Ambil nomor</b></td><td>Nomor urut berikutnya sesuai pola admin, contoh 007/UND/INST/XII/2026</td></tr>
@@ -226,12 +221,12 @@ Ketik  Nama : Budi  untuk rincian yang titik duanya sejajar."></textarea>
 
 <div class="toast" id="toast"></div>
 
-<script src="js/store.js?v=21"></script>
-<script src="js/formatter.js?v=21"></script>
-<script src="js/toolbar.js?v=21"></script>
-<script src="js/stylebar.js?v=21"></script>
-<script src="js/docx.js?v=21"></script>
-<script src="js/workspace.js?v=21"></script>
+<script src="js/store.js?v=22"></script>
+<script src="js/formatter.js?v=22"></script>
+<script src="js/toolbar.js?v=22"></script>
+<script src="js/stylebar.js?v=22"></script>
+<script src="js/docx.js?v=22"></script>
+<script src="js/workspace.js?v=22"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>
