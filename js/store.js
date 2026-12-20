@@ -82,9 +82,10 @@ const Store = (() => {
   // Jenis surat bawaan. layout 'surat' = surat dinas (nomor, perihal, kepada); 'naskah' = berjudul (keterangan, tugas, berita acara)
   const TEMPLATES = {
     undangan: {
-      label: 'Surat Undangan', desc: 'Rapat, acara, kegiatan', kode: 'UND', layout: 'surat',
+      label: 'Surat Undangan', desc: 'Rapat, acara, kegiatan', kode: 'UND', layout: 'surat', salam: true,
       perihal: 'Undangan Rapat', kepada: 'Bapak/Ibu ...\ndi\nTempat',
-      body: 'Dengan hormat,\n\nSehubungan dengan ..., kami mengundang Bapak/Ibu untuk hadir pada:\n\nHari/Tanggal : Senin, 4 Januari 2027\nWaktu : 09.00 WIB s.d. selesai\nTempat : Ruang Rapat\nAcara : ...\n\nMengingat pentingnya acara tersebut, kami mengharapkan kehadiran Bapak/Ibu tepat pada waktunya. Atas perhatian dan kehadirannya, kami ucapkan terima kasih.',
+      authority: [{ text: 'PIMPINAN ...', font: '', size: 12, color: '#000000', bold: true }],
+      body: 'Sehubungan dengan ..., kami mengundang Bapak/Ibu untuk hadir pada:\n\nHari/Tanggal : Senin, 4 Januari 2027\nWaktu : 09.00 WIB s.d. selesai\nTempat : Ruang Rapat\nAcara : ...\n\nMengingat pentingnya acara tersebut, kami mengharapkan kehadiran Bapak/Ibu tepat pada waktunya. Atas perhatian dan kehadirannya, kami ucapkan terima kasih.',
     },
     permohonan: {
       label: 'Surat Permohonan', desc: 'Izin, bantuan, peminjaman', kode: 'PMH', layout: 'surat',
@@ -125,7 +126,7 @@ const Store = (() => {
     kosong: { label: 'Surat Kosong', desc: 'Mulai dari nol', kode: 'UM', layout: 'surat', perihal: '', kepada: '', body: 'Dengan hormat,\n\n' },
   };
   const TPL_FIELDS = ['label', 'desc', 'kode', 'layout', 'judul', 'perihal', 'kepada', 'body', 'signers', 'jabatanPos', 'useTentang', 'authority', 'tujuan', 'judulStyle', 'tentangStyle', 'spacing', 'signLayout',
-    'sifat', 'lampiranText', 'tembusan', 'showKop', 'signerId', 'signer2Id', 'marks', 'lampiranOn', 'lampiranIsi', 'images', 'style'];
+    'sifat', 'lampiranText', 'lampiranStyle', 'salam', 'salamBuka', 'salamTutup', 'tembusan', 'showKop', 'signerId', 'signer2Id', 'marks', 'lampiranOn', 'lampiranIsi', 'images', 'style'];
   // baris bergaya: kop surat dan pihak berwenang
   const cleanRow = r => ({ text: String((r && r.text) || ''), font: String((r && r.font) || ''), size: Math.min(40, Math.max(6, Number(r && r.size) || 12)),
     color: /^#[0-9a-f]{6}$/i.test((r && r.color) || '') ? r.color : '#000000', bold: !(r && r.bold === false), italic: !!(r && r.italic), underline: !!(r && r.underline) });
@@ -139,6 +140,9 @@ const Store = (() => {
   }));
   const cleanStyles = st => Array.isArray(st) ? st.slice(0, 12).map(r => { const { text, ...rest } = cleanRow(r); return rest; }) : [];
   const SIFAT = ['Biasa', 'Penting', 'Segera', 'Rahasia', '-'];
+  // surat dinas bersalam (mis. Surat Undangan): salam pembuka dan penutup, dicetak tebal miring
+  const SALAM_BUKA = "Assalamu'alaikum Wr. Wb.";
+  const SALAM_TUTUP = "Billahittaufiq Wal Hidayah\nWassalamu'alaikum Wr. Wb.";
   // hanya gambar yang masih dipakai teksnya
   const cleanImages = (imgs, text) => {
     const out = {};
@@ -163,7 +167,12 @@ const Store = (() => {
       signLayout: cleanNums(t.signLayout, SIGN_LAYOUT, 0, 18),
       // kelengkapan surat yang diatur admin (dulu di panel kiri workspace)
       sifat: SIFAT.includes(t.sifat) ? t.sifat : 'Biasa',
+      // tulisan baris "Lampiran", per baris dengan gaya masing-masing (seperti TENTANG)
       lampiranText: String(t.lampiranText == null ? '1 (satu) berkas' : t.lampiranText),
+      lampiranStyle: cleanStyles(t.lampiranStyle),
+      salam: !naskah && !!t.salam,
+      salamBuka: String(t.salamBuka == null ? SALAM_BUKA : t.salamBuka),
+      salamTutup: String(t.salamTutup == null ? SALAM_TUTUP : t.salamTutup),
       tembusan: String(t.tembusan || ''),
       showKop: t.showKop !== false,
       signerId: String(t.signerId || ''), signer2Id: String(t.signer2Id || ''),
@@ -181,7 +190,7 @@ const Store = (() => {
     top: 2, right: 2, bottom: 2, left: 3, indent: 0, gap: 6, align: 'justify', paper: 'A4',
   };
   // ukuran kertas (cm): lebar x tinggi
-  const PAPERS = { A4: { w: 21, h: 29.7, label: 'A4 (21 × 29,7 cm)' }, Legal: { w: 22, h: 36, label: 'Legal (22 × 36 cm)' } };
+  const PAPERS = { A4: { w: 21, h: 29.7, label: 'A4 (21 × 29,7 cm)' }, F4: { w: 21, h: 33, label: 'F4 (21 × 33 cm)' }, Legal: { w: 22, h: 36, label: 'Legal (22 × 36 cm)' } };
   const FORMAT_FIELDS = Object.keys(DEFAULT_FORMAT);
   const pickFormat = f => {
     const o = Object.fromEntries(FORMAT_FIELDS.map(k => [k, f && f[k] != null ? f[k] : DEFAULT_FORMAT[k]]));
@@ -244,7 +253,7 @@ const Store = (() => {
   const OLD_BUILTINS = ['undangan', 'permohonan', 'pemberitahuan', 'keterangan', 'tugas', 'pengumuman', 'beritaacara', 'kosong'];
   function defaultSettings(inst) {
     return {
-      version: SETTINGS_VERSION, signV: 2, nipV: 1,
+      version: SETTINGS_VERSION, signV: 2, nipV: 1, salamV: 1,
       formats: [
         { id: 'dinas', name: 'Surat Dinas', ...DEFAULT_FORMAT },
         { id: 'spasi1', name: 'Spasi 1', ...DEFAULT_FORMAT, line: 1 },
@@ -287,6 +296,16 @@ const Store = (() => {
     s.templates = s.templates.filter(t => t && t.key).map(cleanTemplate);
     // NIP/NBM/NIDN tidak dipakai lagi: baris "NIP : ..." kosong di isi baku dihapus sekali
     if (!(saved.nipV >= 1)) { s.templates.forEach(t => { t.body = String(t.body || '').replace(/^(NIP|NBM|NIDN)\s*:\s*\.{3}\s*\n/gim, ''); }); s.nipV = 1; }
+    // putaran 9: Surat Undangan memakai pola bersalam (Assalamu'alaikum ... Wassalamu'alaikum), sekali saja
+    if (!(saved.salamV >= 1)) {
+      s.templates.forEach(t => {
+        if (t.key !== 'undangan' || t.layout !== 'surat') return;
+        t.salam = true;
+        t.body = String(t.body || '').replace(/^\s*dengan hormat,?[ \t]*\n+/i, '');
+        if (!t.authority.length) t.authority = cleanRows(TEMPLATES.undangan.authority);
+      });
+      s.salamV = 1;
+    }
     // putaran 6: penanda tangan kiri kembali rata margin kiri (jorok 1 cm bawaan lama dihapus sekali)
     if (!(saved.signV >= 2)) { s.templates.forEach(t => { if (t.signLayout && t.signLayout.leftIndent === 1) t.signLayout.leftIndent = 0; }); s.signV = 2; }
     if (!s.templates.length) s.templates = base.templates;
@@ -413,7 +432,9 @@ const Store = (() => {
     const [t1, t2] = templateSigners(tpl, S);
     doc.typeLabel = tpl.label; doc.layout = tpl.layout; doc.kode = tpl.kode;
     doc.sifat = tpl.sifat;
-    doc.lampiran = doc.lampiranOn ? (tpl.lampiranText.trim() && tpl.lampiranText.trim() !== '-' ? tpl.lampiranText.trim() : '1 (satu) berkas') : '-';
+    const lt = tpl.lampiranText.split('\n').map(x => x.trim()).filter(Boolean).join('\n');
+    doc.lampiran = doc.lampiranOn ? (lt && lt !== '-' ? lt : '1 (satu) berkas') : '-';
+    doc.salam = tpl.salam; doc.salamBuka = tpl.salamBuka; doc.salamTutup = tpl.salamTutup;
     doc.tembusan = tpl.tembusan; doc.showKop = tpl.showKop;
     doc.signCount = tpl.signers; doc.jabatanPos = tpl.jabatanPos; doc.useTentang = tpl.useTentang;
     doc.authority = JSON.parse(JSON.stringify(tpl.authority || []));

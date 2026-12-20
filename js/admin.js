@@ -247,12 +247,13 @@ Store.ready(() => {
   // ---------- Jenis surat ----------
   const tForm = $('#tplForm');
   function slug(s) { return (s || 'jenis').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'jenis'; }
-  let tplAuthority = [], tplJudul = [], tplTentang = [];
+  let tplAuthority = [], tplJudul = [], tplTentang = [], tplLamp = [];
   // gambar dan gaya seluruh isi (dari toolbar) untuk isi baku dan lampiran baku jenis surat ini
   const tplHolder = { images: {}, style: {}, get tanggal() { return Formatter.todayIso(); } };
   // gaya bawaan bila admin belum mengatur: judul 14 pt tebal bergaris bawah (SK tanpa garis bawah), TENTANG 12 pt tebal
   const DEF_J = sk => ({ font: '', size: 14, color: '#000000', bold: true, italic: false, underline: !sk });
   const DEF_T = { font: '', size: 12, color: '#000000', bold: true, italic: false, underline: false };
+  const DEF_L = { font: '', size: 12, color: '#000000', bold: false, italic: false, underline: false };
   function toRows(text, styles, def) {
     const ls = String(text || '').split('\n').map(x => x.trim()).filter(Boolean);
     const st = Array.isArray(styles) ? styles : [];
@@ -262,9 +263,10 @@ Store.ready(() => {
   const tentangMode = () => tForm.elements.layout.value === 'naskah' && tForm.elements.useTentang.checked;
   function tplDraft() {
     const e = tForm.elements;
-    const naskah = e.layout.value === 'naskah', tm = tentangMode();
-    const tRows = filled(tplTentang);
-    return { label: e.label.value.trim(), kode: e.kode.value.trim().toUpperCase(), desc: e.desc.value.trim(), layout: e.layout.value,
+    const naskah = e.layout.value === 'naskah', tm = tentangMode(), salam = e.layout.value === 'salam';
+    const tRows = filled(tplTentang), lRows = filled(tplLamp);
+    return { label: e.label.value.trim(), kode: e.kode.value.trim().toUpperCase(), desc: e.desc.value.trim(), layout: salam ? 'surat' : e.layout.value,
+      salam, salamBuka: e.salamBuka.value, salamTutup: e.salamTutup.value,
       judul: filled(tplJudul).map(r => r.text.trim()).join('\n').toUpperCase(),
       judulStyle: naskah ? Store.cleanStyles(filled(tplJudul)) : [],
       perihal: tm ? tRows.map(r => r.text.trim()).join('\n') : e.perihal.value.trim(),
@@ -276,7 +278,7 @@ Store.ready(() => {
       sifat: e.sifat.value, showKop: e.showKop.value !== '0', tembusan: e.tembusan.value.trim(),
       signerId: e.signerId.value, signer2Id: e.signer2Id.value,
       marks: { sig1: e.mk_sig1.checked, sig2: e.mk_sig2.checked, stamp: e.mk_stamp.checked },
-      lampiranOn: e.lampiranOn.checked, lampiranText: e.lampiranText.value.trim(), lampiranIsi: e.lampiranIsi.value,
+      lampiranOn: e.lampiranOn.checked, lampiranText: lRows.map(r => r.text.trim()).join('\n'), lampiranStyle: Store.cleanStyles(lRows), lampiranIsi: e.lampiranIsi.value,
       images: { ...tplHolder.images }, style: JSON.parse(JSON.stringify(tplHolder.style || {})) };
   }
   // pilihan penanda tangan dari daftar di tab Penanda Tangan
@@ -309,24 +311,26 @@ Store.ready(() => {
   const authEditor = rowsEditor($('#authRows'), () => tplAuthority, () => renderTplPreview());
   const judulEditor = rowsEditor($('#judulRows'), () => tplJudul, () => renderTplPreview());
   const tentangEditor = rowsEditor($('#tentangRows'), () => tplTentang, () => renderTplPreview());
+  const lampEditor = rowsEditor($('#lampRows'), () => tplLamp, () => renderTplPreview());
   function renderTpls() {
     $('#tplList').innerHTML = S.templates.map(t => `
       <div class="item item-col ${t.key === selTpl && !editingNewTpl ? 'sel' : ''}" data-tkey="${escapeHtml(t.key)}">
         <div class="item-head"><b>${escapeHtml(t.label)}</b><span class="code-chip">${escapeHtml(t.kode)}</span></div>
-        <small>${t.layout === 'naskah' ? 'Naskah berjudul' : 'Surat dinas'}${t.desc ? ' · ' + escapeHtml(t.desc) : ''}</small>
+        <small>${t.layout === 'naskah' ? 'Naskah berjudul' : t.salam ? 'Surat dinas bersalam' : 'Surat dinas'}${t.desc ? ' · ' + escapeHtml(t.desc) : ''}</small>
       </div>`).join('');
   }
   function syncTplLayout() {
     const lay = tForm.elements.layout.value;
-    tForm.querySelectorAll('[data-tl]').forEach(el => { el.hidden = el.dataset.tl !== lay; });
+    tForm.querySelectorAll('[data-tl]').forEach(el => { el.hidden = !el.dataset.tl.split(' ').includes(lay); });
     const tm = tentangMode();
     $('#tentangField').hidden = !tm; $('#perihalField').hidden = tm;
     tForm.querySelectorAll('[data-sk]').forEach(el => { el.hidden = !tm; });
     tForm.querySelectorAll('[data-nosk]').forEach(el => { el.hidden = tm; });
   }
   function loadTplForm() {
-    const t = editingNewTpl ? { label: '', kode: '', desc: '', layout: 'surat', judul: '', perihal: '', kepada: 'Bapak/Ibu ...\ndi\nTempat', body: 'Dengan hormat,\n\n...\n\nDemikian surat ini kami sampaikan. Atas perhatiannya, kami ucapkan terima kasih.' } : S.templates.find(x => x.key === selTpl);
+    let t = editingNewTpl ? { label: '', kode: '', desc: '', layout: 'surat', judul: '', perihal: '', kepada: 'Bapak/Ibu ...\ndi\nTempat', body: 'Dengan hormat,\n\n...\n\nDemikian surat ini kami sampaikan. Atas perhatiannya, kami ucapkan terima kasih.' } : S.templates.find(x => x.key === selTpl);
     if (!t) return;
+    t = { ...t, layout: t.salam && t.layout !== 'naskah' ? 'salam' : t.layout };
     $('#tplFormTitle').textContent = editingNewTpl ? 'Jenis surat baru' : 'Ubah jenis surat';
     ['label', 'kode', 'desc', 'layout', 'perihal', 'kepada', 'body', 'jabatanPos'].forEach(k => { tForm.elements[k].value = t[k] || ''; });
     tplJudul = toRows(t.judul, t.judulStyle, DEF_J(t.useTentang));
@@ -346,7 +350,10 @@ Store.ready(() => {
     e.tembusan.value = t.tembusan || '';
     e.mk_sig1.checked = !!mk.sig1; e.mk_sig2.checked = !!mk.sig2; e.mk_stamp.checked = !!mk.stamp;
     e.lampiranOn.checked = !!t.lampiranOn;
-    e.lampiranText.value = t.lampiranText == null ? '1 (satu) berkas' : t.lampiranText;
+    tplLamp = toRows(t.lampiranText == null ? '1 (satu) berkas' : t.lampiranText, t.lampiranStyle, DEF_L);
+    lampEditor.draw();
+    e.salamBuka.value = t.salamBuka == null ? "Assalamu'alaikum Wr. Wb." : t.salamBuka;
+    e.salamTutup.value = t.salamTutup == null ? "Billahittaufiq Wal Hidayah\nWassalamu'alaikum Wr. Wb." : t.salamTutup;
     e.lampiranIsi.value = t.lampiranIsi || '';
     fillSignerPicks(t); syncSignerFields();
     tplHolder.images = JSON.parse(JSON.stringify(t.images || {}));
@@ -362,13 +369,13 @@ Store.ready(() => {
     const doc = sampleDoc({ type: '__draft', layout: t.layout, typeLabel: t.label, judul: t.judul || t.label, perihal: t.perihal, kepada: t.kepada, body: t.body,
       signCount: t.signers, jabatanPos: t.jabatanPos, useTentang: t.useTentang, authority: t.authority, tujuan: t.tujuan,
       nomor: sampleNomor(t.kode || 'UM', 1, t.tujuan),
-      sifat: t.sifat, showKop: t.showKop, tembusan: t.tembusan,
+      sifat: t.sifat, showKop: t.showKop, tembusan: t.tembusan, salam: t.salam, salamBuka: t.salamBuka, salamTutup: t.salamTutup,
       ...(sg(t.signerId) ? { ttd: sg(t.signerId) } : {}), ...(sg(t.signer2Id) ? { ttd2: sg(t.signer2Id) } : {}),
       stampImg: (S.kop && S.kop.stempel) || '',
       marks: { sig1: { on: t.marks.sig1 }, sig2: { on: t.marks.sig2 }, stamp: { on: t.marks.stamp } },
       lampiranOn: lampOn, lampiranIsi: t.lampiranIsi, images: t.images, style: t.style,
       lampiran: lampOn ? (t.lampiranText || '1 (satu) berkas') : '-' });
-    const settings = { ...S, templates: [{ key: '__draft', judulStyle: t.judulStyle, tentangStyle: t.tentangStyle, spacing: t.spacing, signLayout: t.signLayout }] };
+    const settings = { ...S, templates: [{ key: '__draft', judulStyle: t.judulStyle, tentangStyle: t.tentangStyle, lampiranStyle: t.lampiranStyle, spacing: t.spacing, signLayout: t.signLayout }] };
     renderPage('#tplPreview', Formatter.render(doc, { settings }), Store.defaultFormat());
   }
   tForm.addEventListener('input', renderTplPreview);
@@ -943,7 +950,7 @@ Store.ready(() => {
   }
   addToolbar($('#tBody'), true);
   addToolbar($('#tLampIsi'), true);
-  ['#tPerihal', '#tKepada', '#tTembusan', '#iAlamat', '#iKontak', '#sJabatan'].forEach(sel => addToolbar($(sel), false));
+  ['#tPerihal', '#tKepada', '#tTembusan', '#tSalamBuka', '#tSalamTutup', '#iAlamat', '#iKontak', '#sJabatan'].forEach(sel => addToolbar($(sel), false));
 
   // ---------- Pratinjau besar (hanya dilihat) ----------
   const zoom = $('#zoomModal');

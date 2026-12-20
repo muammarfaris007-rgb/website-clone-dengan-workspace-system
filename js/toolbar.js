@@ -174,7 +174,11 @@ const Toolbar = (() => {
 
     // ---------- popover: tabel, gambar, rumus ----------
     function openPop(btn, html, onReady) {
-      pop.innerHTML = html;
+      // diurai di luar dokumen dulu: bila toolbar berada di dalam <form> (halaman admin), parser HTML
+      // membuang <form> bersarang sehingga tombol Sisipkan tidak bekerja
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      pop.replaceChildren(...tmp.childNodes);
       pop.hidden = false;
       const r = btn.getBoundingClientRect(), rr = root.getBoundingClientRect();
       pop.style.left = Math.max(0, Math.min(r.left - rr.left, rr.width - pop.offsetWidth)) + 'px';

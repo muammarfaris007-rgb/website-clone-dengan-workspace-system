@@ -55,6 +55,11 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
   - *Buat cepat*: tiga jenis surat yang paling sering dipakai. Pintasan: `/` cari, `N` surat baru.
 - **Surat baru** dari jenis: Undangan, Permohonan, Pemberitahuan, Keterangan, Tugas, Pengumuman,
   Berita Acara, **Surat Keputusan**, atau Kosong. Kalimat pembuka dan penutup sudah disiapkan.
+- **Surat dinas bersalam** (bawaan Surat Undangan; bisa dipilih untuk jenis lain di Admin → Jenis Surat → Bentuk):
+  Nomor, Lamp, dan Perihal rata margin kiri dengan titik dua sejajar (tanpa Sifat); *Kepada Yth.* di kanan, sebaris
+  dengan Perihal. Di bawahnya *Assalamu'alaikum Wr. Wb.*, isi surat, *Billahittaufiq Wal Hidayah*, dan
+  *Wassalamu'alaikum Wr. Wb.*, semuanya mulai sejajar titik dua (salam dicetak tebal miring dan bisa diubah admin).
+  Lalu tempat dan tanggal surat, pihak berwenang, dan tanda tangan, dengan huruf depan sejajar *Kepada Yth.*
 - **Surat Keputusan (SK)**: judul, nomor, *TENTANG* (pokok keputusan), garis pembatas, lalu konsideran
   (Menimbang, Mengingat, Memperhatikan) dan diktum (KESATU, KEDUA, ...). Titik dua *Menetapkan* dan diktum
   sejajar dengan titik dua konsideran di atasnya, meski diselingi baris *MEMUTUSKAN* (juga di file Word).
@@ -95,7 +100,7 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
       tanda tangan, stempel), bisa dibuka di Word, LibreOffice, dan Google Docs.
     - PDF: kertas A4 penuh tanpa margin printer; margin surat diulang di setiap halaman sehingga tidak ada yang terpotong.
   - Pintasan: Ctrl+B/I/U, Ctrl+Z/Y, Ctrl+S simpan, Ctrl+P PDF, Ctrl+Shift+F mode fokus, Ctrl+Alt+L isi surat/lampiran, Esc.
-- **Pengaturan Format** (tombol *Format*): ukuran kertas (A4 21 × 29,7 cm atau Legal 22 × 36 cm), huruf, ukuran, spasi, perataan, jorok, dan margin per surat. Ukuran kertas ikut ke pratinjau, PDF, dan Word.
+- **Pengaturan Format** (tombol *Format*): ukuran kertas (A4 21 × 29,7 cm, F4 21 × 33 cm, atau Legal 22 × 36 cm), huruf, ukuran, spasi, perataan, jorok, dan margin per surat. Ukuran kertas ikut ke pratinjau, PDF, dan Word.
 
 ## Admin
 
@@ -115,7 +120,8 @@ Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun be
     gaya isi surat dan gambar yang disisipkan ikut tersimpan di jenis surat dan terbawa ke surat baru.
     Kolom satu baris (perihal, Kepada Yth., tembusan, alamat dan kontak kop, jabatan) memunculkan toolbar kecil
     (B I U, huruf, warna, ukuran, spasi) saat diklik.
-  - **Lampiran**: surat baru langsung berlampiran atau tidak, tulisan baris *Lampiran* (mis. `1 (satu) berkas`),
+  - **Lampiran**: surat baru langsung berlampiran atau tidak, tulisan baris *Lampiran* per baris dengan huruf, ukuran,
+    warna, dan tebal/miring/garis bawah tiap baris (seperti *Tentang*; mis. `1 (satu) berkas`),
     dan **isi baku lampiran** (teks awal halaman lampiran, boleh berisi tabel dan rincian).
 - Panel **Pratinjau Saja** di setiap halaman admin ikut terlihat saat halaman digulir, bisa digulir sendiri,
   dan tombol **Perbesar** membukanya dalam ukuran besar.

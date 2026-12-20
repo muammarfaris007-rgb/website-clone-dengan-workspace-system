@@ -365,6 +365,16 @@ input, select, textarea { font: inherit; color: inherit; }
 .l-meta td { vertical-align: top; padding: 0; }
 .l-mk { width: 2.3cm; } .l-mc { width: 12pt; } .l-md { text-align: right; white-space: nowrap; padding-left: 12pt !important; }
 .l-to { margin: 0 0 12pt; }
+/* surat bersalam: Nomor/Lamp/Perihal di kiri, Kepada Yth. di kanan sebaris dengan Perihal */
+.l-meta-salam { table-layout: fixed; margin: 6pt 0 12pt; }
+.l-meta-salam .l-mk, .l-meta-salam .l-mc { width: auto; }
+.l-meta-salam .l-mv { padding-right: 8pt; }
+.l-mto { text-align: left; }
+.l-mto p { margin: 0; }
+.l-salam p { font-weight: bold; font-style: italic; text-align: left; margin: 0; }
+.l-salam-buka { margin-bottom: var(--f-gap, 6pt); }
+.l-salam-tutup { margin-top: var(--f-gap, 6pt); }
+.l-sdate { margin: 0 0 2pt; text-align: left; }
 .l-to-place { padding-left: 1cm; display: inline-block; }
 .l-title { margin-top: 6pt; }
 .l-title p { text-align: center; font-weight: bold; text-decoration: underline; font-size: var(--f-chsize, 14pt); }

@@ -571,7 +571,7 @@ Store.ready(() => {
   window.addEventListener('afterprint', afterPrint);
   function exportPdf() {
     preparePrint();
-    toast(`Pilih "Simpan sebagai PDF", ukuran kertas ${Store.formatOf(doc).paper === 'Legal' ? 'Legal (22 × 36 cm)' : 'A4'}, margin "Tidak ada"`);
+    toast(`Pilih "Simpan sebagai PDF", ukuran kertas ${(Store.PAPERS[Store.formatOf(doc).paper] || Store.PAPERS.A4).label}, margin "Tidak ada"`);
     setTimeout(() => { window.print(); afterPrint(); }, 60);
   }
   function exportTxt() {

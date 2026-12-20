@@ -365,6 +365,8 @@ const Formatter = (() => {
   // Tata letak bawaan (admin bisa mengubahnya per jenis surat). Jarak dalam pt, posisi dalam cm.
   const SPACING_DEF = { bismKop: 6, judulBism: 6, nomorJudul: 6, tentangNomor: 8, garisTentang: 6, isiGaris: 6, isiNomor: 18 };
   const SIGN_DEF = { rightStart: 9.8, leftIndent: 0, gap: 2.2 };
+  // surat bersalam: lebar kolom "Nomor/Lamp/Perihal" (cm) dan kolom titik dua; isi surat mulai sejajar titik dua
+  const SALAM_K = 1.8, SALAM_C = 0.4;
   const MARK_DEF = { sig1: { x: 0.3, y: 0, w: 4 }, sig2: { x: 0.3, y: 0, w: 4 }, stamp: { x: -1.6, y: 0, w: 3.4 } };
   const numOr = (v, d) => (v === '' || v == null || !Number.isFinite(Number(v))) ? d : Number(v);
   const layoutOf = (tpl, key, def) => Object.fromEntries(Object.entries(def).map(([k, d]) => [k, numOr(((tpl || {})[key] || {})[k], d)]));
@@ -393,7 +395,11 @@ const Formatter = (() => {
     const jab = (t, comma) => t.jabatan ? lines(t.jabatan).map(inline).join('<br>') + (comma ? ',' : '') : ph('Jabatan', plain);
     const name = t => `<b><u>${t.nama ? escapeHtml(t.nama) : ph('Nama Lengkap', plain)}</u></b>`;
     const auth = rowsHtml(doc.authority, 'l-auth');
-    const pen = naskah ? penetapan(doc, S, plain) : '';
+    const salam = !naskah && !!doc.salam;
+    // surat bersalam: tempat dan tanggal di atas pihak berwenang, huruf depannya sejajar "Kepada Yth."
+    const date = tanggal(doc.tanggal);
+    const sDate = salam ? `<p class="l-sdate">${doc.tempat ? escapeHtml(doc.tempat) + (date ? ', ' : '') : ''}${date ? escapeHtml(date) : ph('Tanggal', plain)}</p>` : '';
+    const pen = naskah ? penetapan(doc, S, plain) : sDate;
     const signers = two ? [doc.ttd || {}, doc.ttd2 || {}] : [doc.ttd || {}];
     // stempel menempel pada penanda tangan kanan (pimpinan)
     const gap = i => `<div class="l-sign-gap" style="height:${cm(L.gap)}">${markImg(doc, i ? 'sig2' : 'sig1')}${i === signers.length - 1 ? markImg(doc, 'stamp') : ''}</div>`;
@@ -406,8 +412,9 @@ const Formatter = (() => {
       return r;
     };
     // satu penanda tangan pada surat dinas: blok kanan, rata tengah seperti biasa
-    const center = !two && !naskah;
-    const ind = c => L.leftIndent ? `<div style="padding-left:${cm(L.leftIndent)}">${c}</div>` : c;
+    const center = !two && !naskah && !salam;
+    const li = L.leftIndent + (salam ? SALAM_K : 0);
+    const ind = c => li ? `<div style="padding-left:${cm(li)}">${c}</div>` : c;
     const rows = [];
     if (pen) rows.push(['', pen]);
     if (auth) rows.push(['', `<div class="l-auth-wrap">${auth}</div>`]);
@@ -431,6 +438,16 @@ const Formatter = (() => {
     const ghost = kopHtml ? `<div class="l-kop-block l-kop-ghost" aria-hidden="true">${kopHtml.replace('<p class="l-kop-line">', '<p class="l-kop-line" style="margin-bottom:0">').replace(/ data-logo="(left|right)"/g, '')}</div>` : '';
     return `<section class="f-page f-letter f-lamp" data-src="lampiran">${ghost}${head}<div class="l-body" data-src="lampiran"${is ? ` style="${is}"` : ''}>${body}</div></section>`;
   }
+
+  // isi baris "Lampiran": satu baris satu isian, gaya per baris dari admin (seperti TENTANG)
+  function lampVal(doc, tpl) {
+    const ls = lines(doc.lampiran);
+    if (!ls.length || (ls.length === 1 && ls[0] === '-')) return '-';
+    const st = (tpl && tpl.lampiranStyle) || [];
+    return ls.map((l, i) => st.length ? `<span style="${rowStyle(st[Math.min(i, st.length - 1)])}">${inline(l)}</span>` : inline(l)).join('<br>');
+  }
+  // gaya kelengkapan surat (ka = ' style="..."') ditambah jorok kiri (cm)
+  const sty2 = (ka, left) => ` style="${[(ka.match(/style="([^"]*)"/) || [])[1], `margin-left:${cm(left)}`].filter(Boolean).join(';')}"`;
 
   // Surat lengkap. settings: pengaturan admin (kop). plain: tanpa penanda isian kosong (untuk Word)
   function render(doc, { settings = null, plain = false, word = false } = {}) {
@@ -470,12 +487,27 @@ const Formatter = (() => {
         parts.push(`<p class="l-tentang-k"${sty(ks, `margin-top:${pt(SP.tentangNomor)}`)}>TENTANG</p><div class="l-tentang"${ka}>${styled(lines(doc.perihal), tpl.tentangStyle) || ph('POKOK KEPUTUSAN', plain)}</div>`);
         parts.push(`<div class="l-sep" style="margin:${pt(SP.garisTentang)} 0 ${pt(SP.isiGaris)}"></div>`);
       }
+    } else if (doc.salam) {
+      // Nomor/Lamp/Perihal rata margin kiri dengan titik dua sejajar; "Kepada Yth." di kanan, sebaris dengan Perihal,
+      // huruf depannya pada posisi blok kanan (sama dengan tanggal dan pihak berwenang di bawah)
+      const L = layoutOf(tpl, 'signLayout', SIGN_DEF);
+      const vw = Math.max(2, Math.min(L.rightStart, 14) - SALAM_K - SALAM_C);
+      const row = (k, v, right = '') => `<tr><td class="l-mk">${k}</td><td class="l-mc">:</td><td class="l-mv">${v}</td><td class="l-mto">${right}</td></tr>`;
+      const to = lines(doc.kepada).map(l => l.replace(/^(kepada\s*)?yth\.?\s*/i, '')).filter(Boolean);
+      const toHtml = to.map(l => /^tempat\.?$/i.test(l) ? `<span class="l-to-place">${inline(l)}</span>` : inline(l)).join('<br>');
+      parts.push(`<table class="l-meta l-meta-salam"${ka}><colgroup><col style="width:${cm(SALAM_K)}"><col style="width:${cm(SALAM_C)}"><col style="width:${cm(vw)}"><col></colgroup>
+        ${row('Nomor', no)}
+        ${row('Lamp', lampVal(doc, tpl))}
+        ${row('Perihal', `<b>${doc.perihal ? inline(doc.perihal) : ph('Perihal surat', plain)}</b>`, `<p>Kepada Yth.<br>${to.length ? toHtml : ph('Nama/jabatan penerima', plain)}</p>`)}
+      </table>`);
+      const sb = lines(doc.salamBuka);
+      if (sb.length) parts.push(`<div class="l-salam l-salam-buka"${sty2(ka, SALAM_K)}>${sb.map(l => `<p>${inline(l)}</p>`).join('')}</div>`);
     } else {
       const row = (k, v, right = '') => `<tr><td class="l-mk">${k}</td><td class="l-mc">:</td><td class="l-mv">${v}</td><td class="l-md">${right}</td></tr>`;
       parts.push(`<table class="l-meta"${ka}>
         ${row('Nomor', no, `${place}${place && date ? ', ' : ''}${escapeHtml(date)}`)}
         ${doc.sifat && doc.sifat !== '-' ? row('Sifat', escapeHtml(doc.sifat)) : ''}
-        ${row('Lampiran', escapeHtml(doc.lampiran || '-'))}
+        ${row('Lampiran', lampVal(doc, tpl))}
         ${row('Perihal', `<b>${doc.perihal ? inline(doc.perihal) : ph('Perihal surat', plain)}</b>`)}
       </table>`);
       const to = lines(doc.kepada).map(l => l.replace(/^(kepada\s*)?yth\.?\s*/i, '')).filter(Boolean);
@@ -483,10 +515,16 @@ const Formatter = (() => {
       parts.push(`<div class="l-to"${ka}><p>Kepada Yth.<br>${to.length ? toHtml : ph('Nama/jabatan penerima', plain)}</p></div>`);
     }
 
-    parts.push(`<div class="l-body" data-src="body"${is ? ` style="${is}"` : ''}>${renderBody(doc.body, doc.images || {})}</div>`);
+    const salam = !naskah && !!doc.salam;
+    const bs = [is, salam ? `margin-left:${cm(SALAM_K)}` : ''].filter(Boolean).join(';');
+    parts.push(`<div class="l-body" data-src="body"${bs ? ` style="${bs}"` : ''}>${renderBody(doc.body, doc.images || {})}</div>`);
+    if (salam) {
+      const st = lines(doc.salamTutup);
+      if (st.length) parts.push(`<div class="l-salam l-salam-tutup"${sty2(ka, SALAM_K)}>${st.map(l => `<p>${inline(l)}</p>`).join('')}</div>`);
+    }
     parts.push(closing(doc, S, plain, tpl).replace('<table class="l-close', `<table${ka} class="l-close`));
     const cc = lines(doc.tembusan);
-    if (cc.length) parts.push(`<div class="l-cc"${ka}><p>Tembusan:</p><ol>${cc.map(c => `<li>${inline(c.replace(/^\d+[.)]\s*/, ''))}</li>`).join('')}</ol></div>`);
+    if (cc.length) parts.push(`<div class="l-cc"${salam ? sty2(ka, SALAM_K) : ka}><p>Tembusan:</p><ol>${cc.map(c => `<li>${inline(c.replace(/^\d+[.)]\s*/, ''))}</li>`).join('')}</ol></div>`);
     const lamp = doc.lampiranOn ? lampiranPage(doc, S, plain, tpl, ka, is, no, kopHtml) : '';
     return `<section class="f-page f-letter">${parts.join('\n')}</section>${lamp}`;
   }
@@ -501,6 +539,10 @@ const Formatter = (() => {
       out.push(...lines(doc.judul).map(l => l.toUpperCase()), `Nomor: ${doc.nomor || '....'}`);
       if (doc.useTentang) out.push('TENTANG', ...lines(doc.perihal).map(l => l.toUpperCase()), '-'.repeat(60));
       out.push('');
+    } else if (doc.salam) {
+      const lp = lines(doc.lampiran);
+      out.push(`Nomor   : ${doc.nomor || '....'}`, `Lamp    : ${lp[0] || '-'}`, ...lp.slice(1).map(l => `          ${l}`), `Perihal : ${doc.perihal || ''}`, '', 'Kepada Yth.',
+        ...lines(doc.kepada).map(l => l.replace(/^(kepada\s*)?yth\.?\s*/i, '')).filter(Boolean), '', ...lines(doc.salamBuka), '');
     } else {
       out.push(head, '', `Nomor    : ${doc.nomor || '....'}`);
       if (doc.sifat && doc.sifat !== '-') out.push(`Sifat    : ${doc.sifat}`);
@@ -508,6 +550,7 @@ const Formatter = (() => {
         ...lines(doc.kepada).map(l => l.replace(/^(kepada\s*)?yth\.?\s*/i, '')).filter(Boolean), '');
     }
     out.push(String(doc.body || '').replace(/\[(kiri|tengah|rata|kanan)\]\s*/gi, '').replace(/\[gambar[^\]]*\]/gi, '[gambar]').replace(/\[tabel[^\]]*\]/gi, '').replace(/\[gaya [^\]]*\]|\[\/gaya\]/gi, ''), '');
+    if (doc.layout !== 'naskah' && doc.salam) out.push(...lines(doc.salamTutup), '', head, '');
     if (doc.layout === 'naskah') {
       const N = S.numbering || {};
       out.push(`Ditetapkan di : ${doc.tempat || ''}`, `Pada Tanggal  : ${N.showHijri === false ? '' : tanggalH(doc.tanggal, N.hijriOffset) + ' / '}${tanggal(doc.tanggal)} M`, '');
@@ -541,7 +584,7 @@ const Formatter = (() => {
     'Old English Text MT': '"Old English Text MT", "UnifrakturMaguntia", serif',
   };
 
-  const PAPER_DEF = { A4: { w: 21, h: 29.7 }, Legal: { w: 22, h: 36 } };
+  const PAPER_DEF = { A4: { w: 21, h: 29.7 }, F4: { w: 21, h: 33 }, Legal: { w: 22, h: 36 } };
   const paperOf = f => (typeof Store !== 'undefined' && Store.PAPERS && Store.PAPERS[f.paper]) || PAPER_DEF[f.paper] || PAPER_DEF.A4;
   function cssVars(f) {
     const pp = paperOf(f);
@@ -627,7 +670,7 @@ const Formatter = (() => {
   }
   const num = v => String(v).replace('.', ',');
   function describe(f) {
-    return `${f.paper === 'Legal' ? 'Legal · ' : ''}${f.font} ${num(f.size)} pt · spasi ${num(f.line)} · margin ${num(f.top)}-${num(f.right)}-${num(f.bottom)}-${num(f.left)} cm`;
+    return `${f.paper && f.paper !== 'A4' ? f.paper + ' · ' : ''}${f.font} ${num(f.size)} pt · spasi ${num(f.line)} · margin ${num(f.top)}-${num(f.right)}-${num(f.bottom)}-${num(f.left)} cm`;
   }
   function sample(el, f) {
     el.style.cssText = `font-family:${FONT_STACK[f.font]};font-size:${f.size}pt;line-height:${f.line}`;
