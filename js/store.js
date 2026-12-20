@@ -116,14 +116,32 @@ const Store = (() => {
       perihal: 'Berita Acara ...',
       body: 'Pada hari ini ..., tanggal ..., bertempat di ..., telah dilaksanakan ... dengan rincian sebagai berikut:\n\n## Peserta\n\n1. ...\n2. ...\n\n## Hasil\n\n1. ...\n2. ...\n\nDemikian berita acara ini dibuat dengan sebenarnya untuk dipergunakan sebagaimana mestinya.',
     },
+    keputusan: {
+      label: 'Surat Keputusan', desc: 'SK dengan konsideran', kode: 'SK', layout: 'naskah', useTentang: true, signers: 2, jabatanPos: 'bawah', tujuan: 'internal',
+      judul: 'KEPUTUSAN PIMPINAN ...', perihal: 'PENETAPAN ...',
+      authority: [{ text: 'PIMPINAN ...', font: '', size: 12, color: '#000000', bold: true }],
+      body: 'PIMPINAN ..., setelah:\n\nMenimbang : a. bahwa ...;\nb. bahwa ...;\nMengingat : 1. Anggaran Dasar dan Anggaran Rumah Tangga ...;\n2. ...;\nMemperhatikan : ...\n\n[tengah] **MEMUTUSKAN**\n\nMenetapkan : ...\nKESATU : ...\nKEDUA : ...\nKETIGA : Keputusan ini berlaku sejak tanggal ditetapkan, dengan ketentuan apabila di kemudian hari terdapat kekeliruan akan diadakan perbaikan sebagaimana mestinya.',
+    },
     kosong: { label: 'Surat Kosong', desc: 'Mulai dari nol', kode: 'UM', layout: 'surat', perihal: '', kepada: '', body: 'Dengan hormat,\n\n' },
   };
-  const TPL_FIELDS = ['label', 'desc', 'kode', 'layout', 'judul', 'perihal', 'kepada', 'body'];
-  const cleanTemplate = t => ({
-    key: t.key, label: String(t.label || 'Surat'), desc: String(t.desc || ''), kode: String(t.kode || 'UM').trim() || 'UM',
-    layout: t.layout === 'naskah' ? 'naskah' : 'surat', judul: String(t.judul || ''), perihal: String(t.perihal || ''),
-    kepada: String(t.kepada || ''), body: String(t.body || ''),
-  });
+  const TPL_FIELDS = ['label', 'desc', 'kode', 'layout', 'judul', 'perihal', 'kepada', 'body', 'signers', 'jabatanPos', 'useTentang', 'authority', 'tujuan'];
+  // baris bergaya: kop surat dan pihak berwenang
+  const cleanRow = r => ({ text: String((r && r.text) || ''), font: String((r && r.font) || ''), size: Math.min(40, Math.max(6, Number(r && r.size) || 12)),
+    color: /^#[0-9a-f]{6}$/i.test((r && r.color) || '') ? r.color : '#000000', bold: !(r && r.bold === false), italic: !!(r && r.italic), underline: !!(r && r.underline) });
+  const cleanRows = rows => Array.isArray(rows) ? rows.map(cleanRow) : [];
+  const cleanTemplate = t => {
+    const naskah = t.layout === 'naskah';
+    return {
+      key: t.key, label: String(t.label || 'Surat'), desc: String(t.desc || ''), kode: String(t.kode || 'UM').trim() || 'UM',
+      layout: naskah ? 'naskah' : 'surat', judul: String(t.judul || ''), perihal: String(t.perihal || ''),
+      kepada: String(t.kepada || ''), body: String(t.body || ''),
+      signers: Number(t.signers) === 2 ? 2 : 1,
+      jabatanPos: t.jabatanPos === 'bawah' || t.jabatanPos === 'atas' ? t.jabatanPos : 'atas',
+      useTentang: naskah && !!t.useTentang,
+      authority: cleanRows(t.authority),
+      tujuan: t.tujuan === 'internal' || t.tujuan === 'eksternal' ? t.tujuan : (naskah ? 'internal' : 'eksternal'),
+    };
+  };
 
   // Format halaman bawaan surat dinas (A4, margin 2-2-2-3)
   const DEFAULT_FORMAT = {
@@ -143,12 +161,34 @@ const Store = (() => {
   function defaultKop(inst) {
     inst = inst || {};
     return {
-      lines: [inst.university || 'NAMA INSTANSI', inst.faculty || 'NAMA UNIT KERJA'].join('\n'),
+      rows: [
+        { text: inst.university || 'NAMA INSTANSI', font: '', size: 13, color: '#000000', bold: true },
+        { text: inst.faculty || 'NAMA UNIT KERJA', font: '', size: 16, color: '#000000', bold: true },
+      ],
       alamat: 'Jl. Alamat Lengkap No. 1, Kota, Kode Pos',
       kontak: 'Telp. (021) 000000 · Email: info@instansi.ac.id · www.instansi.ac.id',
-      logo: inst.logo || '', instansi: 'INST', kota: 'Kota',
+      logoLeft: inst.logo ? { data: inst.logo, w: 2.3, x: 0, y: 0 } : null, logoRight: null, unit: 'INST', kota: 'Kota',
     };
   }
+  const LOGO_RE = /^data:image\/(png|jpe?g|gif|webp);base64,/;
+  function cleanLogo(l) {
+    if (!l || !LOGO_RE.test(l.data || '')) return null;
+    const n = (v, a, b, d) => Math.min(b, Math.max(a, Number.isFinite(Number(v)) ? Number(v) : d));
+    return { data: l.data, w: n(l.w, 0.8, 8, 2.3), x: n(l.x, -10, 10, 0), y: n(l.y, -5, 5, 0) };
+  }
+  // kop versi sebelumnya (teks per baris, satu logo, kode instansi) -> bentuk baru
+  function cleanKop(k, base) {
+    k = { ...base, ...(k || {}) };
+    if (!Array.isArray(k.rows)) {
+      const ls = String(k.lines || '').split('\n').map(x => x.trim()).filter(Boolean);
+      k.rows = ls.length ? ls.map((text, i) => ({ text, size: i === ls.length - 1 ? 16 : 13, bold: true })) : base.rows;
+    }
+    if (k.logo && !k.logoLeft) k.logoLeft = { data: k.logo, w: 2.3, x: 0, y: 0 };
+    if (k.instansi && !k.unitMigrated) k.unit = k.instansi;
+    return { rows: cleanRows(k.rows), alamat: String(k.alamat || ''), kontak: String(k.kontak || ''), kota: String(k.kota || ''),
+      unit: String(k.unit || ''), logoLeft: cleanLogo(k.logoLeft), logoRight: cleanLogo(k.logoRight), unitMigrated: true };
+  }
+  const OLD_BUILTINS = ['undangan', 'permohonan', 'pemberitahuan', 'keterangan', 'tugas', 'pengumuman', 'beritaacara', 'kosong'];
   function defaultSettings(inst) {
     return {
       version: SETTINGS_VERSION,
@@ -161,8 +201,9 @@ const Store = (() => {
       defaultFormatId: 'dinas', lockFormat: false,
       kop: defaultKop(inst),
       signers: [{ id: 'ttd1', jabatan: 'Kepala ...', nama: 'Nama Pejabat, S.T., M.T.', nip: '' }],
-      numbering: { pattern: '{urut}/{kode}/{instansi}/{bulan}/{tahun}', digits: 3 },
+      numbering: { pattern: '{urut}/{kode}/{instansi}/{bulan}/{tahun}', digits: 3, internal: 'A', external: 'B', resetYear: 'masehi', hijriOffset: 0, showHijri: true },
       templates: builtinTemplates(),
+      builtinKeys: builtinTemplates().map(t => t.key),
       pinHash: hashPin('admin'),
     };
   }
@@ -182,13 +223,18 @@ const Store = (() => {
       return { ...base, pinHash: saved.pinHash || base.pinHash, allowRegistration: saved.allowRegistration };
     }
     const base = defaultSettings();
-    const s = { ...base, ...saved, kop: { ...base.kop, ...(saved.kop || {}) }, numbering: { ...base.numbering, ...(saved.numbering || {}) } };
+    const s = { ...base, ...saved, kop: cleanKop(saved.kop, base.kop), numbering: { ...base.numbering, ...(saved.numbering || {}) } };
+    s.numbering.hijriOffset = Math.max(-3, Math.min(3, Number(s.numbering.hijriOffset) || 0));
     if (!Array.isArray(s.formats) || !s.formats.length) s.formats = base.formats;
     s.formats = s.formats.map(f => ({ id: f.id || uid(), name: f.name || 'Format', ...pickFormat(f) }));
     if (!s.formats.some(f => f.id === s.defaultFormatId)) s.defaultFormatId = s.formats[0].id;
     if (!Array.isArray(s.templates) || !s.templates.length) s.templates = base.templates;
     s.templates = s.templates.filter(t => t && t.key).map(cleanTemplate);
     if (!s.templates.length) s.templates = base.templates;
+    // jenis bawaan yang baru ditambahkan pada versi aplikasi berikutnya ikut muncul di pengaturan lama
+    const known = Array.isArray(saved.builtinKeys) ? saved.builtinKeys : OLD_BUILTINS;
+    base.templates.forEach(t => { if (!known.includes(t.key) && !s.templates.some(x => x.key === t.key)) s.templates.splice(s.templates.length - (s.templates.some(x => x.key === 'kosong') ? 1 : 0), 0, t); });
+    s.builtinKeys = base.templates.map(t => t.key);
     if (!Array.isArray(s.signers)) s.signers = [];
     s.signers = s.signers.map(x => ({ id: x.id || uid(), jabatan: String(x.jabatan || ''), nama: String(x.nama || ''), nip: String(x.nip || '') }));
     return s;
@@ -225,6 +271,12 @@ const Store = (() => {
   // Penghitung per kode per tahun. Mode server: diambil dari server agar tidak ada nomor ganda.
   const COUNTER_KEY = 'ruangtulis.counters.v1';
   function localCounters() { try { return JSON.parse(localStorage.getItem(COUNTER_KEY)) || {}; } catch { return {}; } }
+  // tahun penghitung: Masehi atau Hijriah, sesuai pengaturan admin
+  function counterYear(doc) {
+    const N = getSettings().numbering;
+    if (N.resetYear === 'hijriah') { const h = Formatter.hijri(doc.tanggal, N.hijriOffset); if (h) return h.year; }
+    return Number((doc.tanggal || todayIso()).slice(0, 4));
+  }
   async function nextNumber(kode, year) {
     if (mode === 'server') return (await api('POST', 'nomor', { kode, tahun: Number(year) })).urut;
     const c = localCounters(), k = `${kode}|${year}`;
@@ -242,7 +294,9 @@ const Store = (() => {
   }
   function formatNomor(doc, urut) {
     const S = getSettings();
-    return Formatter.nomor(S.numbering.pattern, { urut, kode: doc.kode, instansi: S.kop.instansi, iso: doc.tanggal, digits: Number(S.numbering.digits) || 3 });
+    const N = S.numbering;
+    return Formatter.nomor(N.pattern, { urut, kode: doc.kode, instansi: doc.tujuan === 'internal' ? N.internal : N.external, unit: S.kop.unit,
+      iso: doc.tanggal, digits: Number(N.digits) || 3, hijriOffset: N.hijriOffset });
   }
 
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -282,7 +336,7 @@ const Store = (() => {
     return doc;
   }
 
-  function create({ type, perihal = '', kepada = null, tanggal = '', signerId = '' }) {
+  function create({ type, perihal = '', kepada = null, tanggal = '', signerId = '', signer2Id = '' }) {
     const tpl = template(type);
     const S = getSettings();
     const signer = S.signers.find(x => x.id === signerId) || S.signers[0] || {};
@@ -294,6 +348,9 @@ const Store = (() => {
       nomor: '', sifat: 'Biasa', lampiran: '-', tanggal: tanggal || todayIso(), tempat: S.kop.kota || '',
       kepada: kepada != null && kepada !== '' ? kepada : tpl.kepada, body: tpl.body,
       ttd: { jabatan: signer.jabatan || '', nama: signer.nama || '', nip: signer.nip || '' },
+      ttd2: (() => { const s2 = S.signers.find(x => x.id === signer2Id) || S.signers.find(x => x !== signer) || {}; return { jabatan: s2.jabatan || '', nama: s2.nama || '', nip: s2.nip || '' }; })(),
+      signCount: tpl.signers, jabatanPos: tpl.jabatanPos, useTentang: tpl.useTentang, tujuan: tpl.tujuan,
+      authority: JSON.parse(JSON.stringify(tpl.authority || [])),
       tembusan: '', showKop: true, images: {}, format: defaultFormat(), createdAt: now, updatedAt: now, history: [],
     });
   }
@@ -344,6 +401,7 @@ const Store = (() => {
       ...(doc.layout === 'naskah' ? [] : [['Tujuan (Kepada)', !!(doc.kepada || '').trim() && !/\.\.\./.test(doc.kepada)]]),
       ['Isi tanpa titik-titik', wordsIn(doc.body) > 5 && !/\.\.\./.test(doc.body)],
       ['Penanda tangan', !!(doc.ttd && doc.ttd.nama && doc.ttd.jabatan)],
+      ...(Number(doc.signCount) === 2 ? [['Penanda tangan kedua', !!(doc.ttd2 && doc.ttd2.nama && doc.ttd2.jabatan)]] : []),
     ];
     return items.map(([label, ok]) => ({ label, ok }));
   }
@@ -389,7 +447,7 @@ const Store = (() => {
     logout: () => api('POST', 'logout', undefined, { allow401: true }).finally(() => location.replace('login.html')),
     TEMPLATES, TPL_FIELDS, DEFAULT_FORMAT, FORMAT_FIELDS, pickFormat, builtinTemplates, defaultSettings, getSettings, saveSettings,
     hashPin, checkPin, templates, template, defaultFormat, isFormatLocked, formatOf, applyFormatToAll,
-    nextNumber, getCounters, setCounters, formatNomor, todayIso,
+    nextNumber, counterYear, getCounters, setCounters, formatNomor, todayIso, cleanRow, cleanRows, cleanLogo,
     all, get, create, duplicate, update, remove, uid, wordsIn, countWords, checklist, isFinal };
 })();
 

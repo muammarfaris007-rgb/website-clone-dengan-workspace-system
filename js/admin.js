@@ -77,10 +77,53 @@ Store.ready(() => {
     ttd: { jabatan: 'Dekan', nama: 'Nama Pejabat, S.T., M.T.', nip: '198001012005011001' },
     body: 'Dengan hormat,\n\nSehubungan dengan berakhirnya semester ganjil, kami mengundang Bapak/Ibu untuk hadir pada rapat koordinasi yang akan dilaksanakan pada:\n\nHari/Tanggal : Senin, 4 Januari 2027\nWaktu : 09.00 WIB s.d. selesai\nTempat : Ruang Rapat Lantai 2\nAcara : Evaluasi kegiatan akademik\n\nMengingat pentingnya acara tersebut, kami mengharapkan kehadiran Bapak/Ibu tepat pada waktunya. Atas perhatian dan kehadirannya, kami ucapkan terima kasih.',
   };
+  function sampleNomor(kode, urut, tujuan) {
+    const N = S.numbering;
+    return Formatter.nomor(N.pattern, { urut, kode, instansi: tujuan === 'internal' ? N.internal : N.external, unit: S.kop.unit,
+      iso: Formatter.todayIso(), digits: Number(N.digits) || 3, hijriOffset: N.hijriOffset });
+  }
   function sampleDoc(extra) {
-    const sig = S.signers[0];
-    return { ...SAMPLE_DOC, tempat: S.kop.kota, ttd: sig ? { jabatan: sig.jabatan, nama: sig.nama, nip: sig.nip } : SAMPLE_DOC.ttd,
-      nomor: Formatter.nomor(S.numbering.pattern, { urut: 7, kode: 'UND', instansi: S.kop.instansi, iso: Formatter.todayIso(), digits: Number(S.numbering.digits) || 3 }), ...extra };
+    const sig = S.signers[0], sig2 = S.signers[1] || S.signers[0];
+    const t = s => s ? { jabatan: s.jabatan, nama: s.nama, nip: s.nip } : SAMPLE_DOC.ttd;
+    return { ...SAMPLE_DOC, tempat: S.kop.kota, ttd: t(sig), ttd2: t(sig2), nomor: sampleNomor('UND', 7, 'eksternal'), ...extra };
+  }
+  // ---------- Editor baris bergaya (kop dan pihak berwenang) ----------
+  const FONT_OPTS = ['', ...Object.keys(Formatter.FONT_STACK)];
+  function rowsEditor(box, getRows, onChange) {
+    function draw() {
+      const rows = getRows();
+      box.innerHTML = rows.map((r, i) => `<div class="re-row" data-i="${i}">
+          <input class="re-text" data-k="text" value="${escapeHtml(r.text)}" placeholder="Teks baris ${i + 1}" aria-label="Teks baris ${i + 1}">
+          <div class="re-tools">
+            <select data-k="font" aria-label="Huruf">${FONT_OPTS.map(f => `<option value="${escapeHtml(f)}" ${f === (r.font || '') ? 'selected' : ''}>${f ? escapeHtml(f) : '(huruf surat)'}</option>`).join('')}</select>
+            <input type="number" data-k="size" min="6" max="40" step="0.5" value="${r.size}" title="Ukuran (pt)" aria-label="Ukuran huruf (pt)">
+            <input type="color" data-k="color" value="${escapeHtml(r.color || '#000000')}" title="Warna huruf" aria-label="Warna huruf">
+            <button type="button" class="re-tg ${r.bold ? 'on' : ''}" data-tg="bold" title="Tebal"><b>B</b></button>
+            <button type="button" class="re-tg ${r.italic ? 'on' : ''}" data-tg="italic" title="Miring"><i>I</i></button>
+            <button type="button" class="re-tg ${r.underline ? 'on' : ''}" data-tg="underline" title="Garis bawah"><u>U</u></button>
+            <button type="button" class="icon-btn" data-act="up" title="Naikkan">↑</button>
+            <button type="button" class="icon-btn" data-act="del" title="Hapus baris">✕</button>
+          </div></div>`).join('') + `<button type="button" class="btn btn-sm" data-act="add">+ Tambah baris</button>`;
+    }
+    box.addEventListener('input', e => {
+      const row = e.target.closest('.re-row'); if (!row) return;
+      const r = getRows()[+row.dataset.i], k = e.target.dataset.k;
+      r[k] = k === 'size' ? (parseFloat(e.target.value) || 12) : e.target.value;
+      onChange();
+    });
+    box.addEventListener('click', e => {
+      const rows = getRows();
+      const row = e.target.closest('.re-row'), i = row ? +row.dataset.i : -1;
+      const tg = e.target.closest('[data-tg]'), act = e.target.closest('[data-act]');
+      if (tg) { rows[i][tg.dataset.tg] = !rows[i][tg.dataset.tg]; tg.classList.toggle('on'); onChange(); return; }
+      if (!act) return;
+      if (act.dataset.act === 'add') { const last = rows[rows.length - 1]; rows.push({ ...(last || Store.cleanRow({})), text: '' }); }
+      if (act.dataset.act === 'del') rows.splice(i, 1);
+      if (act.dataset.act === 'up' && i > 0) [rows[i - 1], rows[i]] = [rows[i], rows[i - 1]];
+      draw(); onChange();
+      if (act.dataset.act === 'add') box.querySelector('.re-row:last-of-type .re-text')?.focus();
+    });
+    return { draw };
   }
   function renderPage(target, html, f) {
     const box = $(target);
@@ -192,11 +235,15 @@ Store.ready(() => {
   // ---------- Jenis surat ----------
   const tForm = $('#tplForm');
   function slug(s) { return (s || 'jenis').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'jenis'; }
+  let tplAuthority = [];
   function tplDraft() {
     const e = tForm.elements;
     return { label: e.label.value.trim(), kode: e.kode.value.trim().toUpperCase(), desc: e.desc.value.trim(), layout: e.layout.value,
-      judul: e.judul.value.trim().toUpperCase(), perihal: e.perihal.value.trim(), kepada: e.kepada.value, body: e.body.value };
+      judul: e.judul.value.trim().toUpperCase(), perihal: e.perihal.value.trim(), kepada: e.kepada.value, body: e.body.value,
+      signers: Number(e.signers.value), jabatanPos: e.jabatanPos.value, tujuan: e.tujuan.value,
+      useTentang: e.layout.value === 'naskah' && e.useTentang.checked, authority: Store.cleanRows(tplAuthority) };
   }
+  const authEditor = rowsEditor($('#authRows'), () => tplAuthority, () => renderTplPreview());
   function renderTpls() {
     $('#tplList').innerHTML = S.templates.map(t => `
       <div class="item ${t.key === selTpl && !editingNewTpl ? 'sel' : ''}" data-tkey="${escapeHtml(t.key)}">
@@ -206,12 +253,19 @@ Store.ready(() => {
   function syncTplLayout() {
     const lay = tForm.elements.layout.value;
     tForm.querySelectorAll('[data-tl]').forEach(el => { el.hidden = el.dataset.tl !== lay; });
+    $('#lblTPerihal').textContent = lay === 'naskah' && tForm.elements.useTentang.checked ? 'Tentang (pokok keputusan) bawaan' : 'Perihal bawaan';
   }
   function loadTplForm() {
     const t = editingNewTpl ? { label: '', kode: '', desc: '', layout: 'surat', judul: '', perihal: '', kepada: 'Bapak/Ibu ...\ndi\nTempat', body: 'Dengan hormat,\n\n...\n\nDemikian surat ini kami sampaikan. Atas perhatiannya, kami ucapkan terima kasih.' } : S.templates.find(x => x.key === selTpl);
     if (!t) return;
     $('#tplFormTitle').textContent = editingNewTpl ? 'Jenis surat baru' : 'Ubah jenis surat';
-    ['label', 'kode', 'desc', 'layout', 'judul', 'perihal', 'kepada', 'body'].forEach(k => { tForm.elements[k].value = t[k] || ''; });
+    ['label', 'kode', 'desc', 'layout', 'judul', 'perihal', 'kepada', 'body', 'jabatanPos'].forEach(k => { tForm.elements[k].value = t[k] || ''; });
+    tForm.elements.signers.value = String(t.signers || 1);
+    tForm.elements.tujuan.value = t.tujuan || (t.layout === 'naskah' ? 'internal' : 'eksternal');
+    tForm.elements.jabatanPos.value = t.jabatanPos || 'atas';
+    tForm.elements.useTentang.checked = !!t.useTentang;
+    tplAuthority = JSON.parse(JSON.stringify(t.authority || []));
+    authEditor.draw();
     $('#btnDelTpl').hidden = editingNewTpl;
     syncTplLayout(); renderTplPreview();
   }
@@ -219,11 +273,12 @@ Store.ready(() => {
     if ($('[data-tab="templat"]').hidden) return;
     const t = tplDraft();
     const doc = sampleDoc({ layout: t.layout, typeLabel: t.label, judul: t.judul || t.label, perihal: t.perihal, kepada: t.kepada, body: t.body,
-      nomor: Formatter.nomor(S.numbering.pattern, { urut: 1, kode: t.kode || 'UM', instansi: S.kop.instansi, iso: Formatter.todayIso(), digits: Number(S.numbering.digits) || 3 }) });
+      signCount: t.signers, jabatanPos: t.jabatanPos, useTentang: t.useTentang, authority: t.authority, tujuan: t.tujuan,
+      nomor: sampleNomor(t.kode || 'UM', 1, t.tujuan) });
     renderPage('#tplPreview', Formatter.render(doc, { settings: S }), Store.defaultFormat());
   }
   tForm.addEventListener('input', renderTplPreview);
-  tForm.elements.layout.addEventListener('change', () => { syncTplLayout(); renderTplPreview(); });
+  tForm.addEventListener('change', e => { if (e.target.name === 'layout' || e.target.name === 'useTentang') { syncTplLayout(); renderTplPreview(); } });
   $('#tplList').onclick = e => {
     const it = e.target.closest('[data-tkey]'); if (!it) return;
     selTpl = it.dataset.tkey; editingNewTpl = false; renderTpls(); loadTplForm();
@@ -259,48 +314,111 @@ Store.ready(() => {
 
   // ---------- Kop surat ----------
   const iForm = $('#instForm');
-  let pendingLogo = null; // null = tidak berubah
-  const KOP_FIELDS = ['lines', 'alamat', 'kontak', 'kota', 'instansi'];
+  let kopEdit = null; // salinan kop yang sedang diubah (disimpan saat tombol Simpan)
+  const KOP_FIELDS = ['alamat', 'kontak', 'kota', 'unit'];
+  const kopRowsEditor = rowsEditor($('#kopRows'), () => kopEdit.rows, () => renderCoverPreview());
   function loadInst() {
-    KOP_FIELDS.forEach(k => { iForm.elements[k].value = S.kop[k] || ''; });
-    pendingLogo = null;
-    showLogo(S.kop.logo);
+    kopEdit = JSON.parse(JSON.stringify(S.kop));
+    KOP_FIELDS.forEach(k => { iForm.elements[k].value = kopEdit[k] || ''; });
+    kopRowsEditor.draw(); showLogos();
   }
-  function showLogo(src) {
-    $('#logoBox').innerHTML = src ? `<img src="${src}" alt="Logo">` : 'Belum ada logo';
+  function showLogos() {
+    ['left', 'right'].forEach(side => {
+      const l = kopEdit[side === 'left' ? 'logoLeft' : 'logoRight'];
+      $(`[data-box="${side}"]`).innerHTML = l ? `<img src="${l.data}" alt="Logo">` : 'Belum ada';
+      const slot = $(`.logo-slot[data-side="${side}"]`);
+      slot.querySelectorAll('[data-num]').forEach(inp => { inp.value = l ? l[inp.dataset.num] : ''; inp.disabled = !l; });
+      slot.querySelector('[data-remove]').hidden = !l;
+    });
   }
   function kopDraft() {
-    const k = {};
-    KOP_FIELDS.forEach(f => { k[f] = iForm.elements[f].value.trim(); });
-    k.logo = pendingLogo !== null ? pendingLogo : S.kop.logo;
-    return k;
+    KOP_FIELDS.forEach(f => { kopEdit[f] = iForm.elements[f].value.trim(); });
+    return kopEdit;
   }
+  let coverScale = 1;
   function renderCoverPreview() {
-    if ($('[data-tab="sampul"]').hidden) return;
+    if ($('[data-tab="sampul"]').hidden || !kopEdit) return;
     const kop = kopDraft();
     renderPage('#coverPreview', Formatter.render(sampleDoc({ tempat: kop.kota }), { settings: { ...S, kop } }), Store.defaultFormat());
+    const sc = $('#coverPreview .scaler');
+    coverScale = sc ? (parseFloat((sc.style.transform.match(/scale\(([\d.]+)\)/) || [])[1]) || 1) : 1;
   }
-  iForm.addEventListener('input', renderCoverPreview);
-  $('#iLogo').onchange = e => {
+  iForm.addEventListener('input', e => {
+    const num = e.target.dataset.num;
+    if (num) {
+      const side = e.target.closest('.logo-slot').dataset.side, key = side === 'left' ? 'logoLeft' : 'logoRight';
+      const v = parseFloat(e.target.value);
+      if (kopEdit[key] && !isNaN(v)) kopEdit[key] = Store.cleanLogo({ ...kopEdit[key], [num]: v });
+    }
+    renderCoverPreview();
+  });
+  iForm.addEventListener('change', e => {
+    const side = e.target.dataset.file; if (!side) return;
     const file = e.target.files[0]; if (!file) return;
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return toast('Gunakan gambar PNG, JPG, atau WebP');
     const img = new Image();
     img.onload = () => {
-      const max = 400, r = Math.min(1, max / Math.max(img.width, img.height));
+      const max = 500, r = Math.min(1, max / Math.max(img.width, img.height));
       const c = document.createElement('canvas');
       c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      pendingLogo = c.toDataURL('image/png');
       URL.revokeObjectURL(img.src);
-      showLogo(pendingLogo); renderCoverPreview();
+      const key = side === 'left' ? 'logoLeft' : 'logoRight';
+      kopEdit[key] = { data: c.toDataURL('image/png'), w: (kopEdit[key] && kopEdit[key].w) || 2.3, x: 0, y: 0 };
+      e.target.value = '';
+      showLogos(); renderCoverPreview();
     };
     img.onerror = () => toast('Gambar tidak bisa dibaca');
     img.src = URL.createObjectURL(file);
-  };
-  $('#btnRemoveLogo').onclick = () => { pendingLogo = ''; $('#iLogo').value = ''; showLogo(''); renderCoverPreview(); };
+  });
+  iForm.addEventListener('click', e => {
+    const side = e.target.dataset.remove; if (!side) return;
+    kopEdit[side === 'left' ? 'logoLeft' : 'logoRight'] = null;
+    showLogos(); renderCoverPreview();
+  });
+  // seret logo di pratinjau: pindah (✥) atau ubah ukuran dari sudut kanan bawah (⤡)
+  const CM = 37.795;
+  let logoDrag = null;
+  function logoHit(e) {
+    const img = e.target.closest && e.target.closest('#coverPreview img[data-logo]');
+    if (!img) return null;
+    const r = img.getBoundingClientRect();
+    const corner = e.clientX > r.right - 10 && e.clientY > r.bottom - 10;
+    return { img, side: img.dataset.logo, mode: corner ? 'resize' : 'move' };
+  }
+  $('#coverPreview').addEventListener('mousemove', e => {
+    if (logoDrag) return;
+    const h = logoHit(e);
+    $('#coverPreview').style.cursor = h ? (h.mode === 'resize' ? 'nwse-resize' : 'move') : '';
+  });
+  $('#coverPreview').addEventListener('mousedown', e => {
+    const h = logoHit(e); if (!h) return;
+    e.preventDefault();
+    const key = h.side === 'left' ? 'logoLeft' : 'logoRight';
+    logoDrag = { ...h, key, start: { ...kopEdit[key] }, x0: e.clientX, y0: e.clientY };
+    document.body.classList.add(h.mode === 'resize' ? 'logo-resizing' : 'logo-moving');
+  });
+  window.addEventListener('mousemove', e => {
+    if (!logoDrag) return;
+    const d = logoDrag, dx = (e.clientX - d.x0) / coverScale / CM, dy = (e.clientY - d.y0) / coverScale / CM;
+    const st = d.start;
+    const next = d.mode === 'resize' ? { ...st, w: Math.round((st.w + Math.max(dx, dy)) * 10) / 10 } : { ...st, x: Math.round((st.x + dx) * 10) / 10, y: Math.round((st.y + dy) * 10) / 10 };
+    kopEdit[d.key] = Store.cleanLogo(next);
+    // ubah gambar langsung agar seretan terasa halus
+    const img = $(`#coverPreview img[data-logo="${d.side}"]`), l = kopEdit[d.key];
+    if (img) { img.style.width = l.w + 'cm'; img.style.left = l.x + 'cm'; img.style.top = l.y + 'cm'; }
+  });
+  window.addEventListener('mouseup', () => {
+    if (!logoDrag) return;
+    logoDrag = null;
+    document.body.classList.remove('logo-resizing', 'logo-moving');
+    showLogos(); renderCoverPreview();
+    toast('Posisi logo diubah. Klik Simpan Kop Surat.');
+  });
   iForm.onsubmit = e => {
     e.preventDefault();
-    S.kop = kopDraft();
+    if (!kopDraft().rows.some(r => r.text.trim())) return toast('Isi minimal satu baris nama instansi');
+    S.kop = { ...kopDraft(), rows: Store.cleanRows(kopEdit.rows) };
     save('Kop surat disimpan');
     loadInst(); renderCoverPreview();
   };
@@ -331,7 +449,7 @@ Store.ready(() => {
     const it = e.target.closest('[data-sid]'); if (!it) return;
     selSigner = it.dataset.sid; editingNewSigner = false; renderSigners(); loadSignerForm();
   };
-  $('#btnNewSigner').onclick = () => { editingNewSigner = true; renderSigners(); loadSignerForm(); sForm.elements.jabatan.focus(); };
+  $('#btnNewSigner').onclick = () => { editingNewSigner = true; renderSigners(); loadSignerForm(); sForm.elements.nama.focus(); };
   $('#btnCancelSigner').onclick = () => { editingNewSigner = !S.signers.length; renderSigners(); loadSignerForm(); };
   sForm.onsubmit = e => {
     e.preventDefault();
@@ -350,25 +468,47 @@ Store.ready(() => {
 
   // ---------- Penomoran ----------
   const nForm = $('#numForm');
-  function loadNum() { nForm.elements.pattern.value = S.numbering.pattern; nForm.elements.digits.value = String(S.numbering.digits || 3); renderNumSample(); }
+  function loadNum() {
+    const N = S.numbering, e = nForm.elements;
+    e.pattern.value = N.pattern; e.digits.value = String(N.digits || 3);
+    e.internal.value = N.internal || 'A'; e.external.value = N.external || 'B';
+    e.resetYear.value = N.resetYear || 'masehi'; e.hijriOffset.value = String(N.hijriOffset || 0);
+    e.showHijri.checked = N.showHijri !== false;
+    renderNumSample();
+  }
+  function numDraft() {
+    const e = nForm.elements;
+    return { pattern: e.pattern.value.trim(), digits: +e.digits.value || 3, internal: e.internal.value.trim() || 'A', external: e.external.value.trim() || 'B',
+      resetYear: e.resetYear.value, hijriOffset: +e.hijriOffset.value || 0, showHijri: e.showHijri.checked };
+  }
   function renderNumSample() {
-    const t = S.templates[0] || { kode: 'UND' };
-    $('#numSample').textContent = Formatter.nomor(nForm.elements.pattern.value, { urut: 7, kode: t.kode, instansi: S.kop.instansi, iso: Formatter.todayIso(), digits: +nForm.elements.digits.value });
+    const N = numDraft(), t = S.templates[0] || { kode: 'UND' }, iso = Formatter.todayIso();
+    const one = ins => Formatter.nomor(N.pattern, { urut: 7, kode: t.kode, instansi: ins, unit: S.kop.unit, iso, digits: N.digits, hijriOffset: N.hijriOffset });
+    $('#numSample').innerHTML = `${escapeHtml(one(N.internal))} <small>(internal)</small><br>${escapeHtml(one(N.external))} <small>(eksternal)</small>`;
+    $('#hijriToday').textContent = `Hari ini: ${Formatter.tanggal(iso)} = ${Formatter.tanggalH(iso, N.hijriOffset) || '(kalender Hijriah tidak didukung browser ini)'}`;
   }
   nForm.addEventListener('input', renderNumSample);
   nForm.addEventListener('change', renderNumSample);
   nForm.onsubmit = e => {
     e.preventDefault();
-    const pattern = nForm.elements.pattern.value.trim();
-    if (!pattern.includes('{urut}')) return toast('Pola harus memuat {urut}');
-    S.numbering = { pattern, digits: +nForm.elements.digits.value || 3 };
-    save('Pola nomor disimpan');
+    const N = numDraft();
+    if (!N.pattern.includes('{urut}')) return toast('Pola harus memuat {urut}');
+    if (![N.internal, N.external].every(x => /^[A-Za-z0-9.\-]{1,8}$/.test(x))) return toast('Kode internal/eksternal: huruf atau angka, maks. 8');
+    const yearChanged = N.resetYear !== S.numbering.resetYear;
+    S.numbering = N;
+    save('Pengaturan nomor disimpan');
+    if (yearChanged) loadCounters();
   };
   let counters = {};
-  const year = new Date().getFullYear();
+  function counterYear() {
+    const N = S.numbering;
+    if (N.resetYear === 'hijriah') { const h = Formatter.hijri(Formatter.todayIso(), N.hijriOffset); if (h) return h.year; }
+    return new Date().getFullYear();
+  }
   async function loadCounters() {
     try { counters = await Store.getCounters(); } catch (e) { $('#counterList').innerHTML = `<p class="muted">Gagal memuat: ${escapeHtml(e.message)}</p>`; return; }
-    $('#counterYear').textContent = 'tahun ' + year;
+    const year = counterYear();
+    $('#counterYear').textContent = `tahun ${year}${S.numbering.resetYear === 'hijriah' ? ' H' : ''}`;
     const kodes = [...new Set(S.templates.map(t => t.kode).concat(Object.keys(counters).filter(k => k.endsWith('|' + year)).map(k => k.split('|')[0])))];
     $('#counterList').innerHTML = `<table class="user-table"><thead><tr><th>Kode</th><th>Jenis surat</th><th style="width:120px">Nomor terakhir</th></tr></thead><tbody>
       ${kodes.map(k => `<tr><td><b>${escapeHtml(k)}</b></td><td>${escapeHtml(S.templates.filter(t => t.kode === k).map(t => t.label).join(', ') || '-')}</td>
@@ -376,7 +516,7 @@ Store.ready(() => {
       </tbody></table>`;
   }
   $('#btnSaveCounters').onclick = async () => {
-    const next = { ...counters };
+    const next = { ...counters }, year = counterYear();
     document.querySelectorAll('.counter-input').forEach(i => { next[i.dataset.kode + '|' + year] = Math.max(0, parseInt(i.value, 10) || 0); });
     try { await Store.setCounters(next); counters = next; toast('Nomor terakhir disimpan'); }
     catch (e) { toast('Gagal: ' + e.message); }
@@ -422,11 +562,7 @@ Store.ready(() => {
     if (Array.isArray(data.formats)) next.formats = data.formats;
     if (data.defaultFormatId) next.defaultFormatId = String(data.defaultFormatId);
     if (typeof data.lockFormat === 'boolean') next.lockFormat = data.lockFormat;
-    if (data.kop && typeof data.kop === 'object') next.kop = {
-      lines: String(data.kop.lines || ''), alamat: String(data.kop.alamat || ''), kontak: String(data.kop.kontak || ''),
-      kota: String(data.kop.kota || ''), instansi: String(data.kop.instansi || ''),
-      logo: /^data:image\/(png|jpe?g|gif|webp);base64,/.test(data.kop.logo || '') ? data.kop.logo : '',
-    };
+    if (data.kop && typeof data.kop === 'object') next.kop = data.kop; // dibersihkan oleh Store.getSettings
     if (Array.isArray(data.templates)) next.templates = data.templates.filter(t => t && t.key).map(t => ({ ...t, key: slug(String(t.key)) }));
     if (Array.isArray(data.signers)) next.signers = data.signers;
     if (data.numbering && typeof data.numbering === 'object' && String(data.numbering.pattern || '').includes('{urut}')) next.numbering = data.numbering;

@@ -49,11 +49,22 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
   pencarian dan saringan jenis/status, grafik 6 bulan, tombol *Salin* (surat baru dari surat lama), dan
   **agenda surat keluar** (.csv, bisa dibuka di Excel).
 - **Surat baru** dari jenis: Undangan, Permohonan, Pemberitahuan, Keterangan, Tugas, Pengumuman,
-  Berita Acara, atau Kosong. Kalimat pembuka dan penutup sudah disiapkan.
+  Berita Acara, **Surat Keputusan**, atau Kosong. Kalimat pembuka dan penutup sudah disiapkan.
+- **Surat Keputusan (SK)**: judul, nomor, *TENTANG* (pokok keputusan), garis pembatas, lalu konsideran
+  (Menimbang, Mengingat, Memperhatikan) dan diktum (KESATU, KEDUA, ...).
+- **Blok penetapan** untuk naskah berjudul: *Ditetapkan di* / *Pada Tanggal* dengan titik dua sejajar,
+  tanggal Hijriah dan Masehi (huruf H dan M rata ke margin kanan), lalu baris *pihak berwenang* yang
+  huruf, ukuran, dan warnanya bisa diatur.
+- **1 atau 2 penanda tangan** per jenis surat (misalnya Ketua Umum dan Sekretaris Umum); dengan dua
+  penanda tangan, jabatan dan nama keduanya sejajar.
 - **Workspace** (`workspace.html`):
   - Panel kiri *Kelengkapan Surat*: nomor, tempat dan tanggal, sifat, lampiran, perihal, kepada,
     penanda tangan (pilih dari daftar admin), tembusan, kop ya/tidak, dan daftar periksa sebelum cetak.
-  - Tombol **Ambil nomor**: nomor urut berikutnya sesuai pola admin, misalnya `007/UND/FT-UPB/XII/2026`.
+  - Tombol **Ambil nomor**: nomor urut berikutnya sesuai pola admin, misalnya `007/UND/A/VII/2026`
+    (`A` internal, `B` eksternal, `VII` = bulan Hijriah Rajab).
+  - **Bingkai tabel/gambar** ala Word: semua garis, garis luar, garis dalam, atas & bawah, tanpa garis;
+    jenis garis tipis, tebal, ganda, putus-putus.
+  - **Lebar kolom tabel**: arahkan kursor ke garis batas kolom di pratinjau (kursor ↔) lalu seret.
   - Editor teks polos dengan toolbar dan pratinjau A4 lengkap dengan kop surat.
   - Dua bentuk: *surat dinas* (nomor/perihal di kiri, tanggal di kanan, Kepada Yth.) dan
     *naskah berjudul* (judul bergaris bawah di tengah, nomor di bawahnya, tanggal di atas tanda tangan).
@@ -68,10 +79,13 @@ Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun be
 - **Pedoman Format**: pedoman huruf/spasi/margin, pilih satu sebagai *Standar*, dan **kunci format**.
 - **Jenis Surat**: nama, kode nomor (UND, KET, ...), bentuk (surat dinas/naskah), judul, perihal dan tujuan bawaan,
   serta isi baku. Ada pratinjau langsung.
-- **Kop Surat**: nama instansi bertingkat, alamat, kontak, logo, kota, dan kode instansi untuk nomor.
-- **Penanda Tangan**: daftar pejabat (jabatan, nama, NIP) yang bisa dipilih pengguna.
-- **Penomoran**: pola nomor (`{urut}`, `{kode}`, `{instansi}`, `{bulan}`, `{bln}`, `{tahun}`), jumlah digit,
-  dan nomor terakhir per kode untuk tahun berjalan (untuk melanjutkan buku agenda yang sudah ada).
+- **Kop Surat**: nama instansi per baris (huruf, ukuran, warna, tebal/miring/garis bawah tiap baris), alamat,
+  kontak, kota, kode unit, dan **logo kiri dan/atau kanan**. Di pratinjau, seret logo untuk memindahkan
+  (kursor ✥) atau seret sudut kanan bawahnya untuk mengubah ukuran (kursor ⤡).
+- **Penanda Tangan**: daftar pejabat (Nama Lengkap, Jabatan, NIP/NBM) yang bisa dipilih pengguna.
+- **Penomoran**: pola nomor dengan token `{urut}` `{kode}` `{instansi}` (A internal / B eksternal) `{unit}`
+  `{bulan}` (bulan Hijriah, angka Romawi) `{bulanM}` (bulan Masehi, Romawi) `{blnH}` `{bln}` `{tahunH}` `{tahun}`,
+  jumlah digit, reset tahunan Masehi atau Hijriah, koreksi tanggal Hijriah (±hari), dan nomor terakhir per kode.
 - **Pengguna** (dengan server): tambah, ubah, reset kata sandi, ubah peran, atau hapus akun.
 - **Keamanan & Data**: ganti kata sandi, buka/tutup pendaftaran mandiri, ekspor/impor pengaturan (.json).
 
@@ -97,6 +111,9 @@ Semua markup bisa diketik sendiri atau dibuat lewat **toolbar** di atas editor
 | `[tengah]` / `[kiri]` / `[rata]` / `[kanan]` di awal paragraf | perataan paragraf |
 | `[gambar: keterangan \| id]` | gambar (dibuat lewat tombol gambar / tempel / seret) |
 | `[tabel]` diikuti baris `\| a \| b \|` | tabel, baris pertama jadi judul kolom |
+| `[tabel: judul \| bingkai: luar \| garis: tebal \| lebar: 10,45,45]` | tabel dengan bingkai dan lebar kolom (%) |
+| `[gambar: ket \| id \| bingkai: ganda]` | gambar berbingkai |
+| `Menimbang : a. ...` lalu baris `b. ...` | konsideran dengan butir sejajar |
 
 ## Struktur
 

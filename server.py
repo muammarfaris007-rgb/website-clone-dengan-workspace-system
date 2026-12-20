@@ -363,7 +363,7 @@ class Handler(BaseHTTPRequestHandler):
                 data = self.read_json()
                 kode = str(data.get("kode", "")).strip()
                 tahun = data.get("tahun")
-                if not KODE_RE.match(kode) or not isinstance(tahun, int) or not 2000 <= tahun <= 2100:
+                if not KODE_RE.match(kode) or not isinstance(tahun, int) or not 1300 <= tahun <= 2200:
                     raise ApiError(400, "Kode atau tahun surat tidak valid")
                 counters = get_counters(conn)
                 key = f"{kode}|{tahun}"

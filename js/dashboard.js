@@ -82,10 +82,12 @@ Store.ready(() => {
     $('#tplGrid').innerHTML = tpls.map(t =>
       `<button type="button" class="tpl ${t.key === selectedType ? 'selected' : ''}" data-tpl="${escapeHtml(t.key)}"><b>${escapeHtml(t.label)}</b><span>${escapeHtml(t.desc || '')}</span></button>`).join('');
     const S = Store.getSettings();
-    $('#nSigner').innerHTML = S.signers.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.jabatan || s.nama)}${s.nama && s.jabatan ? ' · ' + escapeHtml(s.nama) : ''}</option>`).join('')
+    const opts = S.signers.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.nama || s.jabatan)}${s.nama && s.jabatan ? ' · ' + escapeHtml(s.jabatan.replace(/\n/g, ' ')) : ''}</option>`).join('')
       || '<option value="">(isi nanti)</option>';
+    $('#nSigner').innerHTML = opts; $('#nSigner2').innerHTML = opts;
     const f = $('#newForm');
     f.reset();
+    if (S.signers[1]) $('#nSigner2').value = S.signers[1].id;
     f.tanggal.value = Store.todayIso();
     syncTpl();
     $('#newModal').classList.add('open');
@@ -94,6 +96,8 @@ Store.ready(() => {
   function syncTpl() {
     const t = Store.template(selectedType);
     $('#nKepadaField').hidden = t.layout === 'naskah';
+    $('#nSigner2Field').hidden = t.signers !== 2;
+    $('#lblSigner').textContent = t.signers === 2 ? 'Penanda tangan pertama (kiri)' : 'Penanda tangan';
     $('#nPerihal').placeholder = t.perihal ? 'Contoh: ' + t.perihal.replace(/\.\.\./, '…') : 'Perihal surat';
   }
   $('#btnNew').onclick = openModal;

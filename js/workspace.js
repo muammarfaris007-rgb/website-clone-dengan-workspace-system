@@ -72,21 +72,40 @@ Store.ready(() => {
     e.perihal2.value = doc.perihal || '';
     e.kepada.value = doc.kepada || '';
     e.judul.value = doc.judul || '';
-    const t = doc.ttd || {};
+    e.tujuan.value = doc.tujuan === 'internal' ? 'internal' : 'eksternal';
+    e.useTentang.checked = !!doc.useTentang;
+    e.authority.value = (doc.authority || []).map(r => r.text).join('\n');
+    e.signCount.value = Number(doc.signCount) === 2 ? '2' : '1';
+    e.jabatanPos.value = doc.jabatanPos === 'bawah' ? 'bawah' : 'atas';
+    const t = doc.ttd || {}, t2 = doc.ttd2 || {};
     e.jabatan.value = t.jabatan || ''; e.nama.value = t.nama || ''; e.nip.value = t.nip || '';
+    e.jabatan2.value = t2.jabatan || ''; e.nama2.value = t2.nama || ''; e.nip2.value = t2.nip || '';
     e.tembusan.value = doc.tembusan || '';
     e.showKop.checked = doc.showKop !== false;
     document.querySelectorAll('[data-layout]').forEach(g => { g.hidden = g.dataset.layout !== (doc.layout || 'surat'); });
     $('#typeChip').textContent = doc.typeLabel || '';
     $('#babLabel').textContent = 'ISI ' + (doc.typeLabel || 'SURAT').toUpperCase();
-    renderSigners(); renderNomorHint();
+    syncPanel(); renderSigners(); renderNomorHint();
   }
+  function syncPanel() {
+    const N = Store.getSettings().numbering;
+    const sel = mf.elements.tujuan;
+    sel.options[0].textContent = `Internal (${N.internal || 'A'})`;
+    sel.options[1].textContent = `Eksternal (${N.external || 'B'})`;
+    $('#lblPerihal2').textContent = doc.useTentang ? 'Tentang (pokok keputusan, dicetak)' : 'Perihal (untuk daftar, tidak dicetak)';
+    const two = Number(doc.signCount) === 2;
+    $('[data-signer="2"]').hidden = !two;
+    $('#signerTitle1').textContent = two ? 'Penanda tangan pertama (kiri)' : 'Penanda tangan';
+  }
+  const signerLabel = s => `${escapeHtml(s.nama || s.jabatan)}${s.nama && s.jabatan ? ' · ' + escapeHtml(s.jabatan.replace(/\n/g, ' ')) : ''}`;
   function renderSigners() {
     const list = Store.getSettings().signers;
-    const t = doc.ttd || {};
-    const cur = list.findIndex(s => s.nama === t.nama && s.jabatan === t.jabatan);
-    $('#mSigner').innerHTML = list.map((s, i) => `<option value="${i}" ${i === cur ? 'selected' : ''}>${escapeHtml(s.jabatan || s.nama)}${s.nama && s.jabatan ? ' · ' + escapeHtml(s.nama) : ''}</option>`).join('')
-      + `<option value="" ${cur < 0 ? 'selected' : ''}>Lainnya (isi sendiri)</option>`;
+    document.querySelectorAll('.signer-pick').forEach(sel => {
+      const t = (sel.dataset.pick === '2' ? doc.ttd2 : doc.ttd) || {};
+      const cur = list.findIndex(s => s.nama === t.nama && s.jabatan === t.jabatan);
+      sel.innerHTML = list.map((s, i) => `<option value="${i}" ${i === cur ? 'selected' : ''}>${signerLabel(s)}</option>`).join('')
+        + `<option value="" ${cur < 0 ? 'selected' : ''}>Lainnya (isi sendiri)</option>`;
+    });
   }
   function renderNomorHint() {
     const sample = Store.formatNomor(doc, 'urut').replace('urut', '…');
@@ -101,32 +120,49 @@ Store.ready(() => {
     $('#checklist').innerHTML = items.map(i => `<li class="${i.ok ? 'ok' : ''}">${i.ok ? '✓' : '○'} ${escapeHtml(i.label)}</li>`).join('');
   }
 
+  // baris pihak berwenang: teks dari kotak isian, gaya (huruf, ukuran, warna) dari jenis surat
+  function setAuthority(text) {
+    const old = doc.authority || [];
+    const tplRows = (Store.templates().find(t => t.key === doc.type) || {}).authority || [];
+    const fallback = old[old.length - 1] || tplRows[tplRows.length - 1] || { font: '', size: Store.formatOf(doc).size, color: '#000000', bold: true };
+    doc.authority = text.split('\n').map((line, i) => ({ ...(old[i] || tplRows[i] || fallback), text: line.trim() })).filter(r => r.text);
+  }
+
   mf.addEventListener('input', e => {
     const el = e.target, k = el.name, v = el.value;
     if (!k) return;
-    doc.ttd = doc.ttd || {};
+    doc.ttd = doc.ttd || {}; doc.ttd2 = doc.ttd2 || {};
     if (k === 'perihal' || k === 'perihal2') {
       // nama di daftar ikut perihal selama belum diubah sendiri
-      if (!doc.title || doc.title === doc.perihal) { doc.title = v; $('#docTitle').value = v; }
+      if (!doc.title || doc.title === doc.perihal) { doc.title = v.replace(/\n/g, ' '); $('#docTitle').value = doc.title; }
       doc.perihal = v;
       mf.elements[k === 'perihal' ? 'perihal2' : 'perihal'].value = v;
     } else if (['jabatan', 'nama', 'nip'].includes(k)) {
       doc.ttd[k] = v; renderSigners();
-    } else if (k === 'showKop') doc.showKop = el.checked;
+    } else if (['jabatan2', 'nama2', 'nip2'].includes(k)) {
+      doc.ttd2[k.slice(0, -1)] = v; renderSigners();
+    } else if (k === 'showKop' || k === 'useTentang') { doc[k] = el.checked; syncPanel(); }
+    else if (k === 'authority') setAuthority(v);
+    else if (k === 'signCount') { doc.signCount = Number(v); syncPanel(); }
     else if (k === 'nomor') { doc.nomor = v.trim(); renderNomorHint(); }
     else doc[k] = v;
-    if (k === 'tanggal') renderNomorHint();
+    if (k === 'tanggal' || k === 'tujuan') renderNomorHint();
     markDirty(); schedulePreview();
   });
-  mf.addEventListener('change', e => { if (e.target.name === 'showKop') { doc.showKop = e.target.checked; markDirty(); schedulePreview(); } });
+  mf.addEventListener('change', e => {
+    const el = e.target;
+    if (el.type === 'checkbox') { doc[el.name] = el.checked; syncPanel(); markDirty(); schedulePreview(); }
+  });
   mf.addEventListener('submit', e => e.preventDefault());
-  $('#mSigner').onchange = e => {
-    const s = Store.getSettings().signers[e.target.value];
-    if (!s) { mf.elements.jabatan.focus(); return; }
-    doc.ttd = { jabatan: s.jabatan, nama: s.nama, nip: s.nip };
-    mf.elements.jabatan.value = s.jabatan; mf.elements.nama.value = s.nama; mf.elements.nip.value = s.nip;
+  document.querySelectorAll('.signer-pick').forEach(sel => sel.addEventListener('change', e => {
+    e.stopPropagation();
+    const n = sel.dataset.pick === '2' ? '2' : '';
+    const s = Store.getSettings().signers[sel.value];
+    if (!s) { mf.elements['nama' + n].focus(); return; }
+    doc[n ? 'ttd2' : 'ttd'] = { jabatan: s.jabatan, nama: s.nama, nip: s.nip };
+    mf.elements['jabatan' + n].value = s.jabatan; mf.elements['nama' + n].value = s.nama; mf.elements['nip' + n].value = s.nip;
     markDirty(); schedulePreview();
-  };
+  }));
 
   $('#btnNomor').onclick = async () => {
     if (!doc.tanggal) return toast('Isi tanggal surat dulu');
@@ -134,7 +170,7 @@ Store.ready(() => {
     const btn = $('#btnNomor');
     btn.disabled = true;
     try {
-      const urut = await Store.nextNumber(doc.kode || 'UM', doc.tanggal.slice(0, 4));
+      const urut = await Store.nextNumber(doc.kode || 'UM', Store.counterYear(doc));
       doc.nomor = Store.formatNomor(doc, urut);
       mf.elements.nomor.value = doc.nomor;
       saveNow(); renderNomorHint(); renderPreview(); renderChecklist();
@@ -228,6 +264,56 @@ Store.ready(() => {
     box.style.marginBottom = (box.scrollHeight * currentScale) + 'px';
   }
   window.addEventListener('resize', () => fitPreview());
+
+  // ---------- Lebar kolom tabel: arahkan ke garis batas kolom di pratinjau (kursor ↔) lalu seret ----------
+  const previewBox = $('#preview');
+  let colDrag = null;
+  function columnEdge(e) {
+    const cell = e.target.closest && e.target.closest('.f-table td, .f-table th');
+    if (!cell) return null;
+    const table = cell.closest('.f-table');
+    const r = cell.getBoundingClientRect();
+    let idx = null;
+    if (Math.abs(e.clientX - r.right) <= 5) idx = cell.cellIndex;
+    else if (Math.abs(e.clientX - r.left) <= 5 && cell.cellIndex > 0) idx = cell.cellIndex - 1;
+    if (idx == null || idx >= Number(table.dataset.cols) - 1) return null;
+    return { table, idx };
+  }
+  previewBox.addEventListener('mousemove', e => {
+    if (!colDrag) previewBox.style.cursor = columnEdge(e) ? 'col-resize' : '';
+  });
+  previewBox.addEventListener('mousedown', e => {
+    const hit = columnEdge(e); if (!hit) return;
+    e.preventDefault();
+    const { table, idx } = hit;
+    const C = Number(table.dataset.cols);
+    const row = [...table.rows].find(r => r.cells.length === C) || table.rows[0];
+    const tw = table.getBoundingClientRect().width;
+    const widths = [...row.cells].map(c => c.getBoundingClientRect().width / tw * 100);
+    let cg = table.querySelector('colgroup');
+    if (!cg) { cg = document.createElement('colgroup'); widths.forEach(() => cg.appendChild(document.createElement('col'))); table.prepend(cg); }
+    table.style.tableLayout = 'fixed';
+    [...cg.children].forEach((c, i) => { c.style.width = widths[i] + '%'; });
+    colDrag = { idx, widths, startX: e.clientX, tw, cg, line: Number(table.dataset.line) };
+    document.body.classList.add('col-resizing');
+  });
+  window.addEventListener('mousemove', e => {
+    if (!colDrag) return;
+    const d = colDrag, a = d.widths[d.idx], b = d.widths[d.idx + 1];
+    const na = Math.max(4, Math.min(a + b - 4, a + (e.clientX - d.startX) / d.tw * 100));
+    d.cur = d.widths.slice(); d.cur[d.idx] = na; d.cur[d.idx + 1] = a + b - na;
+    [...d.cg.children].forEach((c, i) => { c.style.width = d.cur[i] + '%'; });
+  });
+  window.addEventListener('mouseup', () => {
+    if (!colDrag) return;
+    const d = colDrag; colDrag = null;
+    document.body.classList.remove('col-resizing');
+    if (!d.cur) return;
+    const r = d.cur.map(w => Math.max(1, Math.round(w)));
+    r[r.length - 1] += 100 - r.reduce((x, y) => x + y, 0);
+    tools.setTagOpts(d.line, { lebar: r.join(',') });
+    toast('Lebar kolom: ' + r.join('% · ') + '%');
+  });
 
   // ---------- Mode tampilan ----------
   function setMode(mode) {
@@ -337,10 +423,10 @@ Store.ready(() => {
     let n = 0;
     // gambar (isi surat dan logo kop) jadi lampiran MHTML agar terbuka di Word
     const body = Formatter.render(doc, { plain: true }).replace(
-      /<img class="(f-img|l-kop-img)" src="data:image\/(png|jpe?g|webp|gif);base64,([A-Za-z0-9+/=]+)"( data-img="([^"]+)")?([^>]*)>/g,
+      /<img class="(f-img|l-kop-img)"(?: data-logo="(?:left|right)")? src="data:image\/(png|jpe?g|webp|gif);base64,([A-Za-z0-9+/=]+)"( data-img="([^"]+)")?([^>]*)>/g,
       (all, cls, ext, b64, _d, id, rest) => {
         let w, h;
-        if (cls === 'l-kop-img') { w = 87; h = 0; }
+        if (cls === 'l-kop-img') { w = Math.round((parseFloat((rest.match(/width:([\d.]+)cm/) || [])[1]) || 2.3) * 37.8); h = 0; }
         else {
           const im = (doc.images || {})[id] || {};
           w = Math.min(500, im.w || 500); h = im.w ? Math.round(im.h * w / im.w) : 0;

@@ -192,6 +192,7 @@ const Toolbar = (() => {
           <div class="row"><label>Baris<input name="rows" type="number" min="1" max="30" value="3"></label>
           <label>Kolom<input name="cols" type="number" min="1" max="10" value="3"></label></div>
           <label>Judul tabel (boleh kosong)<input name="cap" placeholder="Daftar peserta"></label>
+          ${borderPicker('semua', 'tipis')}
           <button class="btn btn-primary btn-sm">Sisipkan</button>
         </form>`, () => {
         const f = pop.querySelector('form');
@@ -203,7 +204,8 @@ const Toolbar = (() => {
           const head = '| ' + Array.from({ length: cols }, (_, i) => i === 0 ? 'No' : `Kolom ${i}`).join(' | ') + ' |';
           const body = Array.from({ length: rows }, (_, r) => '| ' + Array.from({ length: cols }, (_, c) => c === 0 ? String(r + 1) : '...').join(' | ') + ' |');
           closePop();
-          const tag = cap ? `[tabel: ${cap}]` : '[tabel]';
+          const opt = borderOpts(f, 'semua');
+          const tag = `[tabel${cap || opt ? ': ' : ''}${cap}${cap && opt ? ' | ' : ''}${opt}]`;
           insertBlock(`${tag}\n${head}\n${body.join('\n')}`, tag.length + 3, 2);
           toast('Ubah isi sel di antara tanda |');
         };
@@ -267,6 +269,89 @@ const Toolbar = (() => {
       } catch (err) { toast(err.message); }
     }
 
+    // ---------- bingkai (borders) tabel dan gambar ----------
+    const B_LABEL = { semua: 'Semua garis', luar: 'Garis luar', dalam: 'Garis dalam', horizontal: 'Atas & bawah', tanpa: 'Tanpa garis' };
+    const B_ICON = {
+      semua: '<rect x="3" y="3" width="18" height="18"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="12" y1="3" x2="12" y2="21"/>',
+      luar: '<rect x="3" y="3" width="18" height="18"/><line x1="3" y1="12" x2="21" y2="12" stroke-dasharray="2 2" opacity=".4"/><line x1="12" y1="3" x2="12" y2="21" stroke-dasharray="2 2" opacity=".4"/>',
+      dalam: '<rect x="3" y="3" width="18" height="18" stroke-dasharray="2 2" opacity=".4"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="12" y1="3" x2="12" y2="21"/>',
+      horizontal: '<line x1="3" y1="3" x2="21" y2="3"/><line x1="3" y1="8" x2="21" y2="8"/><line x1="3" y1="21" x2="21" y2="21"/><rect x="3" y="3" width="18" height="18" stroke-dasharray="2 2" opacity=".4"/>',
+      tanpa: '<rect x="3" y="3" width="18" height="18" stroke-dasharray="2 2" opacity=".4"/><line x1="3" y1="12" x2="21" y2="12" stroke-dasharray="2 2" opacity=".4"/><line x1="12" y1="3" x2="12" y2="21" stroke-dasharray="2 2" opacity=".4"/>',
+    };
+    function borderPicker(mode, line, forImage) {
+      const modes = forImage ? ['luar', 'tanpa'] : Object.keys(B_LABEL);
+      return `<div class="tb-borders" role="radiogroup" aria-label="Bingkai">${modes.map(m =>
+        `<label title="${forImage ? (m === 'luar' ? 'Bingkai' : 'Tanpa bingkai') : B_LABEL[m]}"><input type="radio" name="bingkai" value="${m}" ${m === mode ? 'checked' : ''}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">${B_ICON[m]}</svg><span>${forImage ? (m === 'luar' ? 'Bingkai' : 'Tanpa') : B_LABEL[m]}</span></label>`).join('')}</div>
+        <label>Jenis garis<select name="garis">${[['tipis', 'Tipis'], ['tebal', 'Tebal'], ['ganda', 'Ganda (double)'], ['putus', 'Putus-putus']].map(([v, l]) => `<option value="${v}" ${v === line ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
+    }
+    function borderOpts(f, def) {
+      const mode = (f.querySelector('[name=bingkai]:checked') || {}).value || def;
+      const line = f.garis.value;
+      const o = [];
+      if (mode !== def) o.push(`bingkai: ${mode}`);
+      if (line !== 'tipis' && mode !== 'tanpa') o.push(`garis: ${line}`);
+      return o.join(' | ');
+    }
+    // cari tag [tabel ...] atau [gambar ...] tempat kursor berada
+    function blockAtCursor() {
+      const ls = editor.value.split('\n');
+      let n = editor.value.slice(0, editor.selectionStart).split('\n').length - 1;
+      if (/^\s*\[gambar/i.test(ls[n])) return { n, kind: 'gambar' };
+      while (n >= 0 && /^\s*\|/.test(ls[n])) n--;
+      if (n >= 0 && /^\s*\[tabel/i.test(ls[n])) return { n, kind: 'tabel' };
+      return null;
+    }
+    function lineStart(ls, n) { return ls.slice(0, n).reduce((a, l) => a + l.length + 1, 0); }
+    // ubah satu opsi di tag (bingkai/garis/lebar); value kosong = hapus
+    function setTagOpts(n, changes) {
+      const ls = editor.value.split('\n');
+      const m = ls[n].match(/^(\s*)\[(tabel|gambar)\s*:?\s*([^\]]*)\](.*)$/i);
+      if (!m) return;
+      let parts = m[3].split('|').map(x => x.trim());
+      const isOpt = p => /^(bingkai|garis|lebar)\s*:/i.test(p);
+      const head = m[2].toLowerCase() === 'gambar' ? parts.slice(0, 2).filter((p, i) => i === 0 || !isOpt(p)) : parts.filter(p => !isOpt(p));
+      const opts = {};
+      parts.filter(isOpt).forEach(p => { const [k, ...v] = p.split(':'); opts[k.trim().toLowerCase()] = v.join(':').trim(); });
+      Object.assign(opts, changes);
+      if (m[2].toLowerCase() === 'gambar') parts = [...head, ...parts.slice(2).filter(p => !isOpt(p))];
+      else parts = head;
+      const optStr = Object.entries(opts).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`);
+      const all = [...parts, ...optStr].filter((p, i) => p || i === 0);
+      let inner = all.join(' | ');
+      if (m[2].toLowerCase() === 'tabel') inner = inner.replace(/^\s*\|\s*/, '');
+      const text = `${m[1]}[${m[2].toLowerCase()}${inner ? ': ' + inner : ''}]${m[4]}`;
+      const st = lineStart(ls, n);
+      const caret = editor.selectionStart;
+      replaceRange(st, st + ls[n].length, text);
+      editor.setSelectionRange(Math.min(caret, editor.value.length), Math.min(caret, editor.value.length));
+    }
+    function bordersPop(btn) {
+      const blk = blockAtCursor();
+      if (!blk) return toast('Letakkan kursor di tabel atau gambar dulu');
+      const tag = editor.value.split('\n')[blk.n];
+      const cur = k => ((tag.match(new RegExp(k + '\\s*:\\s*([a-z]+)', 'i')) || [])[1] || '').toLowerCase();
+      const img = blk.kind === 'gambar';
+      const mode = cur('bingkai') || (img ? 'tanpa' : 'semua');
+      openPop(btn, `<form class="tb-form">
+          <b>Bingkai ${img ? 'gambar' : 'tabel'}</b>
+          ${borderPicker(img && mode !== 'tanpa' ? 'luar' : mode, cur('garis') || 'tipis', img)}
+          <small>${img ? 'Garis di sekeliling gambar.' : 'Atur lebar kolom: arahkan ke garis batas kolom di pratinjau lalu seret.'}</small>
+          <button class="btn btn-primary btn-sm">Terapkan</button>
+        </form>`, () => {
+        const f = pop.querySelector('form');
+        f.onsubmit = e => {
+          e.preventDefault();
+          let m = (f.querySelector('[name=bingkai]:checked') || {}).value;
+          const line = f.garis.value;
+          if (img) m = m === 'luar' ? line : 'tanpa';
+          closePop();
+          setTagOpts(blk.n, img ? { bingkai: m === 'tanpa' ? '' : m, garis: '' } : { bingkai: m === 'semua' ? '' : m, garis: line === 'tipis' || m === 'tanpa' ? '' : line });
+          toast('Bingkai diterapkan');
+        };
+      });
+    }
+
     function detailPop(btn) {
       openPop(btn, `<div class="tb-form tb-list">
           <b>Rincian sejajar</b>
@@ -307,7 +392,7 @@ const Toolbar = (() => {
       const btn = e.target.closest('button[data-tb]'); if (!btn) return;
       const k = btn.dataset.tb;
       if (pop.dataset.for === k && !pop.hidden) return closePop();
-      if (!['table', 'image', 'detail', 'phrase'].includes(k)) closePop();
+      if (!['table', 'image', 'detail', 'phrase', 'borders'].includes(k)) closePop();
       ({
         bold: () => wrap('**', 'teks tebal'),
         italic: () => wrap('*', 'teks miring'),
@@ -320,6 +405,7 @@ const Toolbar = (() => {
         table: () => tablePop(btn),
         image: () => imagePop(btn),
         detail: () => detailPop(btn),
+        borders: () => bordersPop(btn),
         phrase: () => phrasePop(btn),
       })[k]?.();
     });
@@ -346,7 +432,7 @@ const Toolbar = (() => {
       if (file) { e.preventDefault(); addImage(file, ''); }
     });
 
-    return { insertText, insertBlock, syncStyle, closePop };
+    return { insertText, insertBlock, syncStyle, closePop, setTagOpts };
   }
 
   return { attach };

@@ -1,6 +1,7 @@
 // Mengubah teks polos menjadi surat resmi berformat (kop, nomor, tanggal, tanda tangan)
 const Formatter = (() => {
   const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const BULAN_H = ['Muharram', 'Safar', 'Rabiul Awal', 'Rabiul Akhir', 'Jumadil Awal', 'Jumadil Akhir', 'Rajab', 'Syakban', 'Ramadan', 'Syawal', 'Zulkaidah', 'Zulhijah'];
   const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 
@@ -21,16 +22,37 @@ const Formatter = (() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
+  // Tanggal Hijriah (kalender Umm al-Qura). offset: koreksi hari sesuai ketetapan setempat
+  const hijriFmt = (() => { try { return new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric', month: 'numeric', year: 'numeric' }); } catch { return null; } })();
+  function hijri(iso, offset = 0) {
+    const d = parseDate(iso);
+    if (!d || !hijriFmt) return null;
+    d.setDate(d.getDate() + (Number(offset) || 0));
+    const p = {};
+    hijriFmt.formatToParts(d).forEach(x => { p[x.type] = x.value; });
+    const day = parseInt(p.day, 10), month = parseInt(p.month, 10), year = parseInt(p.year, 10);
+    return isNaN(day + month + year) ? null : { day, month, year, monthName: BULAN_H[month - 1] };
+  }
+  function tanggalH(iso, offset) {
+    const h = hijri(iso, offset);
+    return h ? `${h.day} ${h.monthName} ${h.year} H` : '';
+  }
 
-  // Nomor surat dari pola, contoh {urut}/{kode}/{instansi}/{bulan}/{tahun} -> 007/UND/FT-UPB/XII/2026
-  function nomor(pattern, { urut, kode, instansi, iso, digits = 3 }) {
+  // Nomor surat dari pola, contoh {urut}/{kode}/{instansi}/{bulan}/{tahun} -> 007/SK/A/VII/2026
+  // {bulan} = bulan Hijriah (Romawi), {instansi} = A (internal) / B (eksternal)
+  function nomor(pattern, { urut, kode, instansi, unit, iso, digits = 3, hijriOffset = 0 }) {
     const d = parseDate(iso) || new Date();
+    const h = hijri(iso || todayIso(), hijriOffset) || { month: d.getMonth() + 1, year: d.getFullYear() };
     return String(pattern || '{urut}/{kode}/{instansi}/{bulan}/{tahun}')
       .replace(/\{urut\}/g, String(urut).padStart(digits, '0'))
       .replace(/\{kode\}/g, kode || '')
       .replace(/\{instansi\}/g, instansi || '')
-      .replace(/\{bulan\}/g, ROMAN[d.getMonth() + 1])
+      .replace(/\{unit\}/g, unit || '')
+      .replace(/\{bulan\}/g, ROMAN[h.month])
+      .replace(/\{bulanM\}/g, ROMAN[d.getMonth() + 1])
+      .replace(/\{blnH\}/g, String(h.month).padStart(2, '0'))
       .replace(/\{bln\}/g, String(d.getMonth() + 1).padStart(2, '0'))
+      .replace(/\{tahunH\}/g, String(h.year))
       .replace(/\{tahun\}/g, String(d.getFullYear()))
       .replace(/\/{2,}/g, '/').replace(/^\/|\/$/g, '');
   }
@@ -46,15 +68,55 @@ const Formatter = (() => {
     return s;
   }
   const lines = s => String(s || '').replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
-  const multiline = s => lines(s).map(inline).join('<br>');
+
+  // ---------- Baris bergaya (kop, pihak berwenang): huruf, ukuran, warna per baris ----------
+  const COLOR_OK = /^#[0-9a-f]{6}$/i;
+  function rowStyle(r) {
+    const st = [];
+    if (r.font && FONT_STACK[r.font]) st.push(`font-family:${FONT_STACK[r.font].replace(/"/g, "'")}`);
+    if (Number(r.size) > 0) st.push(`font-size:${Math.min(40, Number(r.size))}pt`);
+    if (COLOR_OK.test(r.color || '') && r.color.toLowerCase() !== '#000000') st.push(`color:${r.color}`);
+    st.push(`font-weight:${r.bold === false ? 'normal' : 'bold'}`);
+    if (r.italic) st.push('font-style:italic');
+    if (r.underline) st.push('text-decoration:underline');
+    return st.join(';');
+  }
+  const rowsHtml = (rows, cls) => (rows || []).filter(r => r && String(r.text || '').trim())
+    .map(r => `<p class="${cls}" style="${rowStyle(r)}">${escapeHtml(r.text)}</p>`).join('');
+  // pengaturan kop versi lama (teks per baris) -> baris bergaya
+  function kopRows(k) {
+    if (Array.isArray(k.rows)) return k.rows;
+    const ls = lines(k.lines);
+    return ls.map((text, i) => ({ text, font: '', size: i === ls.length - 1 ? 16 : 13, color: '#000000', bold: true }));
+  }
 
   const ALIGN_TAG = /^\[(kiri|tengah|rata|kanan)\]\s*/i;
   const ALIGN_CLASS = { kiri: 'f-left', tengah: 'f-center', rata: 'f-justify', kanan: 'f-right' };
   const IMG_DATA = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
   // "Hari/Tanggal : Senin" -> rincian yang titik duanya sejajar
   const DETAIL = /^([^:|\[>#\s][^:]{0,31}?)\s+:\s*(.*)$/;
+  const MARKER = /^([a-z]|\d{1,2})[.)]\s+(.*)$/;
 
-  // Isi surat: paragraf, daftar, rincian sejajar, tabel, gambar, kutipan
+  // ---------- Bingkai tabel dan gambar ----------
+  const LINE = { tipis: '1px solid #000', tebal: '2.5px solid #000', ganda: '3px double #000', putus: '1px dashed #000' };
+  const BINGKAI = ['semua', 'luar', 'dalam', 'horizontal', 'tanpa'];
+  const OPT_RE = /^(bingkai|garis|lebar)\s*:\s*(.*)$/i;
+  function parseOpts(parts) {
+    const o = {}, rest = [];
+    parts.forEach(p => { const m = p.match(OPT_RE); if (m) o[m[1].toLowerCase()] = m[2].trim().toLowerCase(); else rest.push(p); });
+    return { o, rest };
+  }
+  function cellBorder(mode, line, r, c, R, C) {
+    const L = LINE[line] || LINE.tipis, N = 'none';
+    let t = N, b = N, l = N, rt = N;
+    if (mode === 'semua') t = b = l = rt = L;
+    else if (mode === 'luar') { if (r === 0) t = L; if (r === R - 1) b = L; if (c === 0) l = L; if (c === C - 1) rt = L; }
+    else if (mode === 'dalam') { if (r > 0) t = L; if (c > 0) l = L; }
+    else if (mode === 'horizontal') { if (r === 0) t = b = L; if (r === R - 1) b = L; }
+    return `border-top:${t};border-right:${rt};border-bottom:${b};border-left:${l}`;
+  }
+
+  // Isi surat: paragraf, daftar, rincian sejajar (termasuk konsideran a., b.), tabel, gambar, kutipan
   function renderBody(body, images = {}) {
     const out = [];
     const src = String(body || '').replace(/\r/g, '').split('\n');
@@ -75,9 +137,12 @@ const Formatter = (() => {
       if (list) out.push(`<${list.tag} class="f-list">${list.items.map(i => `<li>${inline(i)}</li>`).join('')}</${list.tag}>`);
       list = null;
     };
+    const valueHtml = d => d.items
+      ? `<table class="f-items">${d.items.map(it => `<tr><td class="f-im">${escapeHtml(it.m)}</td><td class="f-it">${inline(it.t)}</td></tr>`).join('')}</table>`
+      : inline(d.v);
     const flushDetail = () => {
-      if (detail.length) out.push(`<table class="f-detail">${detail.map(([k, v]) =>
-        `<tr><td class="f-dk">${inline(k)}</td><td class="f-dc">:</td><td class="f-dv">${inline(v)}</td></tr>`).join('')}</table>`);
+      if (detail.length) out.push(`<table class="f-detail">${detail.map(d =>
+        `<tr><td class="f-dk">${inline(d.k)}</td><td class="f-dc">:</td><td class="f-dv">${valueHtml(d)}</td></tr>`).join('')}</table>`);
       detail = [];
     };
     const flush = () => { flushPara(); flushList(); flushDetail(); };
@@ -86,26 +151,34 @@ const Formatter = (() => {
       const line = src[i].trim();
       let m;
       if (!line) { flush(); continue; }
+      const last = detail[detail.length - 1];
 
-      if ((m = line.match(/^#{1,3}\s+(.+)/))) {
+      if (last && last.items && (m = line.match(MARKER))) {
+        // lanjutan konsideran: b. ..., 2. ...
+        last.items.push({ m: line.slice(0, line.indexOf(m[2])).trim(), t: m[2] });
+      } else if ((m = line.match(/^#{1,3}\s+(.+)/))) {
         flush();
         out.push(`<p class="f-h2">${inline(m[1])}</p>`);
       } else if ((m = line.match(/^\[gambar\s*:?\s*([^\]]*)\]/i))) {
         flush();
-        let cap = m[1] || '', id = '';
-        const bar = cap.lastIndexOf('|');
-        if (bar >= 0) { id = cap.slice(bar + 1).trim(); cap = cap.slice(0, bar).trim(); }
+        const parts = m[1].split('|').map(x => x.trim());
+        const { o, rest } = parseOpts(parts.slice(1));
+        const cap = parts[0] || '', id = rest[0] || '';
         const img = id && images[id];
+        const border = o.bingkai && o.bingkai !== 'tanpa' ? `border:${(LINE[o.bingkai] || LINE.tipis)};padding:2px;` : '';
         const pic = img && IMG_DATA.test(img.data || '')
-          ? `<img class="f-img" src="${img.data}" data-img="${escapeHtml(id)}" alt="${escapeHtml(cap)}">`
+          ? `<img class="f-img" src="${img.data}" data-img="${escapeHtml(id)}" alt="${escapeHtml(cap)}"${border ? ` style="${border}"` : ''}>`
           : `<div class="f-figbox">${id ? '[ gambar tidak ditemukan ]' : '[ tempat gambar ]'}</div>`;
-        out.push(`<div class="f-figure">${pic}${cap ? `<p class="f-caption">${inline(cap)}</p>` : ''}</div>`);
+        out.push(`<div class="f-figure" data-line="${i}">${pic}${cap ? `<p class="f-caption">${inline(cap)}</p>` : ''}</div>`);
       } else if ((m = line.match(/^>\s?(.*)/))) {
         flushList(); flushDetail();
         if (para.length) { const q = quote; quote = []; flushPara(); quote = q; }
         quote.push(m[1]);
       } else if ((m = line.match(/^\[tabel\s*:?\s*([^\]]*)\]/i))) {
         flush();
+        const tagLine = i;
+        const { o, rest } = parseOpts(m[1].split('|').map(x => x.trim()));
+        const cap = rest.join(' | ').trim();
         const rows = [];
         while (i + 1 < src.length && src[i + 1].trim().startsWith('|')) {
           i++;
@@ -113,11 +186,15 @@ const Formatter = (() => {
           if (cells.every(c => /^:?-{2,}:?$/.test(c))) continue;
           rows.push(cells);
         }
-        let t = m[1].trim() ? `<p class="f-caption">${inline(m[1].trim())}</p>` : '';
-        t += '<table class="f-table">';
+        const mode = BINGKAI.includes(o.bingkai) ? o.bingkai : 'semua';
+        const C = Math.max(1, ...rows.map(r => r.length));
+        const widths = (o.lebar || '').split(',').map(x => parseFloat(x)).filter(x => x > 0);
+        const cols = widths.length === C ? `<colgroup>${widths.map(w => `<col style="width:${w}%">`).join('')}</colgroup>` : '';
+        let t = cap ? `<p class="f-caption">${inline(cap)}</p>` : '';
+        t += `<table class="f-table" data-line="${tagLine}" data-cols="${C}">${cols}`;
         rows.forEach((r, ri) => {
           const tag = ri === 0 ? 'th' : 'td';
-          t += '<tr>' + r.map(c => `<${tag}>${inline(c)}</${tag}>`).join('') + '</tr>';
+          t += '<tr>' + r.map((c, ci) => `<${tag} style="${cellBorder(mode, o.garis, ri, ci, rows.length, r.length)}">${inline(c)}</${tag}>`).join('') + '</tr>';
         });
         if (!rows.length) t += '<tr><td>(isi tabel dengan baris diawali tanda | )</td></tr>';
         out.push(t + '</table>');
@@ -131,7 +208,8 @@ const Formatter = (() => {
         list.items.push(m[1]);
       } else if ((m = line.match(DETAIL)) && m[1].trim().split(/\s+/).length <= 4) {
         flushList(); flushPara();
-        detail.push([m[1].trim(), m[2]]);
+        const v = m[2], mk = v.match(MARKER);
+        detail.push(mk ? { k: m[1].trim(), items: [{ m: v.slice(0, v.indexOf(mk[2])).trim(), t: mk[2] }] } : { k: m[1].trim(), v });
       } else {
         flushList(); flushDetail();
         if (quote.length) flushPara();
@@ -142,31 +220,68 @@ const Formatter = (() => {
     return out.join('\n');
   }
 
-  // ---------- Kop surat ----------
+  // ---------- Kop surat: baris bergaya + logo kiri/kanan yang bisa digeser dan diubah ukurannya ----------
   const LOGO_OK = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/;
+  function logoOf(k, side) {
+    let l = side === 'left' ? (k.logoLeft || (k.logo ? { data: k.logo } : null)) : k.logoRight;
+    if (!l || !LOGO_OK.test(l.data || '')) return null;
+    return { data: l.data, w: Math.min(8, Math.max(0.8, Number(l.w) || 2.3)), x: Number(l.x) || 0, y: Number(l.y) || 0 };
+  }
   function kop(k) {
     k = k || {};
-    const ls = lines(k.lines);
-    if (!ls.length && !k.logo) return '';
-    const logo = LOGO_OK.test(k.logo || '') ? `<img class="l-kop-img" src="${k.logo}" alt="Logo">` : '';
-    const text = ls.map((l, i) => `<p class="l-kop-l${i === ls.length - 1 ? ' l-kop-main' : ''}">${escapeHtml(l)}</p>`).join('')
+    const rows = kopRows(k);
+    const L = logoOf(k, 'left'), R = logoOf(k, 'right');
+    if (!rows.some(r => String(r.text || '').trim()) && !L && !R) return '';
+    const img = (l, side) => l ? `<img class="l-kop-img" data-logo="${side}" src="${l.data}" alt="Logo" style="width:${l.w}cm;position:relative;left:${l.x}cm;top:${l.y}cm">` : '';
+    const side = (L || R) ? Math.max(L ? L.w : 0, R ? R.w : 0) + 0.2 : 0;
+    const text = rowsHtml(rows, 'l-kop-l')
       + lines(k.alamat).concat(lines(k.kontak)).map(l => `<p class="l-kop-addr">${escapeHtml(l)}</p>`).join('');
-    return `<table class="l-kop"><tr><td class="l-kop-logo">${logo}</td><td class="l-kop-text">${text}</td><td class="l-kop-logo"></td></tr></table><p class="l-kop-line">&nbsp;</p>`;
+    const cell = (l, s) => side ? `<td class="l-kop-logo" style="width:${side}cm">${img(l, s)}</td>` : '';
+    return `<table class="l-kop"><tr>${cell(L, 'left')}<td class="l-kop-text">${text}</td>${cell(R, 'right')}</tr></table><p class="l-kop-line">&nbsp;</p>`;
   }
 
   const ph = (text, plain) => plain ? '…………' : `<span class="l-ph">${escapeHtml(text)}</span>`;
 
-  function signature(doc, withDate, plain) {
-    const t = doc.ttd || {};
-    const place = escapeHtml(doc.tempat || '');
-    const date = tanggal(doc.tanggal);
-    const nip = (t.nip || '').trim();
-    return `<table class="l-sign-wrap"><tr><td class="l-sign-space">&nbsp;</td><td class="l-sign">
-      ${withDate ? `<p>${place}${place && date ? ', ' : ''}${escapeHtml(date)}</p>` : ''}
-      <p>${t.jabatan ? multiline(t.jabatan) + ',' : ph('Jabatan penanda tangan,', plain)}</p>
-      <p class="l-sign-gap">&nbsp;</p>
-      <p><b><u>${t.nama ? escapeHtml(t.nama) : ph('Nama Penanda Tangan', plain)}</u></b>${nip ? `<br>${/^(NIP|NIK|NIDN|NIY)\b/i.test(nip) ? '' : 'NIP. '}${escapeHtml(nip)}` : ''}</p>
-    </td></tr></table>`;
+  // "Ditetapkan di / Pada Tanggal": titik dua sejajar, H dan M rata kanan di ujung margin
+  function penetapan(doc, S, plain) {
+    const N = S.numbering || {};
+    const h = N.showHijri === false ? null : hijri(doc.tanggal, N.hijriOffset);
+    const d = parseDate(doc.tanggal);
+    const place = doc.tempat ? escapeHtml(doc.tempat) : ph('Tempat', plain);
+    const rowsDate = !d ? `<tr><td class="l-pk">Pada Tanggal</td><td class="l-pc">:</td><td colspan="2">${ph('Tanggal', plain)}</td></tr>`
+      : h ? `<tr><td class="l-pk">Pada Tanggal</td><td class="l-pc">:</td><td class="l-pd l-pu">${h.day} ${h.monthName}</td><td class="l-py l-pu">${h.year} H</td></tr>
+          <tr><td></td><td></td><td class="l-pd">${d.getDate()} ${BULAN[d.getMonth()]}</td><td class="l-py">${d.getFullYear()} M</td></tr>`
+      : `<tr><td class="l-pk">Pada Tanggal</td><td class="l-pc">:</td><td class="l-pd">${d.getDate()} ${BULAN[d.getMonth()]}</td><td class="l-py">${d.getFullYear()}</td></tr>`;
+    return `<table class="l-penetapan"><tr><td class="l-pk">Ditetapkan di</td><td class="l-pc">:</td><td colspan="2">${place}</td></tr>${rowsDate}</table>`;
+  }
+
+  // Tanda tangan: 1 orang (kanan) atau 2 orang (kiri-kanan, nama dan jabatan sejajar)
+  function closing(doc, S, plain) {
+    const pos = doc.jabatanPos === 'bawah' ? 'bawah' : 'atas';
+    const two = Number(doc.signCount) === 2;
+    const signers = two ? [doc.ttd || {}, doc.ttd2 || {}] : [doc.ttd || {}];
+    const jab = (t, comma) => t.jabatan ? lines(t.jabatan).map(inline).join('<br>') + (comma ? ',' : '') : ph('Jabatan', plain);
+    const name = t => `<b><u>${t.nama ? escapeHtml(t.nama) : ph('Nama Lengkap', plain)}</u></b>`;
+    const nip = t => { const n = (t.nip || '').trim(); return n ? (/^(NIP|NIK|NIDN|NIY|NBM|NIA)\b/i.test(n) ? '' : 'NIP. ') + escapeHtml(n) : ''; };
+    const auth = rowsHtml(doc.authority, 'l-auth');
+    const pen = doc.layout === 'naskah' ? penetapan(doc, S, plain) : '';
+    const rowsFor = list => {
+      const r = [];
+      if (pos === 'atas') r.push(list.map(t => `<td class="l-sg">${jab(t, true)}</td>`));
+      r.push(list.map(() => '<td class="l-sg"><p class="l-sign-gap">&nbsp;</p></td>'));
+      r.push(list.map(t => `<td class="l-sg">${name(t)}</td>`));
+      if (pos === 'bawah') r.push(list.map(t => `<td class="l-sg">${jab(t, false)}</td>`));
+      if (list.some(t => nip(t))) r.push(list.map(t => `<td class="l-sg">${nip(t)}</td>`));
+      return r.map(cells => `<tr>${cells.join('')}</tr>`).join('');
+    };
+    if (!two) {
+      return `<table class="l-sign-wrap"><tr><td class="l-sign-space">&nbsp;</td><td class="l-sign">
+        ${pen}${auth ? `<div class="l-auth-wrap">${auth}</div>` : ''}
+        <table class="l-sign-grid">${rowsFor(signers)}</table></td></tr></table>`;
+    }
+    return `${pen ? `<table class="l-sign-wrap"><tr><td class="l-sign-space">&nbsp;</td><td class="l-sign">${pen}</td></tr></table>` : ''}
+      ${auth ? `<div class="l-auth-wrap l-auth-full">${auth}</div>` : ''}
+      <table class="l-sign-grid l-sign-two">${rowsFor(signers)}</table>`;
   }
 
   // Surat lengkap. settings: pengaturan admin (kop). plain: tanpa penanda isian kosong (untuk Word)
@@ -179,8 +294,13 @@ const Formatter = (() => {
     const date = tanggal(doc.tanggal);
 
     if (doc.layout === 'naskah') {
-      parts.push(`<p class="l-title">${escapeHtml((doc.judul || doc.typeLabel || 'SURAT').toUpperCase())}</p>`);
+      const judul = lines(doc.judul || doc.typeLabel || 'SURAT');
+      parts.push(`<div class="l-title${doc.useTentang ? ' l-title-sk' : ''}">${judul.map(l => `<p>${escapeHtml(l.toUpperCase())}</p>`).join('')}</div>`);
       parts.push(`<p class="l-no">Nomor: ${no}</p>`);
+      if (doc.useTentang) {
+        parts.push(`<p class="l-tentang-k">TENTANG</p><div class="l-tentang">${lines(doc.perihal).map(l => `<p>${escapeHtml(l.toUpperCase())}</p>`).join('') || ph('POKOK KEPUTUSAN', plain)}</div>`);
+        parts.push('<p class="l-sep">&nbsp;</p>');
+      }
     } else {
       const row = (k, v, right = '') => `<tr><td class="l-mk">${k}</td><td class="l-mc">:</td><td class="l-mv">${v}</td><td class="l-md">${right}</td></tr>`;
       parts.push(`<table class="l-meta">
@@ -195,7 +315,7 @@ const Formatter = (() => {
     }
 
     parts.push(`<div class="l-body">${renderBody(doc.body, doc.images || {})}</div>`);
-    parts.push(signature(doc, doc.layout === 'naskah', plain));
+    parts.push(closing(doc, S, plain));
     const cc = lines(doc.tembusan);
     if (cc.length) parts.push(`<div class="l-cc"><p>Tembusan:</p><ol>${cc.map(c => `<li>${inline(c.replace(/^\d+[.)]\s*/, ''))}</li>`).join('')}</ol></div>`);
     return `<section class="f-page f-letter">${parts.join('\n')}</section>`;
@@ -205,21 +325,34 @@ const Formatter = (() => {
   function plainText(doc, settings) {
     const S = settings || Store.getSettings();
     const out = [];
-    if (doc.showKop !== false && S.kop) out.push(...lines(S.kop.lines), ...lines(S.kop.alamat), ...lines(S.kop.kontak), '='.repeat(60), '');
+    if (doc.showKop !== false && S.kop) out.push(...kopRows(S.kop).map(r => r.text).filter(Boolean), ...lines(S.kop.alamat), ...lines(S.kop.kontak), '='.repeat(60), '');
     const head = `${doc.tempat || ''}${doc.tempat ? ', ' : ''}${tanggal(doc.tanggal)}`;
-    if (doc.layout === 'naskah') out.push((doc.judul || '').toUpperCase(), `Nomor: ${doc.nomor || '....'}`, '');
-    else {
+    if (doc.layout === 'naskah') {
+      out.push(...lines(doc.judul).map(l => l.toUpperCase()), `Nomor: ${doc.nomor || '....'}`);
+      if (doc.useTentang) out.push('TENTANG', ...lines(doc.perihal).map(l => l.toUpperCase()), '-'.repeat(60));
+      out.push('');
+    } else {
       out.push(head, '', `Nomor    : ${doc.nomor || '....'}`);
       if (doc.sifat && doc.sifat !== '-') out.push(`Sifat    : ${doc.sifat}`);
       out.push(`Lampiran : ${doc.lampiran || '-'}`, `Perihal  : ${doc.perihal || ''}`, '', 'Kepada Yth.',
         ...lines(doc.kepada).map(l => l.replace(/^(kepada\s*)?yth\.?\s*/i, '')).filter(Boolean), '');
     }
-    out.push(String(doc.body || '').replace(/\[(kiri|tengah|rata|kanan)\]\s*/gi, '').replace(/\[gambar[^\]]*\]/gi, '[gambar]'), '');
-    const t = doc.ttd || {};
-    if (doc.layout === 'naskah') out.push(head);
-    out.push(`${t.jabatan || ''},`, '', '', '', t.nama || '', t.nip ? `NIP. ${t.nip}` : '');
+    out.push(String(doc.body || '').replace(/\[(kiri|tengah|rata|kanan)\]\s*/gi, '').replace(/\[gambar[^\]]*\]/gi, '[gambar]').replace(/\[tabel[^\]]*\]/gi, ''), '');
+    if (doc.layout === 'naskah') {
+      const N = S.numbering || {};
+      out.push(`Ditetapkan di : ${doc.tempat || ''}`, `Pada Tanggal  : ${N.showHijri === false ? '' : tanggalH(doc.tanggal, N.hijriOffset) + ' / '}${tanggal(doc.tanggal)} M`, '');
+    }
+    out.push(...(doc.authority || []).map(r => r.text).filter(Boolean));
+    const signers = Number(doc.signCount) === 2 ? [doc.ttd || {}, doc.ttd2 || {}] : [doc.ttd || {}];
+    signers.forEach(t => {
+      if (doc.jabatanPos !== 'bawah') out.push(`${t.jabatan || ''},`);
+      out.push('', '', t.nama || '');
+      if (doc.jabatanPos === 'bawah') out.push(t.jabatan || '');
+      if (t.nip) out.push(`NIP. ${t.nip}`);
+      out.push('');
+    });
     const cc = lines(doc.tembusan);
-    if (cc.length) out.push('', 'Tembusan:', ...cc.map((c, i) => `${i + 1}. ${c.replace(/^\d+[.)]\s*/, '')}`));
+    if (cc.length) out.push('Tembusan:', ...cc.map((c, i) => `${i + 1}. ${c.replace(/^\d+[.)]\s*/, '')}`));
     return out.join('\n');
   }
 
@@ -230,6 +363,12 @@ const Formatter = (() => {
     'Cambria': 'Cambria, Caladea, Georgia, serif',
     'Bookman Old Style': '"Bookman Old Style", "URW Bookman", Bookman, serif',
     'Tahoma': 'Tahoma, Verdana, sans-serif',
+    'Georgia': 'Georgia, serif',
+    'Verdana': 'Verdana, sans-serif',
+    'Arial Black': '"Arial Black", Arial, sans-serif',
+    'Century Gothic': '"Century Gothic", "URW Gothic", sans-serif',
+    'Monotype Corsiva': '"Monotype Corsiva", "URW Chancery L", cursive',
+    'Old English Text MT': '"Old English Text MT", "UnifrakturMaguntia", serif',
   };
 
   function cssVars(f) {
@@ -268,21 +407,30 @@ const Formatter = (() => {
       .f-quote { margin: 6pt 1cm; line-height: 100%; text-align: justify; }
       .l-kop { width: 100%; border-collapse: collapse; }
       .l-kop td { vertical-align: middle; text-align: center; }
-      .l-kop-logo { width: 2.6cm; } .l-kop-img { width: 2.3cm; height: auto; }
-      .l-kop-l { font-weight: bold; font-size: ${f.size + 1}pt; line-height: 115%; }
-      .l-kop-main { font-size: ${f.size + 4}pt; }
+      .l-kop-img { height: auto; }
+      .l-kop-l { font-weight: bold; text-align: center; line-height: 115%; }
       .l-kop-addr { font-size: ${Math.max(8, f.size - 2)}pt; line-height: 115%; }
       .l-kop-line { border-bottom: 3pt double #000; font-size: 2pt; line-height: 2pt; margin: 2pt 0 12pt; }
       .l-meta { border-collapse: collapse; width: 100%; margin-bottom: 12pt; }
       .l-meta td { vertical-align: top; padding: 0; }
       .l-mk { width: 2.3cm; } .l-mc { width: 10pt; } .l-md { text-align: right; width: 6cm; }
       .l-to { margin: 0 0 12pt; } .l-to-place { padding-left: 1cm; }
-      .l-title { text-align: center; font-weight: bold; text-decoration: underline; font-size: ${f.chapterSize}pt; margin-top: 6pt; }
+      .l-title p { text-decoration: underline; font-size: ${f.chapterSize}pt; }
       .l-no { text-align: center; margin: 0 0 18pt; }
       .l-sign-wrap { width: 100%; border-collapse: collapse; margin-top: 18pt; }
       .l-sign-space { width: 55%; } .l-sign { vertical-align: top; }
       .l-sign-gap { height: 60pt; }
-      .l-cc { margin-top: 18pt; } .l-cc ol { margin-top: 0; }`;
+      .l-cc { margin-top: 18pt; } .l-cc ol { margin-top: 0; }
+      .f-items { border-collapse: collapse; } .f-items td { vertical-align: top; padding: 0 3pt 0 0; } .f-im { width: 16pt; }
+      .l-title p { text-align: center; font-weight: bold; } .l-title-sk p { text-decoration: none; }
+      .l-tentang-k, .l-tentang p { text-align: center; font-weight: bold; }
+      .l-sep { border-bottom: 1.5pt solid #000; font-size: 2pt; line-height: 2pt; margin: 6pt 0 12pt; }
+      .l-penetapan { width: 100%; border-collapse: collapse; margin-bottom: 8pt; }
+      .l-penetapan td { padding: 0; vertical-align: top; } .l-pk { width: 3cm; } .l-pc { width: 10pt; }
+      .l-py { text-align: right; } .l-pu { border-bottom: 1px solid #000; }
+      .l-auth { text-align: center; } .l-auth-wrap { margin-bottom: 4pt; }
+      .l-sign-grid { width: 100%; border-collapse: collapse; } .l-sg { text-align: center; vertical-align: top; }
+      .l-sign-two .l-sg { width: 50%; }`;
   }
 
   // ---- Helper form format (dipakai workspace dan admin) ----
@@ -309,5 +457,5 @@ const Formatter = (() => {
       <p style="margin:6px 0 0;text-align:${f.align};text-indent:${f.indent}cm">Contoh paragraf: ${escapeHtml(describe(f))} (atas-kanan-bawah-kiri).</p>`;
   }
 
-  return { render, renderBody, plainText, kop, tanggal, hariTanggal, todayIso, nomor, ROMAN, BULAN, FONT_STACK, cssVars, printCss, wordCss, fillForm, readForm, describe, sample };
+  return { render, renderBody, plainText, kop, kopRows, rowStyle, tanggal, tanggalH, hijri, hariTanggal, todayIso, nomor, ROMAN, BULAN, BULAN_H, BINGKAI, FONT_STACK, cssVars, printCss, wordCss, fillForm, readForm, describe, sample };
 })();

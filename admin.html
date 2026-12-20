@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin · Ruang Tulis</title>
 <meta name="claude:search" content="Halaman admin aplikasi surat menyurat: mengatur pedoman format surat (huruf, spasi, margin), jenis surat dan isi bakunya, kop surat dengan logo, daftar pejabat penanda tangan, serta pola dan penghitung nomor surat otomatis. Ada pengelolaan pengguna, ekspor dan impor pengaturan.">
-<link rel="stylesheet" href="css/style.css?v=7">
-<link rel="stylesheet" href="css/admin.css?v=7">
+<link rel="stylesheet" href="css/style.css?v=8">
+<link rel="stylesheet" href="css/admin.css?v=8">
 </head>
 <body>
 <div class="app">
@@ -26,7 +26,7 @@
     <a class="nav-item sub" href="#nomor" data-tab-link="nomor">Penomoran</a>
     <a class="nav-item sub server-only" href="#pengguna" data-tab-link="pengguna">Pengguna</a>
     <a class="nav-item sub" href="#keamanan" data-tab-link="keamanan">Keamanan &amp; Data</a>
-    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 2.0</div>
+    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 2.1</div>
   </aside>
 
   <main class="main">
@@ -148,8 +148,21 @@
                 <select id="tLayout" name="layout"><option value="surat" title="Ada nomor, perihal, Kepada Yth.">Surat dinas</option><option value="naskah" title="Judul di tengah, misalnya Surat Keterangan">Naskah berjudul</option></select></div>
             </div>
             <div class="row">
-              <div class="field" data-tl="naskah"><label for="tJudul">Judul naskah</label><input id="tJudul" name="judul" placeholder="SURAT KETERANGAN"></div>
-              <div class="field"><label for="tPerihal">Perihal bawaan</label><input id="tPerihal" name="perihal" placeholder="Undangan Rapat"></div>
+              <div class="field" data-tl="naskah"><label for="tJudul">Judul naskah (boleh 2 baris)</label><textarea id="tJudul" name="judul" rows="2" placeholder="SURAT KETERANGAN"></textarea></div>
+              <div class="field"><label for="tPerihal" id="lblTPerihal">Perihal bawaan</label><textarea id="tPerihal" name="perihal" rows="2" placeholder="Undangan Rapat"></textarea></div>
+            </div>
+            <label class="fmt-check" data-tl="naskah"><input type="checkbox" name="useTentang" id="tUseTentang"> Pakai "TENTANG" (pokok keputusan) dan garis pembatas sebelum konsideran, untuk Surat Keputusan</label>
+            <div class="row">
+              <div class="field"><label for="tSigners">Jumlah penanda tangan</label>
+                <select id="tSigners" name="signers"><option value="1">1 orang</option><option value="2">2 orang (mis. Ketua Umum &amp; Sekretaris Umum)</option></select></div>
+              <div class="field"><label for="tJabPos">Letak jabatan</label>
+                <select id="tJabPos" name="jabatanPos"><option value="atas">Di atas nama</option><option value="bawah">Di bawah nama</option></select></div>
+              <div class="field"><label for="tTujuan">Kode instansi bawaan</label>
+                <select id="tTujuan" name="tujuan"><option value="internal">Internal</option><option value="eksternal">Eksternal</option></select></div>
+            </div>
+            <div class="field">
+              <label>Pihak berwenang yang mengeluarkan surat (di bawah "Ditetapkan di", di atas tanda tangan)</label>
+              <div class="rows-editor" id="authRows"></div>
             </div>
             <div class="field" data-tl="surat"><label for="tKepada">Kepada bawaan</label><textarea id="tKepada" name="kepada" rows="3" spellcheck="false"></textarea></div>
             <div class="field">
@@ -176,24 +189,37 @@
         <div class="admin-grid two">
           <form class="card" id="instForm">
             <div class="section-title">Kop surat</div>
-            <div class="field"><label for="iLines">Nama instansi (satu baris satu tingkat, baris terakhir paling besar)</label>
-              <textarea id="iLines" name="lines" rows="3" placeholder="YAYASAN ...&#10;UNIVERSITAS ...&#10;FAKULTAS TEKNIK"></textarea></div>
+            <div class="field">
+              <label>Nama instansi (satu baris satu tingkat; atur huruf, ukuran, dan warna tiap baris)</label>
+              <div class="rows-editor" id="kopRows"></div>
+            </div>
             <div class="field"><label for="iAlamat">Alamat</label><textarea id="iAlamat" name="alamat" rows="2"></textarea></div>
             <div class="field"><label for="iKontak">Telepon, email, situs</label><input id="iKontak" name="kontak"></div>
             <div class="row">
-              <div class="field"><label for="iKota">Kota (tempat surat)</label><input id="iKota" name="kota" placeholder="Bekasi"></div>
-              <div class="field"><label for="iInstansi">Kode instansi di nomor</label><input id="iInstansi" name="instansi" maxlength="24" placeholder="FT-UPB"></div>
+              <div class="field"><label for="iKota">Kota (tempat surat)</label><input id="iKota" name="kota" placeholder="Kabupaten Bekasi"></div>
+              <div class="field"><label for="iUnit">Kode unit <code>{unit}</code> (opsional)</label><input id="iUnit" name="unit" maxlength="24" placeholder="PDM"></div>
             </div>
-            <div class="field">
-              <label for="iLogo">Logo (PNG/JPG)</label>
-              <div class="logo-row">
-                <div class="logo-box" id="logoBox">Belum ada logo</div>
-                <div>
-                  <input id="iLogo" type="file" accept="image/png,image/jpeg,image/webp">
-                  <button type="button" class="btn btn-sm btn-ghost btn-danger" id="btnRemoveLogo">Hapus logo</button>
-                </div>
+            <div class="logo-grid">
+              <div class="logo-slot" data-side="left">
+                <b>Logo kiri</b>
+                <div class="logo-box" data-box="left">Belum ada</div>
+                <input type="file" accept="image/png,image/jpeg,image/webp" data-file="left" aria-label="Unggah logo kiri">
+                <div class="logo-nums"><label>Lebar (cm)<input type="number" step="0.1" min="0.8" max="8" data-num="w"></label>
+                  <label>Geser → (cm)<input type="number" step="0.1" min="-10" max="10" data-num="x"></label>
+                  <label>Geser ↓ (cm)<input type="number" step="0.1" min="-5" max="5" data-num="y"></label></div>
+                <button type="button" class="btn btn-sm btn-ghost btn-danger" data-remove="left">Hapus logo kiri</button>
+              </div>
+              <div class="logo-slot" data-side="right">
+                <b>Logo kanan</b>
+                <div class="logo-box" data-box="right">Belum ada</div>
+                <input type="file" accept="image/png,image/jpeg,image/webp" data-file="right" aria-label="Unggah logo kanan">
+                <div class="logo-nums"><label>Lebar (cm)<input type="number" step="0.1" min="0.8" max="8" data-num="w"></label>
+                  <label>Geser → (cm)<input type="number" step="0.1" min="-10" max="10" data-num="x"></label>
+                  <label>Geser ↓ (cm)<input type="number" step="0.1" min="-5" max="5" data-num="y"></label></div>
+                <button type="button" class="btn btn-sm btn-ghost btn-danger" data-remove="right">Hapus logo kanan</button>
               </div>
             </div>
+            <p class="hint-small">Di pratinjau: seret logo untuk memindahkan (kursor ✥), seret sudut kanan bawah logo untuk mengubah ukuran (kursor ⤡).</p>
             <div class="form-actions"><span class="spacer"></span><button class="btn btn-primary">Simpan Kop Surat</button></div>
           </form>
           <div class="card page-preview-card">
@@ -208,14 +234,14 @@
         <div class="admin-grid two">
           <div class="card">
             <div class="section-title">Pejabat penanda tangan <button class="btn btn-sm btn-primary" id="btnNewSigner">+ Tambah</button></div>
-            <p class="muted" style="margin-top:0">Pengguna tinggal memilih dari daftar ini. Nama, jabatan, dan NIP masuk ke blok tanda tangan.</p>
+            <p class="muted" style="margin-top:0">Pengguna tinggal memilih dari daftar ini. Jumlah penanda tangan (1 atau 2) dan letak jabatan diatur per jenis surat.</p>
             <div id="signerList"></div>
           </div>
           <form class="card" id="signerForm">
             <div class="section-title"><span id="signerFormTitle">Ubah penanda tangan</span></div>
-            <div class="field"><label for="sJabatan">Jabatan (boleh lebih dari satu baris)</label><textarea id="sJabatan" name="jabatan" rows="2" required placeholder="Dekan Fakultas Teknik"></textarea></div>
-            <div class="field"><label for="sNama">Nama lengkap dan gelar</label><input id="sNama" name="nama" required></div>
-            <div class="field"><label for="sNip">NIP / NIDN (boleh kosong)</label><input id="sNip" name="nip"></div>
+            <div class="field"><label for="sNama">Nama Lengkap</label><input id="sNama" name="nama" required placeholder="Dr. Budi Santoso, M.T."></div>
+            <div class="field"><label for="sJabatan">Jabatan</label><textarea id="sJabatan" name="jabatan" rows="2" required placeholder="Ketua Umum"></textarea></div>
+            <div class="field"><label for="sNip">NIP / NBM / NIDN (boleh kosong)</label><input id="sNip" name="nip"></div>
             <div class="form-actions">
               <button type="button" class="btn btn-ghost btn-danger" id="btnDelSigner">Hapus</button>
               <span class="spacer"></span>
@@ -237,7 +263,19 @@
                 <select id="nDigits" name="digits"><option value="1">1 (7)</option><option value="2">2 (07)</option><option value="3">3 (007)</option><option value="4">4 (0007)</option></select></div>
               <div class="field"><label>Contoh hasil</label><div class="num-sample" id="numSample"></div></div>
             </div>
-            <p class="hint-small">Kode yang bisa dipakai: <code>{urut}</code> nomor urut, <code>{kode}</code> kode jenis surat, <code>{instansi}</code> kode instansi (tab Kop Surat), <code>{bulan}</code> bulan Romawi, <code>{bln}</code> bulan angka, <code>{tahun}</code>. Nomor urut dimulai dari 1 lagi setiap tahun, terpisah per kode jenis surat.</p>
+            <div class="row">
+              <div class="field"><label for="nInternal">Kode <code>{instansi}</code> internal</label><input id="nInternal" name="internal" maxlength="8" required></div>
+              <div class="field"><label for="nExternal">Kode <code>{instansi}</code> eksternal</label><input id="nExternal" name="external" maxlength="8" required></div>
+            </div>
+            <div class="row">
+              <div class="field"><label for="nReset">Nomor urut mulai dari 1 tiap</label>
+                <select id="nReset" name="resetYear"><option value="masehi">Tahun Masehi</option><option value="hijriah">Tahun Hijriah</option></select></div>
+              <div class="field"><label for="nOffset">Koreksi tanggal Hijriah</label>
+                <select id="nOffset" name="hijriOffset"><option value="-2">−2 hari</option><option value="-1">−1 hari</option><option value="0">Tidak ada</option><option value="1">+1 hari</option><option value="2">+2 hari</option></select></div>
+            </div>
+            <label class="fmt-check"><input type="checkbox" name="showHijri" id="nShowHijri"> Tampilkan tanggal Hijriah di "Pada Tanggal" (naskah berjudul)</label>
+            <p class="hint-small" id="hijriToday"></p>
+            <p class="hint-small">Kode: <code>{urut}</code> nomor urut, <code>{kode}</code> kode jenis surat, <code>{instansi}</code> internal/eksternal (dipilih di workspace), <code>{bulan}</code> bulan <b>Hijriah</b> Romawi, <code>{tahun}</code> tahun Masehi, <code>{tahunH}</code> tahun Hijriah, <code>{bulanM}</code> bulan Masehi Romawi, <code>{unit}</code> kode unit (tab Kop Surat). Nomor urut terpisah per kode jenis surat.</p>
             <div class="form-actions"><span class="spacer"></span><button class="btn btn-primary">Simpan Pola</button></div>
           </form>
           <div class="card">
@@ -336,9 +374,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/store.js?v=7"></script>
-<script src="js/formatter.js?v=7"></script>
-<script src="js/admin.js?v=7"></script>
+<script src="js/store.js?v=8"></script>
+<script src="js/formatter.js?v=8"></script>
+<script src="js/admin.js?v=8"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>
