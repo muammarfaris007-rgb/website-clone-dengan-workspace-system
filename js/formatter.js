@@ -522,8 +522,12 @@ const Formatter = (() => {
     'Old English Text MT': '"Old English Text MT", "UnifrakturMaguntia", serif',
   };
 
+  const PAPER_DEF = { A4: { w: 21, h: 29.7 }, Legal: { w: 22, h: 36 } };
+  const paperOf = f => (typeof Store !== 'undefined' && Store.PAPERS && Store.PAPERS[f.paper]) || PAPER_DEF[f.paper] || PAPER_DEF.A4;
   function cssVars(f) {
+    const pp = paperOf(f);
     return {
+      '--f-pw': pp.w + 'cm', '--f-ph': pp.h + 'cm',
       '--f-font': FONT_STACK[f.font] || `"${f.font}", serif`,
       '--f-size': f.size + 'pt', '--f-line': f.line, '--f-chsize': f.chapterSize + 'pt',
       '--f-mt': f.top + 'cm', '--f-mr': f.right + 'cm', '--f-mb': f.bottom + 'cm', '--f-ml': f.left + 'cm',
@@ -533,7 +537,8 @@ const Formatter = (() => {
   // Cetak/PDF: kertas penuh tanpa margin printer; margin surat menjadi padding halaman (diulang di tiap halaman),
   // sehingga tidak ada bagian yang terpotong oleh margin printer
   function printCss(f) {
-    return `@media print { @page { size: A4; margin: 0; } }`;
+    const pp = paperOf(f);
+    return `@media print { @page { size: ${pp.w}cm ${pp.h}cm; margin: 0; } }`;
   }
 
   // CSS untuk berkas Word
@@ -603,7 +608,7 @@ const Formatter = (() => {
   }
   const num = v => String(v).replace('.', ',');
   function describe(f) {
-    return `${f.font} ${num(f.size)} pt · spasi ${num(f.line)} · margin ${num(f.top)}-${num(f.right)}-${num(f.bottom)}-${num(f.left)} cm`;
+    return `${f.paper === 'Legal' ? 'Legal · ' : ''}${f.font} ${num(f.size)} pt · spasi ${num(f.line)} · margin ${num(f.top)}-${num(f.right)}-${num(f.bottom)}-${num(f.left)} cm`;
   }
   function sample(el, f) {
     el.style.cssText = `font-family:${FONT_STACK[f.font]};font-size:${f.size}pt;line-height:${f.line}`;
@@ -611,5 +616,5 @@ const Formatter = (() => {
       <p style="margin:6px 0 0;text-align:${f.align};text-indent:${f.indent}cm">Contoh paragraf: ${escapeHtml(describe(f))} (atas-kanan-bawah-kiri).</p>`;
   }
 
-  return { render, renderBody, plainText, SPACING_DEF, SIGN_DEF, MARK_DEF, markOf, layoutOf, kop, kopRows, rowStyle, gayaOpts, scopeStyle, WRAP, tanggal, tanggalH, hijri, hariTanggal, todayIso, nomor, ROMAN, BULAN, BULAN_H, BINGKAI, FONT_STACK, cssVars, printCss, wordCss, fillForm, readForm, describe, sample };
+  return { render, renderBody, plainText, SPACING_DEF, SIGN_DEF, MARK_DEF, markOf, layoutOf, kop, kopRows, rowStyle, gayaOpts, scopeStyle, WRAP, tanggal, tanggalH, hijri, hariTanggal, todayIso, nomor, ROMAN, BULAN, BULAN_H, BINGKAI, FONT_STACK, cssVars, paperOf, printCss, wordCss, fillForm, readForm, describe, sample };
 })();

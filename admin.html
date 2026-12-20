@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin · Ruang Tulis</title>
 <meta name="claude:search" content="Halaman admin aplikasi surat menyurat: mengatur pedoman format surat (huruf, spasi, margin), jenis surat dan isi bakunya, kop surat dengan logo, daftar pejabat penanda tangan, serta pola dan penghitung nomor surat otomatis. Ada pengelolaan pengguna, ekspor dan impor pengaturan.">
-<link rel="stylesheet" href="css/style.css?v=11">
-<link rel="stylesheet" href="css/admin.css?v=11">
+<link rel="stylesheet" href="css/style.css?v=12">
+<link rel="stylesheet" href="css/admin.css?v=12">
 </head>
 <body>
 <div class="app">
@@ -26,7 +26,7 @@
     <a class="nav-item sub" href="#nomor" data-tab-link="nomor">Penomoran</a>
     <a class="nav-item sub server-only" href="#pengguna" data-tab-link="pengguna">Pengguna</a>
     <a class="nav-item sub" href="#keamanan" data-tab-link="keamanan">Keamanan &amp; Data</a>
-    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 2.3</div>
+    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 2.4</div>
   </aside>
 
   <main class="main">
@@ -105,7 +105,9 @@
               </div>
             </fieldset>
             <fieldset class="fmt-group">
-              <legend>Margin halaman A4 (cm)</legend>
+              <legend>Kertas dan margin (cm)</legend>
+              <div class="field fmt-paper"><label for="aPaper">Ukuran kertas</label>
+                <select id="aPaper" name="paper"><option value="A4">A4 (21 × 29,7 cm)</option><option value="Legal">Legal (22 × 36 cm)</option></select></div>
               <div class="fmt-margin">
                 <div class="field"><label for="aTop">Atas</label><input id="aTop" name="top" type="number" min="1" max="6" step="0.25"></div>
                 <div class="field"><label for="aRight">Kanan</label><input id="aRight" name="right" type="number" min="1" max="6" step="0.25"></div>
@@ -455,9 +457,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/store.js?v=11"></script>
-<script src="js/formatter.js?v=11"></script>
-<script src="js/admin.js?v=11"></script>
+<script src="js/store.js?v=12"></script>
+<script src="js/formatter.js?v=12"></script>
+<script src="js/admin.js?v=12"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

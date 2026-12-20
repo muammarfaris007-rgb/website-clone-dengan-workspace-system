@@ -157,10 +157,16 @@ const Store = (() => {
   // Format halaman bawaan surat dinas (A4, margin 2-2-2-3)
   const DEFAULT_FORMAT = {
     font: 'Times New Roman', size: 12, line: 1.15, chapterSize: 14,
-    top: 2, right: 2, bottom: 2, left: 3, indent: 0, gap: 6, align: 'justify',
+    top: 2, right: 2, bottom: 2, left: 3, indent: 0, gap: 6, align: 'justify', paper: 'A4',
   };
+  // ukuran kertas (cm): lebar x tinggi
+  const PAPERS = { A4: { w: 21, h: 29.7, label: 'A4 (21 × 29,7 cm)' }, Legal: { w: 22, h: 36, label: 'Legal (22 × 36 cm)' } };
   const FORMAT_FIELDS = Object.keys(DEFAULT_FORMAT);
-  const pickFormat = f => Object.fromEntries(FORMAT_FIELDS.map(k => [k, f && f[k] != null ? f[k] : DEFAULT_FORMAT[k]]));
+  const pickFormat = f => {
+    const o = Object.fromEntries(FORMAT_FIELDS.map(k => [k, f && f[k] != null ? f[k] : DEFAULT_FORMAT[k]]));
+    if (!PAPERS[o.paper]) o.paper = 'A4';
+    return o;
+  };
 
   // ---------- Pengaturan admin ----------
   const SETTINGS_KEY = 'ruangtulis.settings.v1';
@@ -473,7 +479,7 @@ const Store = (() => {
     get mode() { return mode; }, get user() { return user; }, get status() { return status; },
     get hasServerSettings() { return !!settingsCache; },
     logout: () => api('POST', 'logout', undefined, { allow401: true }).finally(() => location.replace('login.html')),
-    TEMPLATES, TPL_FIELDS, SPACING, SIGN_LAYOUT, DEFAULT_FORMAT, FORMAT_FIELDS, pickFormat, builtinTemplates, defaultSettings, getSettings, saveSettings,
+    TEMPLATES, TPL_FIELDS, SPACING, SIGN_LAYOUT, DEFAULT_FORMAT, FORMAT_FIELDS, PAPERS, pickFormat, builtinTemplates, defaultSettings, getSettings, saveSettings,
     hashPin, checkPin, templates, template, defaultFormat, isFormatLocked, formatOf, applyFormatToAll,
     nextNumber, counterYear, getCounters, setCounters, formatNomor, todayIso, cleanRow, cleanRows, cleanStyles, cleanLogo, cleanBismillah, WRAPS, BISMILLAH,
     all, get, create, duplicate, update, remove, uid, wordsIn, countWords, checklist, isFinal };

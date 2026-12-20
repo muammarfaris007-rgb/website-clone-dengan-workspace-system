@@ -86,6 +86,7 @@ Store.ready(() => {
     $('#typeChip').textContent = doc.typeLabel || '';
     $('#babLabel').textContent = 'ISI ' + (doc.typeLabel || 'SURAT').toUpperCase();
     syncPanel(); renderSigners(); renderNomorHint();
+    requestAnimationFrame(fitAreas);
   }
   function syncPanel() {
     const N = Store.getSettings().numbering;
@@ -155,6 +156,13 @@ Store.ready(() => {
     if (el.type === 'checkbox') { doc[el.name] = el.checked; syncPanel(); markDirty(); schedulePreview(); }
   });
   mf.addEventListener('submit', e => e.preventDefault());
+  // kotak isian panel menyesuaikan isinya (browser lama tanpa field-sizing)
+  const autoSize = !(window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'));
+  function fitAreas() {
+    if (!autoSize) return;
+    mf.querySelectorAll('textarea').forEach(t => { if (!t.offsetParent) return; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 230) + 'px'; });
+  }
+  mf.addEventListener('input', e => { if (autoSize && e.target.tagName === 'TEXTAREA') fitAreas(); });
   document.querySelectorAll('.signer-pick').forEach(sel => sel.addEventListener('change', e => {
     e.stopPropagation();
     const n = sel.dataset.pick === '2' ? '2' : '';
@@ -194,6 +202,8 @@ Store.ready(() => {
     editor.placeholder = src === 'lampiran' ? editor.dataset.phLamp : editor.dataset.phBody;
     document.querySelectorAll('#srcTabs [data-src]').forEach(b => { b.classList.toggle('on', b.dataset.src === src); b.setAttribute('aria-selected', b.dataset.src === src); });
     $('#srcLampTab').hidden = !doc.lampiranOn;
+    $('#lampOff').hidden = !doc.lampiranOn;
+    $('#lampAdd').hidden = !!doc.lampiranOn;
     $('#babLabel').textContent = src === 'lampiran' ? 'LAMPIRAN ' + (doc.typeLabel || 'SURAT').toUpperCase() : 'ISI ' + (doc.typeLabel || 'SURAT').toUpperCase();
     editor.scrollTop = 0;
     if (focus) editor.focus();
@@ -201,14 +211,19 @@ Store.ready(() => {
   editor.dataset.phBody = editor.placeholder;
   editor.dataset.phLamp = 'Tulis isi lampiran di sini: daftar nama, tabel, rincian, dan sebagainya.\nKepala lampiran (Nomor, Tanggal, Perihal) disusun otomatis di halaman baru.';
   $('#srcTabs').addEventListener('click', e => { const b = e.target.closest('[data-src]'); if (b) setSource(b.dataset.src); });
-  $('#lampOn').addEventListener('change', e => {
-    doc.lampiranOn = e.target.checked;
+  function setLampiran(on) {
+    doc.lampiranOn = on;
     // kolom "Lampiran" pada surat ikut terisi bila masih kosong
     if (doc.lampiranOn && (!doc.lampiran || doc.lampiran.trim() === '-')) { doc.lampiran = '1 (satu) berkas'; mf.elements.lampiran.value = doc.lampiran; }
     if (!doc.lampiranOn && doc.lampiran === '1 (satu) berkas') { doc.lampiran = '-'; mf.elements.lampiran.value = '-'; }
     setSource(doc.lampiranOn ? 'lampiran' : 'body');
     toast(doc.lampiranOn ? 'Lampiran aktif: halaman lampiran ditambahkan' : 'Lampiran dinonaktifkan (isinya tetap tersimpan)');
     markDirty(); renderPreview(); renderChecklist();
+  }
+  $('#lampAdd').addEventListener('click', () => setLampiran(true));
+  $('#lampOff').addEventListener('click', async () => {
+    if (String(doc.lampiranIsi || '').trim() && !(await askConfirm('Nonaktifkan lampiran? Halaman lampiran tidak dicetak, tetapi isinya tetap tersimpan dan bisa diaktifkan lagi.', 'Nonaktifkan'))) return;
+    setLampiran(false);
   });
   $('#docTitle').addEventListener('input', e => {
     doc.title = e.target.value; markDirty();
@@ -274,7 +289,7 @@ Store.ready(() => {
   function pagesOf(page) {
     const cs = getComputedStyle(page);
     const mt = parseFloat(cs.paddingTop) || 0, mb = parseFloat(cs.paddingBottom) || 0;
-    const area = 297 * MM - mt - mb;
+    const area = (parseFloat(cs.minHeight) || 297 * MM) - mt - mb;   // min-height = tinggi kertas
     // tinggi isi sebenarnya (halaman punya min-height 297 mm, jadi diukur dari anak terakhir)
     const top = page.getBoundingClientRect().top;
     const bottom = Math.max(top, ...[...page.children].map(c => c.getBoundingClientRect().bottom));
@@ -299,7 +314,8 @@ Store.ready(() => {
   let currentScale = 1;
   function fitPreview() {
     const pane = $('#previewPane'), box = $('#preview');
-    const pageW = 210 * 3.7795 + 4;
+    const pg = box.querySelector('.f-page');
+    const pageW = (pg ? pg.offsetWidth : Formatter.paperOf(Store.formatOf(doc)).w * 10 * 3.7795) + 4;
     const avail = pane.clientWidth - 40;
     currentScale = Math.min(1, avail / pageW);
     box.style.width = pageW + 'px';
@@ -598,7 +614,7 @@ Store.ready(() => {
       toast('File Word (.docx) diunduh');
     } catch (err) { console.error(err); toast('Gagal membuat file Word: ' + err.message); }
   }
-  // PDF = cetak lewat browser, kertas A4 penuh tanpa margin printer (pilih "Simpan sebagai PDF")
+  // PDF = cetak lewat browser, kertas (A4/Legal) penuh tanpa margin printer (pilih "Simpan sebagai PDF")
   let printing = false;
   function preparePrint() {
     if (printing) return;
@@ -614,7 +630,7 @@ Store.ready(() => {
   window.addEventListener('afterprint', afterPrint);
   function exportPdf() {
     preparePrint();
-    toast('Pilih "Simpan sebagai PDF", ukuran A4, margin "Tidak ada"/"Default"');
+    toast(`Pilih "Simpan sebagai PDF", ukuran kertas ${Store.formatOf(doc).paper === 'Legal' ? 'Legal (22 × 36 cm)' : 'A4'}, margin "Tidak ada"`);
     setTimeout(() => { window.print(); afterPrint(); }, 60);
   }
   function exportTxt() {
@@ -629,10 +645,11 @@ Store.ready(() => {
   if (savedMode !== 'split') $('#wsBody').classList.add('mode-' + savedMode);
   applyFormat();
   fillMeta();
-  $('#lampOn').checked = !!doc.lampiranOn;
   setSource('body', false);
   renderMarks();
   updateCounts(); renderChecklist(); renderPreview();
-  editor.focus();
+  editor.setSelectionRange(0, 0);
+  editor.focus({ preventScroll: true });
+  editor.scrollTop = 0;
   void tools;
 });

@@ -361,8 +361,9 @@ const DocxExport = (() => {
     });
     const f = format;
     const m = v => Math.round(v * 567);
+    const paper = Formatter.paperOf(f);
     const fontName = family(getComputedStyle(pages[0] || root).fontFamily);
-    const body = out.join('') + `<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="${m(f.top)}" w:right="${m(f.right)}" w:bottom="${m(f.bottom)}" w:left="${m(f.left)}" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>`;
+    const body = out.join('') + `<w:sectPr><w:pgSz w:w="${m(paper.w)}" w:h="${m(paper.h)}"/><w:pgMar w:top="${m(f.top)}" w:right="${m(f.right)}" w:bottom="${m(f.bottom)}" w:left="${m(f.left)}" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>`;
 
     const NS = 'xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
     const sz = Math.round(f.size * 2);
@@ -382,7 +383,7 @@ const DocxExport = (() => {
   async function fromDoc(html, cssVars, format) {
     const host = document.createElement('div');
     host.setAttribute('aria-hidden', 'true');
-    host.style.cssText = 'position:absolute;left:-10000px;top:0;width:210mm;pointer-events:none;';
+    host.style.cssText = `position:absolute;left:-10000px;top:0;width:${Formatter.paperOf(format).w}cm;pointer-events:none;`;
     Object.entries(cssVars).forEach(([k, v]) => host.style.setProperty(k, v));
     host.innerHTML = html;
     document.body.appendChild(host);

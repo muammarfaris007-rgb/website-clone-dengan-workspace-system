@@ -88,7 +88,7 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
       tanda tangan, stempel), bisa dibuka di Word, LibreOffice, dan Google Docs.
     - PDF: kertas A4 penuh tanpa margin printer; margin surat diulang di setiap halaman sehingga tidak ada yang terpotong.
   - Pintasan: Ctrl+B/I/U, Ctrl+Z/Y, Ctrl+S simpan, Ctrl+P PDF, Ctrl+Shift+F mode fokus, Ctrl+Alt+L isi surat/lampiran, Esc.
-- **Pengaturan Format** (tombol *Format*): huruf, ukuran, spasi, perataan, jorok, dan margin per surat.
+- **Pengaturan Format** (tombol *Format*): ukuran kertas (A4 21 × 29,7 cm atau Legal 22 × 36 cm), huruf, ukuran, spasi, perataan, jorok, dan margin per surat. Ukuran kertas ikut ke pratinjau, PDF, dan Word.
 
 ## Admin
 
