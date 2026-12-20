@@ -37,7 +37,7 @@ PBKDF2_ROUNDS = 200_000
 
 # Hanya berkas ini yang boleh diambil dari browser (database dan kode server tidak).
 STATIC_PAGES = {"index.html", "workspace.html", "admin.html", "login.html"}
-STATIC_DIRS = ("css/", "js/")
+STATIC_DIRS = ("css/", "js/", "fonts/")
 
 USERNAME_RE = re.compile(r"^[a-z0-9._-]{3,32}$")
 DOC_ID_RE = re.compile(r"^[a-z0-9]{6,40}$")
@@ -500,6 +500,7 @@ def main():
     args = ap.parse_args()
     mimetypes.add_type("application/javascript", ".js")
     mimetypes.add_type("text/css", ".css")
+    mimetypes.add_type("font/woff2", ".woff2")
     init_db()
     httpd = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"Ruang Tulis berjalan di http://localhost:{args.port}")

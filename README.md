@@ -45,9 +45,14 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
 
 ## Fitur
 
-- **Dashboard** (`index.html`): jumlah surat, surat bulan ini, bernomor vs draf, daftar surat dengan
-  pencarian dan saringan jenis/status, grafik 6 bulan, tombol *Salin* (surat baru dari surat lama), dan
-  **agenda surat keluar** (.csv, bisa dibuka di Excel).
+- **Dashboard** (`index.html`), langsung ke pekerjaan:
+  - *Perlu diselesaikan*: draf yang belum bernomor (dan yang masih berisi titik-titik), tombol *Lanjutkan*.
+  - *Buku agenda*: nomor, tanggal Masehi + Hijriah, perihal (jenis dan tujuan), penanda tangan, status.
+    Kolom bisa diurutkan; saringan jenis, status, dan periode (bulan ini, tahun Hijriah, per bulan);
+    jumlah di bawah tabel selalu mengikuti saringan. *Salin* membuat surat baru dari surat lama.
+  - **Unduh agenda** (.csv untuk Excel) mengikuti saringan yang aktif, lengkap dengan tanggal Hijriah.
+  - *Nomor terakhir* per kode untuk tahun penomoran berjalan dan *Surat per bulan*; klik barisnya untuk menyaring.
+  - *Buat cepat*: tiga jenis surat yang paling sering dipakai. Pintasan: `/` cari, `N` surat baru.
 - **Surat baru** dari jenis: Undangan, Permohonan, Pemberitahuan, Keterangan, Tugas, Pengumuman,
   Berita Acara, **Surat Keputusan**, atau Kosong. Kalimat pembuka dan penutup sudah disiapkan.
 - **Surat Keputusan (SK)**: judul, nomor, *TENTANG* (pokok keputusan), garis pembatas, lalu konsideran
@@ -60,8 +65,11 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
 - **Workspace** (`workspace.html`):
   - Panel kiri *Kelengkapan Surat*: nomor, tempat dan tanggal, sifat, lampiran, perihal, kepada,
     penanda tangan (pilih dari daftar admin), tembusan, kop ya/tidak, dan daftar periksa sebelum cetak.
-  - Tombol **Ambil nomor**: nomor urut berikutnya sesuai pola admin, misalnya `007/UND/A/VII/2026`
-    (`A` internal, `B` eksternal, `VII` = bulan Hijriah Rajab).
+  - Tombol **Ambil nomor**: nomor urut berikutnya sesuai pola admin, misalnya `007/UND/A/VII/1448`
+    (`A` internal, `B` eksternal, `VII` = bulan Hijriah Rajab, `1448` = tahun Hijriah).
+  - **Ikon huruf, warna, ukuran, dan spasi** (spasi baris, sebelum dan sesudah paragraf) di toolbar isi surat
+    dan di panel Kelengkapan Surat. Blok teks dulu untuk mengubah teks terpilih saja
+    (hasilnya `[gaya huruf=Arial; ukuran=14; warna=#c00000]teks[/gaya]`).
   - **Bingkai tabel/gambar** ala Word: semua garis, garis luar, garis dalam, atas & bawah, tanpa garis;
     jenis garis tipis, tebal, ganda, putus-putus.
   - **Lebar kolom tabel**: arahkan kursor ke garis batas kolom di pratinjau (kursor ↔) lalu seret.
@@ -78,14 +86,20 @@ Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun be
 
 - **Pedoman Format**: pedoman huruf/spasi/margin, pilih satu sebagai *Standar*, dan **kunci format**.
 - **Jenis Surat**: nama, kode nomor (UND, KET, ...), bentuk (surat dinas/naskah), judul, perihal dan tujuan bawaan,
-  serta isi baku. Ada pratinjau langsung.
+  serta isi baku. Judul naskah dan *Tentang* (pokok keputusan) diatur per baris: huruf, ukuran, warna. Ada pratinjau langsung.
 - **Kop Surat**: nama instansi per baris (huruf, ukuran, warna, tebal/miring/garis bawah tiap baris), alamat,
   kontak, kota, kode unit, dan **logo kiri dan/atau kanan**. Di pratinjau, seret logo untuk memindahkan
   (kursor ✥) atau seret sudut kanan bawahnya untuk mengubah ukuran (kursor ⤡).
+  - **Format Gambar** tiap logo: tata letak teks (*Sejajar teks, Persegi, Rapat, Menembus, Atas dan bawah,
+    Di belakang teks, Di depan teks*), tinggi dan lebar dengan kunci rasio, pangkas (crop) tiap sisi, dan posisi.
+    Bawaannya *Di depan teks*, jadi nama instansi bertingkat tidak bergeser.
+  - **Lafaz Bismillah** di bawah garis kop: kaligrafi bawaan (font Amiri, lisensi OFL, di `fonts/`) dengan
+    ukuran yang bisa diatur, atau gambar unggahan sendiri.
 - **Penanda Tangan**: daftar pejabat (Nama Lengkap, Jabatan, NIP/NBM) yang bisa dipilih pengguna.
 - **Penomoran**: pola nomor dengan token `{urut}` `{kode}` `{instansi}` (A internal / B eksternal) `{unit}`
-  `{bulan}` (bulan Hijriah, angka Romawi) `{bulanM}` (bulan Masehi, Romawi) `{blnH}` `{bln}` `{tahunH}` `{tahun}`,
-  jumlah digit, reset tahunan Masehi atau Hijriah, koreksi tanggal Hijriah (±hari), dan nomor terakhir per kode.
+  `{bulan}` (bulan Hijriah, Romawi) `{tahun}` (tahun Hijriah, mis. 1448) `{bulanM}` (bulan Masehi, Romawi)
+  `{tahunM}` (tahun Masehi) `{blnH}` `{bln}`, jumlah digit, reset tahunan (bawaan: tahun Hijriah),
+  koreksi tanggal Hijriah (±hari), dan nomor terakhir per kode.
 - **Pengguna** (dengan server): tambah, ubah, reset kata sandi, ubah peran, atau hapus akun.
 - **Keamanan & Data**: ganti kata sandi, buka/tutup pendaftaran mandiri, ekspor/impor pengaturan (.json).
 

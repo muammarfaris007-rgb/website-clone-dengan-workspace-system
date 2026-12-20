@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dashboard · Ruang Tulis</title>
-<meta name="claude:search" content="Dashboard aplikasi surat menyurat: daftar surat keluar dengan nomor, perihal, dan status draf atau bernomor, pencarian, statistik surat per bulan, dan agenda yang bisa diunduh. Surat baru dibuat dari jenis surat undangan, permohonan, keterangan, tugas, pengumuman, atau berita acara.">
-<link rel="stylesheet" href="css/style.css?v=9">
+<meta name="claude:search" content="Dashboard surat keluar: draf yang perlu diselesaikan, buku agenda dengan nomor, tanggal Masehi dan Hijriah, perihal, tujuan, penanda tangan, dan status; saringan jenis, status, dan periode; nomor terakhir per kode; jumlah surat per bulan; unduh agenda .csv.">
+<link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
 <div class="app">
@@ -13,7 +13,7 @@
     <div class="logo"><div class="logo-mark">RT</div><div>Ruang Tulis<small>Fokus nulis tanpa ribet format</small></div></div>
     <a class="nav-item active" href="index.html">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Dashboard</a>
-    <a class="nav-item" href="#" id="navWorkspace">
+    <a class="nav-item" href="index.html#baru" id="navWorkspace">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Workspace</a>
     <a class="nav-item" href="admin.html" id="navAdmin" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Admin</a>
@@ -23,51 +23,74 @@
     <div class="sidebar-foot" id="sideFoot">Data tersimpan di browser ini.<br>Versi 2.2</div>
   </aside>
 
-  <main class="main">
-    <div class="topbar">
+  <main class="main dash">
+    <header class="dash-head">
       <div>
-        <h1 id="greet">Selamat datang</h1>
-        <p>Tulis isinya, biar sistem yang mengatur format suratmu.</p>
+        <h1 id="greet">Surat keluar</h1>
+        <p class="dash-date" id="today"></p>
       </div>
-      <button class="btn btn-primary" id="btnNew">+ Surat Baru</button>
-    </div>
+      <div class="dash-new">
+        <div class="quick" role="group" aria-labelledby="quickLbl"><span class="quick-lbl" id="quickLbl">Buat cepat</span><span id="quickTypes"></span></div>
+        <button class="btn btn-primary" id="btnNew" title="Surat baru (tombol N)">Surat baru</button>
+      </div>
+    </header>
 
     <div class="banner" id="importBanner" hidden></div>
 
-    <div class="cards">
-      <div class="card"><div class="stat-label">Total Surat</div><div class="stat-value" id="sDocs">0</div><div class="stat-sub">semua jenis</div></div>
-      <div class="card"><div class="stat-label">Bulan Ini</div><div class="stat-value" id="sMonth">0</div><div class="stat-sub" id="sMonthLabel">surat bertanggal bulan ini</div></div>
-      <div class="card"><div class="stat-label">Sudah Bernomor</div><div class="stat-value" id="sFinal">0</div><div class="stat-sub">siap dicetak dan dikirim</div></div>
-      <div class="card"><div class="stat-label">Draf</div><div class="stat-value" id="sDraft">0</div><div class="stat-sub">belum diberi nomor</div></div>
-    </div>
+    <section class="todo" id="todo" aria-labelledby="todoTitle" hidden>
+      <h2 id="todoTitle">Perlu diselesaikan</h2>
+      <ul class="todo-list" id="todoList"></ul>
+    </section>
 
-    <div class="grid-2">
-      <div class="card">
-        <div class="section-title"><span>Surat Saya</span>
-          <span class="list-tools">
-            <input type="search" id="q" placeholder="Cari perihal, nomor, tujuan…" aria-label="Cari surat">
-            <select id="fType" aria-label="Saring jenis surat"><option value="">Semua jenis</option></select>
-            <select id="fStatus" aria-label="Saring status"><option value="">Semua status</option><option value="final">Bernomor</option><option value="draft">Draf</option></select>
-          </span></div>
-        <div class="doc-list" id="docList"></div>
-        <div class="btn-row" style="margin-top:10px"><button class="btn btn-sm" id="btnAgenda" title="Daftar surat keluar untuk buku agenda">Unduh agenda surat keluar (.csv)</button></div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:14px">
-        <div class="card">
-          <div class="section-title">Surat 6 Bulan Terakhir</div>
-          <div class="bars" id="bars"></div>
+    <div class="dash-grid">
+      <section class="ledger" aria-labelledby="ledgerTitle">
+        <div class="ledger-tools">
+          <h2 id="ledgerTitle">Buku agenda</h2>
+          <input type="search" id="q" placeholder="Cari perihal, nomor, tujuan, penanda tangan" aria-label="Cari surat (tombol /)">
+          <select id="fType" aria-label="Saring jenis surat"><option value="">Semua jenis</option></select>
+          <select id="fStatus" aria-label="Saring status"><option value="">Semua status</option><option value="final">Bernomor</option><option value="draft">Draf</option></select>
+          <select id="fPeriod" aria-label="Saring periode"></select>
         </div>
-        <div class="card">
-          <div class="section-title">Cara Menulis</div>
-          <ul class="tips" style="padding-left:18px;margin:0">
-            <li>Pilih jenis surat. Kalimat pembuka dan penutup sudah disiapkan.</li>
-            <li>Isi nomor, tanggal, perihal, tujuan, dan penanda tangan di panel kiri.</li>
-            <li><code>Nama : Budi</code> jadi rincian dengan titik dua sejajar.</li>
-            <li>Klik <b>Ambil nomor</b>: nomor urut dibuat otomatis, tidak ganda.</li>
-            <li>Kop surat, letak tanggal, dan tanda tangan diatur otomatis. Ekspor ke Word atau PDF.</li>
-          </ul>
+        <div class="ledger-work" id="ledgerWork" tabindex="0" role="region" aria-labelledby="ledgerTitle">
+          <table class="ledger-table" id="ledgerTable">
+            <caption class="sr-only">Daftar surat keluar, urut menurut kolom yang dipilih</caption>
+            <thead><tr>
+              <th scope="col" class="c-no"><button type="button" data-sort="nomor">Nomor</button></th>
+              <th scope="col" class="c-tgl"><button type="button" data-sort="tanggal">Tanggal</button></th>
+              <th scope="col" class="c-hal"><button type="button" data-sort="perihal">Perihal</button></th>
+              <th scope="col" class="c-ttd">Penanda tangan</th>
+              <th scope="col" class="c-st"><button type="button" data-sort="status">Status</button></th>
+              <th scope="col" class="c-act"><span class="sr-only">Tindakan</span></th>
+            </tr></thead>
+            <tbody id="docList"></tbody>
+          </table>
         </div>
-      </div>
+        <div class="ledger-scope">
+          <p id="scope" aria-live="polite"></p>
+          <button class="btn btn-sm" id="btnAgenda">Unduh agenda (.csv)</button>
+        </div>
+      </section>
+
+      <aside class="dash-side">
+        <section class="side-block" aria-labelledby="numTitle">
+          <h2 id="numTitle">Nomor terakhir <span class="muted" id="numYear"></span></h2>
+          <table class="mini-table" id="numTable"></table>
+          <p class="side-note">Klik baris untuk menyaring buku agenda.</p>
+        </section>
+        <section class="side-block" aria-labelledby="monthTitle">
+          <h2 id="monthTitle">Surat per bulan</h2>
+          <table class="mini-table" id="monthTable"></table>
+        </section>
+        <section class="side-block" id="adminLinks" aria-labelledby="setTitle" hidden>
+          <h2 id="setTitle">Pengaturan</h2>
+          <nav class="set-links">
+            <a href="admin.html#sampul">Kop surat dan Bismillah</a>
+            <a href="admin.html#templat">Jenis surat</a>
+            <a href="admin.html#pejabat">Penanda tangan</a>
+            <a href="admin.html#nomor">Penomoran</a>
+          </nav>
+        </section>
+      </aside>
     </div>
   </main>
 </div>
@@ -91,9 +114,9 @@
   </form>
 </div>
 
-<script src="js/store.js?v=9"></script>
-<script src="js/formatter.js?v=9"></script>
-<script src="js/dashboard.js?v=9"></script>
+<script src="js/store.js?v=10"></script>
+<script src="js/formatter.js?v=10"></script>
+<script src="js/dashboard.js?v=10"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>
