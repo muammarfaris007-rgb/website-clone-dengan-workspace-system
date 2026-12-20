@@ -285,31 +285,64 @@ Store.ready(() => {
   }
 
   const MM = 3.7795;
-  // jumlah halaman: tinggi isi dibagi tinggi area tulis (297 mm dikurangi margin atas dan bawah)
-  function pagesOf(page) {
+  // ukuran kop (tinggi + jarak ke isi), skala 1. Kop ikut diulang di halaman 2 dst. tanpa Bismillah.
+  function kopMetrics(page, scale) {
+    const block = page.querySelector(':scope > .l-kop-block');
+    if (!block) return { h: 0, gap: 0 };
+    const b = block.getBoundingClientRect();
+    const next = block.nextElementSibling;
+    const h = b.height / scale;
+    if (block.classList.contains('l-kop-ghost')) {
+      const g = parseFloat(getComputedStyle(block).marginBottom) || 0;
+      return { h, gap: g };
+    }
+    const gap = next ? Math.max(0, next.getBoundingClientRect().top - b.bottom) / scale : 0;
+    return { h, gap };
+  }
+  // jumlah halaman dan letak batas halaman. Halaman 1 memuat kop + isi setinggi area tulis;
+  // halaman berikutnya memuat area tulis dikurangi tinggi kop yang diulang.
+  function pagesOf(page, K) {
+    const scale = currentScale || 1;
     const cs = getComputedStyle(page);
     const mt = parseFloat(cs.paddingTop) || 0, mb = parseFloat(cs.paddingBottom) || 0;
-    const area = (parseFloat(cs.minHeight) || 297 * MM) - mt - mb;   // min-height = tinggi kertas
-    // tinggi isi sebenarnya (halaman punya min-height 297 mm, jadi diukur dari anak terakhir)
+    const H = (parseFloat(cs.minHeight) || 297 * MM) - mt - mb;   // min-height = tinggi kertas
     const top = page.getBoundingClientRect().top;
-    const bottom = Math.max(top, ...[...page.children].map(c => c.getBoundingClientRect().bottom));
-    const used = (bottom - top) / (currentScale || 1) - mt;
-    return Math.max(1, Math.ceil((used - 0.5) / area));
+    const bottom = Math.max(top, ...[...page.children].filter(c => !c.classList.contains('pg-mark')).map(c => c.getBoundingClientRect().bottom));
+    const used = (bottom - top) / scale - mt;
+    const step = Math.max(H * 0.3, H - K);
+    const n = used <= H + 0.5 ? 1 : 1 + Math.ceil((used - H - 0.5) / step);
+    return { n, mt, H, step };
   }
   function renderPreview() {
     const pane = $('#previewPane');
     if (getComputedStyle(pane).display === 'none') return;
-    $('#preview').innerHTML = Formatter.render(doc);
+    const box = $('#preview');
+    box.innerHTML = Formatter.render(doc);
     fitPreview();
-    let n = 0;
-    document.querySelectorAll('#preview .f-page').forEach(page => {
-      const k = pagesOf(page); n += k;
-      page.classList.toggle('multi', k > 1);
+    let total = 0, no = 0;
+    const main = box.querySelector('.f-page');
+    const km = main ? kopMetrics(main, currentScale || 1) : { h: 0, gap: 0 };
+    box.style.setProperty('--kop-gap', km.gap + 'px');
+    const K = km.h ? km.h + km.gap : 0;
+    box.querySelectorAll('.f-page').forEach(page => {
+      const cs = getComputedStyle(page);
+      const { n, mt, H, step } = pagesOf(page, K);
+      total += n; no += 1;
+      for (let j = 0; j < n - 1; j++) {
+        no += 1;
+        const mk = document.createElement('div');
+        mk.className = 'pg-mark';
+        mk.style.top = (mt + H + j * step) + 'px';
+        mk.style.left = cs.paddingLeft; mk.style.right = cs.paddingRight;
+        mk.innerHTML = `<span>Halaman ${no}${K ? ' · kop diulang' : ''}</span>`;
+        page.appendChild(mk);
+      }
     });
-    n = Math.max(1, n);
+    const n = Math.max(1, total);
     $('#pageEst').textContent = n > 1 ? `± ${n} halaman` : '1 halaman';
     $('#pageEst').classList.toggle('warn', n > 1 && !doc.lampiranOn);
-    $('#preview').classList.add('marks-edit');
+    box.classList.add('marks-edit');
+    fitPreview();
   }
   let currentScale = 1;
   function fitPreview() {
@@ -619,11 +652,33 @@ Store.ready(() => {
   function preparePrint() {
     if (printing) return;
     printing = true;
-    $('#preview').innerHTML = Formatter.render(doc, { plain: true });
+    const f = Store.formatOf(doc);
+    const html = Formatter.render(doc, { plain: true });
+    const box = $('#preview');
+    box.innerHTML = html;
+    // ukur kop di wadah tersembunyi berskala 1 (pratinjau bisa sedang disembunyikan atau diperkecil)
+    const host = document.createElement('div');
+    host.setAttribute('aria-hidden', 'true');
+    host.style.cssText = `position:absolute;left:-10000px;top:0;width:${Formatter.paperOf(f).w}cm;pointer-events:none;`;
+    Object.entries(Formatter.cssVars(f)).forEach(([k, v]) => host.style.setProperty(k, v));
+    host.innerHTML = html;
+    document.body.appendChild(host);
+    const pg = host.querySelector('.f-page');
+    const km = pg ? kopMetrics(pg, 1) : { h: 0, gap: 0 };
+    host.remove();
+    if (km.h) {
+      box.style.setProperty('--kop-h', km.h + 'px');
+      box.style.setProperty('--kop-gap', km.gap + 'px');
+      box.classList.add('kop-repeat');
+      box.querySelectorAll('.f-page > .l-kop-block').forEach(b => { if (b.nextElementSibling) b.nextElementSibling.classList.add('kop-next'); });
+    }
   }
   function afterPrint() {
     if (!printing) return;
     printing = false;
+    const box = $('#preview');
+    box.classList.remove('kop-repeat');
+    box.style.removeProperty('--kop-h');
     renderPreview();
   }
   window.addEventListener('beforeprint', preparePrint);

@@ -270,7 +270,7 @@ Store.ready(() => {
       <div class="user-role">${u.role === 'admin' ? 'Admin' : 'Staf'} · @${escapeHtml(u.username)}</div>
       <button class="btn btn-sm user-logout" id="btnLogout">Keluar</button>`;
     $('#btnLogout').onclick = () => Store.logout();
-    $('#sideFoot').innerHTML = 'Tersimpan di server.<br>Versi 2.4';
+    $('#sideFoot').innerHTML = 'Tersimpan di server.<br>Versi 2.5';
     $('#navAdmin').hidden = u.role !== 'admin';
     $('#adminLinks').hidden = u.role !== 'admin';
 

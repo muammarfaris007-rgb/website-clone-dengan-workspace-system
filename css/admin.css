@@ -144,3 +144,86 @@ body.logo-resizing, body.logo-resizing * { cursor: nwse-resize !important; user-
 .num-sample small { color: var(--muted); font-family: var(--sans); }
 @media (max-width: 600px) { .logo-grid { grid-template-columns: minmax(0, 1fr); } }
 .lay-box legend .hint-small { display: inline; font-weight: 400; margin-left: 6px; }
+
+/* ===================== Tata letak admin yang mudah dibaca (v2.5) ===================== */
+.adm-eyebrow { display: block; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+#adminApp .topbar { margin-bottom: 16px; align-items: flex-end; }
+#adminApp .topbar h1 { font-size: 24px; letter-spacing: -.01em; }
+#adminApp .topbar p { font-size: 14px; max-width: 70ch; }
+
+/* navigasi bagian: satu baris tombol berikon */
+.tabs { gap: 4px; border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 5px; margin-bottom: 16px; scrollbar-width: thin; }
+.tabs a { display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border-radius: 8px; border-bottom: 0; margin: 0; color: #4a5263; font-size: 13.5px; }
+.tabs a svg { width: 17px; height: 17px; flex: none; opacity: .8; }
+.tabs a:hover { background: #f3f5f9; color: var(--ink); }
+.tabs a.on { background: var(--brand); color: #fff; font-weight: 600; }
+.tabs a.on svg { opacity: 1; }
+
+/* kartu dan judul */
+#adminApp .card { padding: 18px; }
+#adminApp .section-title { font-size: 15.5px; gap: 10px; flex-wrap: wrap; }
+#adminApp .section-title small { font-size: 12.5px; }
+#adminApp .field label, #adminApp .lay-grid label { font-size: 13px; color: #3f4757; }
+#adminApp .field input, #adminApp .field select, #adminApp .field textarea { font-size: 14px; }
+#adminApp .hint-small { font-size: 12.5px; line-height: 1.5; }
+.fmt-group, .lay-box { border-color: #e3e7ee; background: #fbfcfd; }
+.fmt-group legend, .lay-box legend { font-size: 11.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--brand); padding: 0 6px; }
+.lay-box legend .hint-small { text-transform: none; letter-spacing: 0; color: var(--muted); }
+
+/* daftar (pedoman / jenis surat) di atas, berupa kisi kartu kecil */
+.admin-grid { grid-template-columns: minmax(0, 1.3fr) minmax(320px, 1fr); gap: 16px; }
+.admin-grid > .list-card { grid-column: 1 / -1; }
+.item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 8px; }
+.item-grid .item { margin: 0; }
+.item-col { flex-direction: column; align-items: stretch; gap: 3px; padding: 10px 12px; }
+.item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.item-head b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-col small { font-size: 12.5px; line-height: 1.4; }
+.item-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 6px; }
+.item-foot .icon-btn { width: 28px; height: 28px; font-size: 14px; }
+.item-foot .icon-btn:hover { background: #eef1f6; color: var(--ink); }
+.link-btn { border: 0; background: none; padding: 2px 0; color: var(--brand); font-weight: 600; font-size: 12.5px; cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+.muted-xs { font-size: 12px; color: var(--muted); }
+.code-chip { font: 600 11.5px/1 ui-monospace, monospace; background: #eef1f6; color: #3f4757; border-radius: 6px; padding: 4px 7px; flex: none; }
+.item.sel .code-chip { background: #fff; color: var(--brand); }
+.item.sel { box-shadow: 0 0 0 1px var(--brand); }
+
+/* tombol simpan selalu terlihat di bawah formulir panjang */
+#adminApp form.card > .form-actions { position: sticky; bottom: 0; z-index: 2; background: var(--panel); margin: 16px -18px -18px; padding: 12px 18px; border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); }
+
+/* pemilih berkas: tombol rapi, tanpa teks bawaan browser */
+#adminApp input[type=file] { font-size: 0; color: transparent; width: auto; max-width: 100%; border: 0; padding: 0; background: none; }
+#adminApp input[type=file]::file-selector-button { font: 600 13px var(--sans); color: var(--brand); background: #fff; border: 1px solid #c9d3e6; border-radius: 8px; padding: 7px 14px; cursor: pointer; margin: 0; }
+#adminApp input[type=file]:hover::file-selector-button { background: var(--brand-2); border-color: var(--brand); }
+#adminApp input[type=file]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
+
+/* pratinjau */
+.page-preview { padding: 14px; background: #e6e9ef; }
+.page-preview-card .section-title { position: sticky; top: -18px; background: var(--panel); z-index: 2; margin: -18px -18px 12px; padding: 14px 18px 10px; border-bottom: 1px solid var(--line); }
+.num-sample { font-size: 14px; line-height: 1.7; }
+.num-sample small { margin-left: 6px; }
+
+/* modal pratinjau besar */
+.zoom-modal { max-width: 940px; height: 92vh; max-height: 92vh; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.zoom-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.zoom-head .muted { margin: 0; font-size: 13px; flex: 1; }
+.zoom-body { flex: 1; overflow: auto; background: #e6e9ef; padding: 16px; }
+.zoom-body .scaler .f-page { margin: 0; }
+
+@media (max-width: 1280px) {
+  .admin-grid { grid-template-columns: minmax(0, 1.2fr) minmax(300px, 1fr); }
+  .admin-grid .page-preview-card { grid-column: auto; position: sticky; max-height: calc(100vh - 28px); }
+}
+@media (max-width: 1000px) {
+  .admin-grid, .admin-grid.two { grid-template-columns: minmax(0, 1fr); }
+  .admin-grid .page-preview-card { grid-column: 1 / -1; position: static; max-height: none; }
+}
+.admin-grid.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+[data-tab="sampul"] .admin-grid.two { grid-template-columns: minmax(0, 1.1fr) minmax(340px, 1fr); }
+#tplList .item-col small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#adminApp .btn-ghost:not(.btn-danger) { border-color: var(--line); background: #fff; }
+#adminApp .btn-ghost:not(.btn-danger):hover { border-color: var(--brand); color: var(--brand); }
+.re-tools { flex-wrap: nowrap; }
+.re-tools select { min-width: 0; flex: 1 1 auto; }
+@media (max-width: 1000px) { [data-tab="sampul"] .admin-grid.two { grid-template-columns: minmax(0, 1fr); } }

@@ -346,7 +346,7 @@ const Formatter = (() => {
 
   // Tata letak bawaan (admin bisa mengubahnya per jenis surat). Jarak dalam pt, posisi dalam cm.
   const SPACING_DEF = { bismKop: 6, judulBism: 6, nomorJudul: 6, tentangNomor: 8, garisTentang: 6, isiGaris: 6, isiNomor: 18 };
-  const SIGN_DEF = { rightStart: 9.8, leftIndent: 1, gap: 2.2 };
+  const SIGN_DEF = { rightStart: 9.8, leftIndent: 0, gap: 2.2 };
   const MARK_DEF = { sig1: { x: 0.3, y: 0, w: 4 }, sig2: { x: 0.3, y: 0, w: 4 }, stamp: { x: -1.6, y: 0, w: 3.4 } };
   const numOr = (v, d) => (v === '' || v == null || !Number.isFinite(Number(v))) ? d : Number(v);
   const layoutOf = (tpl, key, def) => Object.fromEntries(Object.entries(def).map(([k, d]) => [k, numOr(((tpl || {})[key] || {})[k], d)]));
@@ -401,17 +401,19 @@ const Formatter = (() => {
   }
 
   // Halaman lampiran: kepala di kanan (Lampiran/Nomor/Tanggal/Perihal), lalu isi lampiran
-  function lampiranPage(doc, S, plain, tpl, ka, is, no) {
+  function lampiranPage(doc, S, plain, tpl, ka, is, no, kopHtml) {
     const L = layoutOf(tpl, 'signLayout', SIGN_DEF);
-    const row = (k, v) => `<tr><td class="l-lk">${k}</td><td class="l-lc">:</td><td class="l-lv">${v}</td></tr>`;
+    const row = (k, v, nw) => `<tr><td class="l-lk">${k}</td><td class="l-lc">:</td><td class="l-lv"${nw ? ' style="white-space:nowrap"' : ''}>${v}</td></tr>`;
     const head = `<table class="l-lamp-head"${ka} style="margin-left:${cm(Math.min(L.rightStart, 12))}">
       ${row('Lampiran', escapeHtml(doc.lampiranJudul || ((doc.typeLabel || 'Surat').replace(/^surat\b/i, 'Surat'))))}
-      ${row('Nomor', no)}
-      ${row('Tanggal', escapeHtml(tanggal(doc.tanggal)) || ph('Tanggal', plain))}
+      ${row('Nomor', no, 1)}
+      ${row('Tanggal', escapeHtml(tanggal(doc.tanggal)) || ph('Tanggal', plain), 1)}
       ${row(doc.useTentang ? 'Tentang' : 'Perihal', doc.perihal ? inline(lines(doc.perihal).join(' ')) : ph('Perihal', plain))}
     </table>`;
     const body = String(doc.lampiranIsi || '').trim() ? renderBody(doc.lampiranIsi, doc.images || {}) : `<p class="f-p">${ph('Tulis isi lampiran di tab Lampiran pada ISI SURAT', plain)}</p>`;
-    return `<section class="f-page f-letter f-lamp" data-src="lampiran">${head}<div class="l-body" data-src="lampiran"${is ? ` style="${is}"` : ''}>${body}</div></section>`;
+    // halaman lampiran juga memakai kop (tanpa Bismillah); di pratinjau tampil sebagai salinan
+    const ghost = kopHtml ? `<div class="l-kop-block l-kop-ghost" aria-hidden="true">${kopHtml.replace('<p class="l-kop-line">', '<p class="l-kop-line" style="margin-bottom:0">').replace(/ data-logo="(left|right)"/g, '')}</div>` : '';
+    return `<section class="f-page f-letter f-lamp" data-src="lampiran">${ghost}${head}<div class="l-body" data-src="lampiran"${is ? ` style="${is}"` : ''}>${body}</div></section>`;
   }
 
   // Surat lengkap. settings: pengaturan admin (kop). plain: tanpa penanda isian kosong (untuk Word)
@@ -424,11 +426,13 @@ const Formatter = (() => {
     const pt = v => `${Math.round(v * 100) / 100}pt`;
     const kopHtml = doc.showKop !== false ? kop(S.kop, word) : '';
     const bism = bismillah(S.kop, word);
+    // kop dibungkus satu blok: saat dicetak blok ini diulang di setiap halaman (tanpa Bismillah)
+    const block = h => h ? `<div class="l-kop-block">${h}</div>` : '';
     if (naskah) {
       // naskah berjudul: jarak antarbagian persis sesuai pengaturan admin (pt)
-      parts.push(kopHtml.replace('<p class="l-kop-line">', '<p class="l-kop-line" style="margin-bottom:0">'));
+      parts.push(block(kopHtml.replace('<p class="l-kop-line">', '<p class="l-kop-line" style="margin-bottom:0">')));
       parts.push(bism.replace('<p class="l-bismillah"', `<p class="l-bismillah" style="margin:${kopHtml ? pt(SP.bismKop) : 0} 0 0"`));
-    } else { parts.push(kopHtml); parts.push(bism); }
+    } else { parts.push(block(kopHtml)); parts.push(bism); }
     const no = doc.nomor ? escapeHtml(doc.nomor) : ph('(nomor belum diambil)', plain);
     const ks = scopeStyle((doc.style || {}).kel, false), ka = ks ? ` style="${ks}"` : '';
     const is = scopeStyle((doc.style || {}).isi, true);
@@ -467,7 +471,7 @@ const Formatter = (() => {
     parts.push(closing(doc, S, plain, tpl).replace('<table class="l-close', `<table${ka} class="l-close`));
     const cc = lines(doc.tembusan);
     if (cc.length) parts.push(`<div class="l-cc"${ka}><p>Tembusan:</p><ol>${cc.map(c => `<li>${inline(c.replace(/^\d+[.)]\s*/, ''))}</li>`).join('')}</ol></div>`);
-    const lamp = doc.lampiranOn ? lampiranPage(doc, S, plain, tpl, ka, is, no) : '';
+    const lamp = doc.lampiranOn ? lampiranPage(doc, S, plain, tpl, ka, is, no, kopHtml) : '';
     return `<section class="f-page f-letter">${parts.join('\n')}</section>${lamp}`;
   }
 

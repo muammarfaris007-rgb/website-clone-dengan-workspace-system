@@ -57,8 +57,19 @@ Store.ready(() => {
 
   // ---------- Tab (berdasarkan #hash) ----------
   const TABS = ['format', 'templat', 'sampul', 'pejabat', 'nomor'].concat(Store.mode === 'server' ? ['pengguna', 'keamanan'] : ['keamanan']);
+  const TAB_INFO = {
+    format: ['Pedoman Format', 'Huruf, spasi, kertas, dan margin. Pedoman berlabel Standar dipakai untuk surat baru.'],
+    templat: ['Jenis Surat', 'Bentuk, kode nomor, isi baku, dan letak tanda tangan untuk tiap jenis surat.'],
+    sampul: ['Kop Surat', 'Nama instansi, alamat, logo, Bismillah, dan stempel yang tampil di kepala surat.'],
+    pejabat: ['Penanda Tangan', 'Daftar pejabat yang bisa dipilih pengguna saat menulis surat.'],
+    nomor: ['Penomoran', 'Pola nomor surat otomatis dan nomor terakhir tiap jenis surat.'],
+    pengguna: ['Pengguna', 'Akun staf dan admin yang memakai aplikasi ini.'],
+    keamanan: ['Keamanan & Data', 'PIN atau kata sandi, serta ekspor dan impor pengaturan.'],
+  };
   function route() {
     const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'format';
+    const info = TAB_INFO[tab];
+    if (info) { $('#secTitle').textContent = info[0]; $('#secDesc').textContent = info[1]; document.title = info[0] + ' · Admin · Ruang Tulis'; }
     $$('.tab').forEach(t => { t.hidden = t.dataset.tab !== tab; });
     $$('[data-tab-link]').forEach(a => a.classList.toggle('on', a.dataset.tabLink === tab));
     if (tab === 'format') renderFormatPreview();
@@ -151,11 +162,12 @@ Store.ready(() => {
       : 'Pengguna masih bisa mengubah format suratnya sendiri. Pedoman berlabel <b>Standar</b> dipakai untuk surat baru.';
 
     $('#formatList').innerHTML = S.formats.map(f => `
-      <div class="item ${f.id === selFormat && !editingNewFormat ? 'sel' : ''}" data-fid="${escapeHtml(f.id)}">
-        <div class="grow"><b>${escapeHtml(f.name)}</b><small>${escapeHtml(Formatter.describe(f))}</small></div>
-        ${f.id === S.defaultFormatId ? '<span class="badge">Standar</span>' : `<button type="button" class="btn btn-sm" data-act="default" title="Pakai untuk surat baru">Jadikan standar</button>`}
-        <span class="item-actions"><button type="button" class="icon-btn" data-act="dup" title="Duplikat">⧉</button>
-        <button type="button" class="icon-btn" data-act="del" title="Hapus">✕</button></span>
+      <div class="item item-col ${f.id === selFormat && !editingNewFormat ? 'sel' : ''}" data-fid="${escapeHtml(f.id)}">
+        <div class="item-head"><b>${escapeHtml(f.name)}</b>${f.id === S.defaultFormatId ? '<span class="badge">Standar</span>' : ''}</div>
+        <small>${escapeHtml(Formatter.describe(f))}</small>
+        <div class="item-foot">${f.id === S.defaultFormatId ? '<span class="muted-xs">Dipakai untuk surat baru</span>' : `<button type="button" class="link-btn" data-act="default" title="Pakai untuk surat baru">Jadikan standar</button>`}
+          <span class="item-actions"><button type="button" class="icon-btn" data-act="dup" title="Duplikat" aria-label="Duplikat">⧉</button>
+          <button type="button" class="icon-btn" data-act="del" title="Hapus" aria-label="Hapus">✕</button></span></div>
       </div>`).join('');
   }
 
@@ -275,8 +287,9 @@ Store.ready(() => {
   const tentangEditor = rowsEditor($('#tentangRows'), () => tplTentang, () => renderTplPreview());
   function renderTpls() {
     $('#tplList').innerHTML = S.templates.map(t => `
-      <div class="item ${t.key === selTpl && !editingNewTpl ? 'sel' : ''}" data-tkey="${escapeHtml(t.key)}">
-        <div class="grow"><b>${escapeHtml(t.label)}</b><small>${escapeHtml(t.kode)} · ${t.layout === 'naskah' ? 'naskah berjudul' : 'surat dinas'}${t.desc ? ' · ' + escapeHtml(t.desc) : ''}</small></div>
+      <div class="item item-col ${t.key === selTpl && !editingNewTpl ? 'sel' : ''}" data-tkey="${escapeHtml(t.key)}">
+        <div class="item-head"><b>${escapeHtml(t.label)}</b><span class="code-chip">${escapeHtml(t.kode)}</span></div>
+        <small>${t.layout === 'naskah' ? 'Naskah berjudul' : 'Surat dinas'}${t.desc ? ' · ' + escapeHtml(t.desc) : ''}</small>
       </div>`).join('');
   }
   function syncTplLayout() {
@@ -865,5 +878,30 @@ Store.ready(() => {
     route();
   }
   window.addEventListener('resize', () => { renderFormatPreview(); renderCoverPreview(); renderTplPreview(); });
+
+  // ---------- Pratinjau besar (hanya dilihat) ----------
+  const zoom = $('#zoomModal');
+  function openZoom(src) {
+    const sc = $(src + ' .scaler');
+    if (!sc) return;
+    const body = $('#zoomBody');
+    body.innerHTML = '';
+    const copy = sc.cloneNode(true);
+    copy.style.transform = '';
+    copy.querySelectorAll('[data-logo]').forEach(el => el.removeAttribute('data-logo'));
+    body.appendChild(copy);
+    zoom.classList.add('open');
+    const page = copy.querySelector('.f-page');
+    const scale = Math.min(1.1, (body.clientWidth - 32) / page.offsetWidth);
+    copy.style.transformOrigin = 'top left';
+    copy.style.transform = `scale(${scale})`;
+    copy.style.marginLeft = Math.max(0, (body.clientWidth - 32 - page.offsetWidth * scale) / 2) + 'px';
+    copy.style.marginBottom = (page.offsetHeight * (scale - 1)) + 'px';
+    body.scrollTop = 0;
+    zoom.querySelector('[data-close]').focus();
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-zoom]'); if (b) openZoom(b.dataset.zoom); });
+  zoom.addEventListener('click', e => { if (e.target === zoom || e.target.closest('[data-close]')) zoom.classList.remove('open'); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && zoom.classList.contains('open')) zoom.classList.remove('open'); });
   showApp();
 });

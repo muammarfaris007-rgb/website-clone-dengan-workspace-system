@@ -132,7 +132,7 @@ const Store = (() => {
   // gaya per baris tanpa teks (judul naskah, TENTANG); teksnya tetap di judul/perihal
   // Tata letak per jenis surat. Jarak dalam pt (1 pt = 0,0353 cm), posisi dalam cm dari margin kiri.
   const SPACING = { bismKop: 6, judulBism: 6, nomorJudul: 6, tentangNomor: 8, garisTentang: 6, isiGaris: 6, isiNomor: 18 };
-  const SIGN_LAYOUT = { rightStart: 9.8, leftIndent: 1, gap: 2.2 };
+  const SIGN_LAYOUT = { rightStart: 9.8, leftIndent: 0, gap: 2.2 };
   const cleanNums = (o, def, lo, hi) => Object.fromEntries(Object.entries(def).map(([k, d]) => {
     const v = Number(o && o[k]); return [k, Number.isFinite(v) && o[k] !== '' && o[k] != null ? Math.min(hi, Math.max(lo, v)) : d];
   }));
@@ -223,7 +223,7 @@ const Store = (() => {
   const OLD_BUILTINS = ['undangan', 'permohonan', 'pemberitahuan', 'keterangan', 'tugas', 'pengumuman', 'beritaacara', 'kosong'];
   function defaultSettings(inst) {
     return {
-      version: SETTINGS_VERSION,
+      version: SETTINGS_VERSION, signV: 2,
       formats: [
         { id: 'dinas', name: 'Surat Dinas', ...DEFAULT_FORMAT },
         { id: 'spasi1', name: 'Spasi 1', ...DEFAULT_FORMAT, line: 1 },
@@ -264,6 +264,8 @@ const Store = (() => {
     if (!s.formats.some(f => f.id === s.defaultFormatId)) s.defaultFormatId = s.formats[0].id;
     if (!Array.isArray(s.templates) || !s.templates.length) s.templates = base.templates;
     s.templates = s.templates.filter(t => t && t.key).map(cleanTemplate);
+    // putaran 6: penanda tangan kiri kembali rata margin kiri (jorok 1 cm bawaan lama dihapus sekali)
+    if (!(saved.signV >= 2)) { s.templates.forEach(t => { if (t.signLayout && t.signLayout.leftIndent === 1) t.signLayout.leftIndent = 0; }); s.signV = 2; }
     if (!s.templates.length) s.templates = base.templates;
     // jenis bawaan yang baru ditambahkan pada versi aplikasi berikutnya ikut muncul di pengaturan lama
     const known = Array.isArray(saved.builtinKeys) ? saved.builtinKeys : OLD_BUILTINS;

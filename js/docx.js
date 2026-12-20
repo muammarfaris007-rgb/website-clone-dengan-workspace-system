@@ -59,6 +59,7 @@ const DocxExport = (() => {
   function build(root, { format }) {
     const media = [];
     const rels = [];
+    let relTarget = rels;   // gambar di kepala halaman (kop) punya daftar relasinya sendiri
     let docPrId = 1;
     const addImage = url => {
       const m = /^data:image\/(png|jpe?g|gif);/i.exec(url);
@@ -66,7 +67,7 @@ const DocxExport = (() => {
       const n = media.length + 1, name = `image${n}.${ext === 'jpeg' ? 'jpg' : ext}`;
       media.push({ name: 'word/media/' + name, data: dataBytes(url) });
       const id = 'rIdImg' + n;
-      rels.push(`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${name}"/>`);
+      relTarget.push(`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${name}"/>`);
       return id;
     };
     const imgUrl = img => /^data:image\/(png|jpe?g|gif);/i.test(img.src) ? img.src : toPng(img);
@@ -207,7 +208,7 @@ const DocxExport = (() => {
         emitParagraph(ctx, container, xml, { rect, left: ctx.left, right: ctx.right, atLeast: big });
       };
       container.childNodes.forEach(n => {
-        if (n.nodeType === 1 && hidden(n)) return;
+        if (n.nodeType === 1 && (hidden(n) || n.classList.contains('l-kop-ghost') || n.classList.contains('pg-mark'))) return;
         if (n.nodeType === 1 && isAbs(n)) { collectAnchors(n, ctx); return; }
         if (n.nodeType === 1 && isBlockEl(n)) { flushInline(); block(n, ctx); }
         else if (n.nodeType === 3 || n.nodeType === 1) inlineRun.push(n);
@@ -285,13 +286,16 @@ const DocxExport = (() => {
       const xs = [...edges].sort((a, b) => a - b).filter((x, i, a) => i === 0 || x - a[i - 1] >= 1);
       const colIdx = x => { let best = 0, d = Infinity; xs.forEach((v, i) => { if (Math.abs(v - x) < d) { d = Math.abs(v - x); best = i; } }); return best; };
       const grid = xs.slice(1).map((x, i) => tw(x - xs[i]));
+      // tabel selebar isinya: kolom terakhir diberi kelonggaran kecil (Word/LibreOffice mengukur huruf sedikit lebih lebar)
+      const slack = ctx.right - tr.right > 2 ? Math.min(120, tw(ctx.right - tr.right)) : 0;
+      if (grid.length) grid[grid.length - 1] += slack;
       const before = Math.max(0, tr.top - ctx.prevBottom);
       if (ctx.pageBreak || before > 0.5) {
         // jarak sebelum tabel (dan pindah halaman) lewat paragraf kecil
         ctx.out.push(`<w:p><w:pPr>${ctx.pageBreak ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="0" w:after="0" w:line="${Math.max(2, tw(before))}" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>`);
         ctx.pageBreak = false;
       }
-      let xml = `<w:tbl><w:tblPr><w:tblW w:w="${tw(tr.width)}" w:type="dxa"/><w:tblInd w:w="${tw(tr.left - ctx.left)}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="0000"/></w:tblPr><w:tblGrid>${grid.map(g => `<w:gridCol w:w="${g}"/>`).join('')}</w:tblGrid>`;
+      let xml = `<w:tbl><w:tblPr><w:tblW w:w="${tw(tr.width) + slack}" w:type="dxa"/><w:tblInd w:w="${tw(tr.left - ctx.left)}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="0000"/></w:tblPr><w:tblGrid>${grid.map(g => `<w:gridCol w:w="${g}"/>`).join('')}</w:tblGrid>`;
       const spanDown = {}; // kolom grid -> sisa baris rowspan
       rows.forEach(row => {
         xml += '<w:tr><w:trPr><w:cantSplit/></w:trPr>';
@@ -356,21 +360,45 @@ const DocxExport = (() => {
         left: r.left + parseFloat(cs.paddingLeft), right: r.right - parseFloat(cs.paddingRight),
         prevBottom: r.top + parseFloat(cs.paddingTop), out, anchors: [], pageBreak: i > 0,
       };
+      // halaman lampiran: tempat kop bayangan diisi kepala halaman Word, jadi isi mulai tepat di bawahnya
+      const ghost = page.querySelector(':scope > .l-kop-ghost');
+      if (ghost && ghost.nextElementSibling) ctx.prevBottom = ghost.nextElementSibling.getBoundingClientRect().top;
       blockFlow(page, ctx);
       if (ctx.anchors.length) emitParagraph(ctx, page, '', { rect: { top: ctx.prevBottom, bottom: ctx.prevBottom, left: ctx.left, right: ctx.right }, exact: 1 });
     });
+    // kop untuk halaman 2 dst. = kepala halaman Word (halaman pertama memakai kop di badan surat, dengan Bismillah)
+    let headerXml = '';
+    const hdrRels = [];
+    const kopBlock = pages[0] && pages[0].querySelector(':scope > .l-kop-block');
+    if (kopBlock) {
+      const r = pages[0].getBoundingClientRect(), cs = getComputedStyle(pages[0]), kb = kopBlock.getBoundingClientRect();
+      const hctx = { left: r.left + parseFloat(cs.paddingLeft), right: r.right - parseFloat(cs.paddingRight), prevBottom: kb.top, out: [], anchors: [], pageBreak: false };
+      relTarget = hdrRels;
+      blockFlow(kopBlock, hctx);
+      relTarget = rels;
+      const next = kopBlock.nextElementSibling;
+      const gap = next ? Math.max(0, next.getBoundingClientRect().top - kb.bottom) : 12;
+      hctx.out.push(`<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${Math.max(2, tw(gap))}" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>`);
+      headerXml = hctx.out.join('');
+    }
     const f = format;
     const m = v => Math.round(v * 567);
     const paper = Formatter.paperOf(f);
     const fontName = family(getComputedStyle(pages[0] || root).fontFamily);
-    const body = out.join('') + `<w:sectPr><w:pgSz w:w="${m(paper.w)}" w:h="${m(paper.h)}"/><w:pgMar w:top="${m(f.top)}" w:right="${m(f.right)}" w:bottom="${m(f.bottom)}" w:left="${m(f.left)}" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>`;
+    const hdrRefs = headerXml ? '<w:headerReference w:type="default" r:id="rIdHdr1"/><w:headerReference w:type="first" r:id="rIdHdr2"/>' : '';
+    const body = out.join('') + `<w:sectPr>${hdrRefs}<w:pgSz w:w="${m(paper.w)}" w:h="${m(paper.h)}"/><w:pgMar w:top="${m(f.top)}" w:right="${m(f.right)}" w:bottom="${m(f.bottom)}" w:left="${m(f.left)}" w:header="${headerXml ? m(f.top) : 567}" w:footer="567" w:gutter="0"/>${headerXml ? '<w:titlePg/>' : ''}</w:sectPr>`;
 
     const NS = 'xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
     const sz = Math.round(f.size * 2);
     const files = [
-      { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>` },
+      { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>${headerXml ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/header2.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' : ''}</Types>` },
       { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>` },
-      { name: 'word/_rels/document.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>${rels.join('')}</Relationships>` },
+      { name: 'word/_rels/document.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>${headerXml ? '<Relationship Id="rIdHdr1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rIdHdr2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header2.xml"/>' : ''}${rels.join('')}</Relationships>` },
+      ...(headerXml ? [
+        { name: 'word/header1.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NS}>${headerXml}</w:hdr>` },
+        { name: 'word/_rels/header1.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${hdrRels.join('')}</Relationships>` },
+        { name: 'word/header2.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NS}><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p></w:hdr>` },
+      ] : []),
       { name: 'word/styles.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${esc(fontName)}" w:hAnsi="${esc(fontName)}" w:cs="${esc(fontName)}" w:eastAsia="${esc(fontName)}"/><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/><w:lang w:val="id-ID"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>` },
       { name: 'word/settings.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:zoom w:percent="100"/><w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:doNotUseHTMLParagraphAutoSpacing/><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>` },
       { name: 'word/document.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${body}</w:body></w:document>` },

@@ -62,7 +62,7 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
   huruf, ukuran, dan warnanya bisa diatur.
 - **1 atau 2 penanda tangan** per jenis surat (misalnya Ketua Umum dan Sekretaris Umum); dengan dua
   penanda tangan, jabatan dan nama keduanya sejajar. Blok kanan (Ditetapkan di, Pada Tanggal, pihak berwenang,
-  penanda tangan kanan) mulai 9,8 cm dari margin kiri, penanda tangan kiri menjorok 1 cm; keduanya bisa diubah admin.
+  penanda tangan kanan) mulai 9,8 cm dari margin kiri, penanda tangan kiri rata margin kiri; keduanya bisa diubah admin.
 - **Tanda tangan dan stempel**: unggah gambarnya (atau pakai gambar dari admin), centang untuk membubuhkan,
   lalu seret di pratinjau untuk memindahkan dan tarik sudut kanan bawah untuk mengubah ukuran.
   Latar putih hasil pindai dibuat transparan otomatis.
@@ -82,7 +82,9 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
   - Editor teks polos dengan toolbar dan pratinjau A4 lengkap dengan kop surat.
   - Dua bentuk: *surat dinas* (nomor/perihal di kiri, tanggal di kanan, Kepada Yth.) dan
     *naskah berjudul* (judul bergaris bawah di tengah, nomor di bawahnya, tanggal di atas tanda tangan).
-  - Garis merah di pratinjau = batas bawah area tulis tiap halaman (tinggi A4 dikurangi margin atas dan bawah).
+  - Garis merah putus-putus di pratinjau = awal halaman berikutnya, berlabel *Halaman N · kop diulang*.
+  - **Kop diulang di setiap halaman**: bila surat lebih dari satu halaman, kop (tanpa Lafaz Bismillah) ikut tercetak
+    di halaman 2 dan seterusnya, termasuk halaman lampiran. Berlaku di PDF dan Word (kop jadi kepala halaman Word).
   - Mode Fokus, simpan otomatis, ekspor ke **Word (.docx)**, PDF (cetak), dan .txt.
     - Word: file .docx asli yang dibaca dari tata letak pratinjau (lebar kolom, jarak, huruf, garis, logo,
       tanda tangan, stempel), bisa dibuka di Word, LibreOffice, dan Google Docs.
@@ -101,7 +103,10 @@ Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun be
   - **Jarak antarbagian naskah** (pt, khusus naskah berjudul). Bawaan: Bismillah 6 pt dari garis kop, judul 6 pt dari
     Bismillah, nomor 6 pt dari judul, TENTANG 8 pt dari nomor, garis 6 pt dari Tentang, isi surat 6 pt dari garis.
   - **Letak blok tanda tangan** (cm): posisi blok kanan, jorok penanda tangan kiri, tinggi ruang tanda tangan.
-- Panel **Pratinjau Saja** di setiap halaman admin ikut terlihat saat halaman digulir dan bisa digulir sendiri.
+- Panel **Pratinjau Saja** di setiap halaman admin ikut terlihat saat halaman digulir, bisa digulir sendiri,
+  dan tombol **Perbesar** membukanya dalam ukuran besar.
+- Tampilan admin: satu baris menu bagian berikon, judul dan keterangan tiap bagian, daftar pedoman/jenis surat
+  berupa kartu di atas formulir, dan tombol Simpan yang selalu terlihat di bawah formulir.
 - **Kop Surat**: nama instansi per baris (huruf, ukuran, warna, tebal/miring/garis bawah tiap baris), alamat,
   kontak, kota, kode unit, dan **logo kiri dan/atau kanan**. Di pratinjau, seret logo untuk memindahkan
   (kursor ✥) atau seret sudut kanan bawahnya untuk mengubah ukuran (kursor ⤡).

@@ -213,7 +213,7 @@ input, select, textarea { font: inherit; color: inherit; }
   .ws-top, .outline-pane, .editor-pane, .toast, .modal-back { display: none !important; }
   .ws { display: block; height: auto; }
   .ws-body { display: block !important; }
-  .preview-pane { display: block !important; padding: 0; background: #fff; overflow: visible; }
+  .preview-pane { display: block !important; padding: 0; background: #fff; overflow: visible !important; }
   .preview-scale { transform: none !important; height: auto !important; margin: 0 !important; width: auto !important; }
   /* kertas penuh (@page margin 0); margin surat = padding yang diulang di setiap halaman cetak */
   .f-page { box-shadow: none; margin: 0; width: var(--f-pw, 210mm); min-height: 0; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
@@ -335,7 +335,12 @@ input, select, textarea { font: inherit; color: inherit; }
 .f-letter .f-list { margin: 0 0 var(--f-gap, 6pt); padding-left: 1cm; }
 /* garis merah = batas bawah area tulis tiap halaman (margin atas + tinggi area tulis), selebar area tulis */
 .f-letter { --pg-h: calc(var(--f-ph, 297mm) - var(--f-mt, 4cm) - var(--f-mb, 3cm)); }
-.f-letter.multi { background-color: #fff; background-image: linear-gradient(to bottom, transparent calc(100% - 1.5px), #e5484d calc(100% - 1.5px)), linear-gradient(#fff, #fff); background-size: 100% var(--pg-h), auto; background-repeat: repeat-y, no-repeat; background-origin: content-box, border-box; background-clip: content-box, border-box; }
+/* batas halaman di pratinjau (dipasang oleh workspace.js): garis merah + nomor halaman berikutnya */
+.f-page { position: relative; }
+.pg-mark { position: absolute; height: 0; border-top: 1.5px dashed #e5484d; pointer-events: none; z-index: 4; }
+.pg-mark span { position: absolute; right: 0; top: 2px; font: 600 9px/1.2 var(--sans, system-ui, sans-serif); color: #c62828; background: #fff; padding: 1px 5px; border-radius: 3px; border: 1px solid #f3b3b3; white-space: nowrap; }
+.l-kop-ghost { margin-bottom: var(--kop-gap, 12pt); }
+.l-kop-ghost + * { margin-top: 0 !important; }
 .l-ph { color: #b26b00; background: #fff4dc; border-radius: 3px; padding: 0 3px; font-style: italic; }
 .l-kop-wrap { position: relative; }
 .l-kop { width: 100%; border-collapse: collapse; }
@@ -389,7 +394,6 @@ input, select, textarea { font: inherit; color: inherit; }
 .l-cc ol { margin: 0; padding-left: .7cm; }
 @media print {
   .l-ph { background: none; color: inherit; font-style: normal; }
-  .f-letter.multi { background: none; }
 }
 .doc-status { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
 .doc-status.final { background: #e3f4ec; color: var(--ok); }
@@ -634,3 +638,13 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 }
 .editor-foot { white-space: nowrap; gap: 12px; }
 .editor-foot .hint { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* ---------- Kop diulang di setiap halaman cetak (tanpa Bismillah) ---------- */
+@media print {
+  .pg-mark { display: none !important; }
+  .kop-repeat .f-page { padding-top: calc(var(--f-mt, 2cm) + var(--kop-h, 0px) + var(--kop-gap, 0px)) !important; }
+  .kop-repeat .f-page > .l-kop-block:not(.l-kop-ghost) { position: fixed; top: var(--f-mt, 2cm); left: var(--f-ml, 3cm); right: var(--f-mr, 2cm); margin: 0; z-index: 10; }
+  .kop-repeat .f-page { background: transparent; }
+  .kop-repeat .l-kop-ghost { display: none !important; }
+  .kop-repeat .kop-next { margin-top: 0 !important; }
+}
