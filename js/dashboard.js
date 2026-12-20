@@ -194,13 +194,8 @@ Store.ready(() => {
     if (!tpls.some(t => t.key === selectedType)) selectedType = tpls[0].key;
     $('#tplGrid').innerHTML = tpls.map(t =>
       `<button type="button" class="tpl ${t.key === selectedType ? 'selected' : ''}" data-tpl="${escapeHtml(t.key)}"><b>${escapeHtml(t.label)}</b><span>${escapeHtml(t.desc || '')}</span></button>`).join('');
-    const S = Store.getSettings();
-    const opts = S.signers.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.nama || s.jabatan)}${s.nama && s.jabatan ? ' · ' + escapeHtml(s.jabatan.replace(/\n/g, ' ')) : ''}</option>`).join('')
-      || '<option value="">(isi nanti)</option>';
-    $('#nSigner').innerHTML = opts; $('#nSigner2').innerHTML = opts;
     const f = $('#newForm');
     f.reset();
-    if (S.signers[1]) $('#nSigner2').value = S.signers[1].id;
     f.tanggal.value = Store.todayIso();
     syncTpl();
     $('#newModal').classList.add('open');
@@ -209,8 +204,10 @@ Store.ready(() => {
   function syncTpl() {
     const t = Store.template(selectedType);
     $('#nKepadaField').hidden = t.layout === 'naskah';
-    $('#nSigner2Field').hidden = t.signers !== 2;
-    $('#lblSigner').textContent = t.signers === 2 ? 'Penanda tangan pertama (kiri)' : 'Penanda tangan';
+    const S = Store.getSettings();
+    const pick = (id, i) => S.signers.find(x => x.id === id) || S.signers[i] || S.signers[0];
+    const names = [pick(t.signerId, 0), t.signers === 2 ? pick(t.signer2Id, 1) : null].filter(Boolean).map(x => x.nama || x.jabatan);
+    $('#nSignerInfo').textContent = names.length ? names.join(' dan ') : 'belum diatur admin';
     $('#nPerihal').placeholder = t.perihal ? 'Contoh: ' + t.perihal.replace(/\.\.\./, '…') : 'Perihal surat';
   }
   $('#btnNew').onclick = openModal;
@@ -270,7 +267,7 @@ Store.ready(() => {
       <div class="user-role">${u.role === 'admin' ? 'Admin' : 'Staf'} · @${escapeHtml(u.username)}</div>
       <button class="btn btn-sm user-logout" id="btnLogout">Keluar</button>`;
     $('#btnLogout').onclick = () => Store.logout();
-    $('#sideFoot').innerHTML = 'Tersimpan di server.<br>Versi 2.5';
+    $('#sideFoot').innerHTML = 'Tersimpan di server.<br>Versi 2.6';
     $('#navAdmin').hidden = u.role !== 'admin';
     $('#adminLinks').hidden = u.role !== 'admin';
 

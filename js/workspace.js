@@ -19,6 +19,12 @@ Store.ready(() => {
     if (unused.length) { unused.forEach(id => delete doc.images[id]); Store.update(doc); }
   }
   let saveTimer = null, previewTimer = null;
+  // kelengkapan surat (sifat, lampiran, tembusan, kop, penanda tangan, tanda tangan & stempel) mengikuti admin
+  {
+    const before = JSON.stringify(doc);
+    Store.applyTemplateMeta(doc);
+    if (JSON.stringify(doc) !== before) Store.update(doc);
+  }
 
   // ---------- Simpan ----------
   function markDirty() {
@@ -60,33 +66,21 @@ Store.ready(() => {
   }
   function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(() => { renderPreview(); renderChecklist(); }, 250); }
 
-  // ---------- Panel kelengkapan surat ----------
+  // ---------- Data surat (yang berbeda tiap surat; kelengkapan lain dari admin) ----------
   function fillMeta() {
     const e = mf.elements;
     e.nomor.value = doc.nomor || '';
     e.tempat.value = doc.tempat || '';
     e.tanggal.value = doc.tanggal || '';
-    e.sifat.value = doc.sifat || 'Biasa';
-    e.lampiran.value = doc.lampiran || '';
     e.perihal.value = doc.perihal || '';
     e.perihal2.value = doc.perihal || '';
     e.kepada.value = doc.kepada || '';
     e.judul.value = doc.judul || '';
     e.tujuan.value = doc.tujuan === 'internal' ? 'internal' : 'eksternal';
-    e.useTentang.checked = !!doc.useTentang;
-    e.authority.value = (doc.authority || []).map(r => r.text).join('\n');
-    e.signCount.value = Number(doc.signCount) === 2 ? '2' : '1';
-    e.jabatanPos.value = doc.jabatanPos === 'bawah' ? 'bawah' : 'atas';
-    const t = doc.ttd || {}, t2 = doc.ttd2 || {};
-    e.jabatan.value = t.jabatan || ''; e.nama.value = t.nama || ''; e.nip.value = t.nip || '';
-    e.jabatan2.value = t2.jabatan || ''; e.nama2.value = t2.nama || ''; e.nip2.value = t2.nip || '';
-    e.tembusan.value = doc.tembusan || '';
-    e.showKop.checked = doc.showKop !== false;
     document.querySelectorAll('[data-layout]').forEach(g => { g.hidden = g.dataset.layout !== (doc.layout || 'surat'); });
     $('#typeChip').textContent = doc.typeLabel || '';
     $('#babLabel').textContent = 'ISI ' + (doc.typeLabel || 'SURAT').toUpperCase();
-    syncPanel(); renderSigners(); renderNomorHint();
-    requestAnimationFrame(fitAreas);
+    syncPanel(); renderNomorHint();
   }
   function syncPanel() {
     const N = Store.getSettings().numbering;
@@ -94,20 +88,8 @@ Store.ready(() => {
     sel.options[0].textContent = `Internal (${N.internal || 'A'})`;
     sel.options[1].textContent = `Eksternal (${N.external || 'B'})`;
     $('#lblPerihal2').textContent = doc.useTentang ? 'Tentang (pokok keputusan, dicetak)' : 'Perihal (untuk daftar, tidak dicetak)';
-    const two = Number(doc.signCount) === 2;
-    $('[data-signer="2"]').hidden = !two;
-    $('#signerTitle1').textContent = two ? 'Penanda tangan pertama (kiri)' : 'Penanda tangan';
-    if (typeof renderMarks === 'function') renderMarks();
-  }
-  const signerLabel = s => `${escapeHtml(s.nama || s.jabatan)}${s.nama && s.jabatan ? ' · ' + escapeHtml(s.jabatan.replace(/\n/g, ' ')) : ''}`;
-  function renderSigners() {
-    const list = Store.getSettings().signers;
-    document.querySelectorAll('.signer-pick').forEach(sel => {
-      const t = (sel.dataset.pick === '2' ? doc.ttd2 : doc.ttd) || {};
-      const cur = list.findIndex(s => s.nama === t.nama && s.jabatan === t.jabatan);
-      sel.innerHTML = list.map((s, i) => `<option value="${i}" ${i === cur ? 'selected' : ''}>${signerLabel(s)}</option>`).join('')
-        + `<option value="" ${cur < 0 ? 'selected' : ''}>Lainnya (isi sendiri)</option>`;
-    });
+    const anyMark = ['sig1', 'sig2', 'stamp'].some(k => Formatter.markOf(doc, k).on);
+    $('[data-mark-reset]').hidden = !anyMark;
   }
   function renderNomorHint() {
     const sample = Store.formatNomor(doc, 'urut').replace('urut', '…');
@@ -120,40 +102,35 @@ Store.ready(() => {
   function renderChecklist() {
     const items = Store.checklist(doc);
     $('#checklist').innerHTML = items.map(i => `<li class="${i.ok ? 'ok' : ''}">${i.ok ? '✓' : '○'} ${escapeHtml(i.label)}</li>`).join('');
+    const todo = items.filter(i => !i.ok).length;
+    const b = $('#dataBadge');
+    b.hidden = !todo; b.textContent = todo; b.title = todo ? `${todo} bagian belum lengkap` : '';
   }
-
-  // baris pihak berwenang: teks dari kotak isian, gaya (huruf, ukuran, warna) dari jenis surat
-  function setAuthority(text) {
-    const old = doc.authority || [];
-    const tplRows = (Store.templates().find(t => t.key === doc.type) || {}).authority || [];
-    const fallback = old[old.length - 1] || tplRows[tplRows.length - 1] || { font: '', size: Store.formatOf(doc).size, color: '#000000', bold: true };
-    doc.authority = text.split('\n').map((line, i) => ({ ...(old[i] || tplRows[i] || fallback), text: line.trim() })).filter(r => r.text);
+  function openData(focusName) {
+    fillMeta(); renderChecklist();
+    $('#dataModal').classList.add('open');
+    const el = focusName && mf.elements[focusName];
+    (el && !el.closest('[hidden]') ? el : mf.querySelector('input:not([type=hidden])')).focus();
+    fitAreas();
   }
+  $('#btnData').addEventListener('click', () => openData());
+  $('#dataModal').addEventListener('click', e => {
+    if (e.target.id === 'dataModal' || e.target.closest('[data-close]')) $('#dataModal').classList.remove('open');
+  });
 
   mf.addEventListener('input', e => {
     const el = e.target, k = el.name, v = el.value;
     if (!k) return;
-    doc.ttd = doc.ttd || {}; doc.ttd2 = doc.ttd2 || {};
     if (k === 'perihal' || k === 'perihal2') {
       // nama di daftar ikut perihal selama belum diubah sendiri
       if (!doc.title || doc.title === doc.perihal) { doc.title = v.replace(/\n/g, ' '); $('#docTitle').value = doc.title; }
       doc.perihal = v;
       mf.elements[k === 'perihal' ? 'perihal2' : 'perihal'].value = v;
-    } else if (['jabatan', 'nama', 'nip'].includes(k)) {
-      doc.ttd[k] = v; renderSigners();
-    } else if (['jabatan2', 'nama2', 'nip2'].includes(k)) {
-      doc.ttd2[k.slice(0, -1)] = v; renderSigners();
-    } else if (k === 'showKop' || k === 'useTentang') { doc[k] = el.checked; syncPanel(); }
-    else if (k === 'authority') setAuthority(v);
-    else if (k === 'signCount') { doc.signCount = Number(v); syncPanel(); }
-    else if (k === 'nomor') { doc.nomor = v.trim(); renderNomorHint(); }
-    else doc[k] = v;
+    } else if (k === 'nomor') { doc.nomor = v.trim(); renderNomorHint(); }
+    else if (['tempat', 'tanggal', 'kepada', 'judul', 'tujuan'].includes(k)) doc[k] = v;
+    else return;
     if (k === 'tanggal' || k === 'tujuan') renderNomorHint();
     markDirty(); schedulePreview();
-  });
-  mf.addEventListener('change', e => {
-    const el = e.target;
-    if (el.type === 'checkbox') { doc[el.name] = el.checked; syncPanel(); markDirty(); schedulePreview(); }
   });
   mf.addEventListener('submit', e => e.preventDefault());
   // kotak isian panel menyesuaikan isinya (browser lama tanpa field-sizing)
@@ -163,17 +140,6 @@ Store.ready(() => {
     mf.querySelectorAll('textarea').forEach(t => { if (!t.offsetParent) return; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 230) + 'px'; });
   }
   mf.addEventListener('input', e => { if (autoSize && e.target.tagName === 'TEXTAREA') fitAreas(); });
-  document.querySelectorAll('.signer-pick').forEach(sel => sel.addEventListener('change', e => {
-    e.stopPropagation();
-    const n = sel.dataset.pick === '2' ? '2' : '';
-    const s = Store.getSettings().signers[sel.value];
-    if (!s) { mf.elements['nama' + n].focus(); return; }
-    doc[n ? 'ttd2' : 'ttd'] = { jabatan: s.jabatan, nama: s.nama, nip: s.nip, img: s.img || '' };
-    renderMarks();
-    mf.elements['jabatan' + n].value = s.jabatan; mf.elements['nama' + n].value = s.nama; mf.elements['nip' + n].value = s.nip;
-    markDirty(); schedulePreview();
-  }));
-
   $('#btnNomor').onclick = async () => {
     if (!doc.tanggal) return toast('Isi tanggal surat dulu');
     if (doc.nomor && !(await askConfirm(`Surat ini sudah bernomor ${doc.nomor}. Ambil nomor baru? Nomor lama tidak dipakai lagi.`, 'Ambil nomor baru'))) return;
@@ -213,9 +179,10 @@ Store.ready(() => {
   $('#srcTabs').addEventListener('click', e => { const b = e.target.closest('[data-src]'); if (b) setSource(b.dataset.src); });
   function setLampiran(on) {
     doc.lampiranOn = on;
-    // kolom "Lampiran" pada surat ikut terisi bila masih kosong
-    if (doc.lampiranOn && (!doc.lampiran || doc.lampiran.trim() === '-')) { doc.lampiran = '1 (satu) berkas'; mf.elements.lampiran.value = doc.lampiran; }
-    if (!doc.lampiranOn && doc.lampiran === '1 (satu) berkas') { doc.lampiran = '-'; mf.elements.lampiran.value = '-'; }
+    // lampiran kosong diisi isi baku lampiran dari admin; baris "Lampiran" di surat mengikuti admin
+    const tpl = Store.templates().find(t => t.key === doc.type);
+    if (on && !String(doc.lampiranIsi || '').trim() && tpl && tpl.lampiranIsi) doc.lampiranIsi = tpl.lampiranIsi;
+    Store.applyTemplateMeta(doc);
     setSource(doc.lampiranOn ? 'lampiran' : 'body');
     toast(doc.lampiranOn ? 'Lampiran aktif: halaman lampiran ditambahkan' : 'Lampiran dinonaktifkan (isinya tetap tersimpan)');
     markDirty(); renderPreview(); renderChecklist();
@@ -266,6 +233,7 @@ Store.ready(() => {
     if (mod && !e.shiftKey && !e.altKey && k === 's') { e.preventDefault(); saveNow(); toast('Surat tersimpan'); }
     else if (mod && !e.shiftKey && !e.altKey && k === 'p') { e.preventDefault(); saveNow(); exportPdf(); }
     else if (mod && e.shiftKey && (k === 'f' || e.code === 'KeyF')) { e.preventDefault(); toggleFocus(); }
+    else if (mod && e.shiftKey && (k === 'd' || e.code === 'KeyD')) { e.preventDefault(); openData(); }
     else if (mod && e.altKey && (k === 'l' || e.code === 'KeyL') && doc.lampiranOn) { e.preventDefault(); setSource(src === 'lampiran' ? 'body' : 'lampiran'); }
     if (e.key === 'Escape') {
       if ($('#fmtModal').classList.contains('open')) closeFmt(false);
@@ -414,97 +382,15 @@ Store.ready(() => {
 
   // ---------- Tanda tangan & stempel: bubuhkan, lalu seret di pratinjau ----------
   const MARK_NAMES = { sig1: 'Tanda tangan', sig2: 'Tanda tangan kedua', stamp: 'Stempel' };
-  const markSrc = k => k === 'stamp' ? doc.stampImg : ((k === 'sig1' ? doc.ttd : doc.ttd2) || {}).img;
-  function settingsImg(k) {
-    const S = Store.getSettings();
-    if (k === 'stamp') return (S.kop || {}).stempel || '';
-    const t = (k === 'sig1' ? doc.ttd : doc.ttd2) || {};
-    const s = S.signers.find(x => x.nama === t.nama && x.jabatan === t.jabatan);
-    return (s && s.img) || '';
-  }
-  function setMarkImg(k, url) {
-    if (k === 'stamp') doc.stampImg = url;
-    else { const key = k === 'sig1' ? 'ttd' : 'ttd2'; doc[key] = { ...(doc[key] || {}), img: url }; }
-  }
-  function renderMarks() {
-    const two = Number(doc.signCount) === 2;
-    document.querySelectorAll('[data-mk]').forEach(row => {
-      const k = row.dataset.mk, m = Formatter.markOf(doc, k);
-      row.hidden = k === 'sig2' && !two;
-      const has = !!(markSrc(k) || settingsImg(k));
-      const cb = row.querySelector('input[type=checkbox]');
-      cb.checked = m.on && has; cb.disabled = !has;
-      row.querySelector('[data-mk-state]').textContent = markSrc(k) ? 'gambar surat ini' : settingsImg(k) ? 'dari admin' : 'belum ada gambar';
-      row.querySelector('[data-mark-up]').textContent = markSrc(k) ? 'Ganti' : 'Unggah';
-    });
-    $('#sigTitle1').textContent = two ? 'Tanda tangan pertama (kiri)' : 'Tanda tangan';
-  }
+  function renderMarks() { syncPanel(); }
   function setMark(k, patch) {
     doc.marks = doc.marks || {};
     doc.marks[k] = { ...Formatter.markOf(doc, k), ...(doc.marks[k] || {}), ...patch };
   }
-  $('#marksGroup').addEventListener('change', e => {
-    const k = e.target.dataset.markOn; if (!k) return;
-    e.stopPropagation();
-    if (e.target.checked && !markSrc(k) && settingsImg(k)) setMarkImg(k, settingsImg(k));
-    setMark(k, { on: e.target.checked });
-    renderMarks(); markDirty(); renderPreview();
-    if (e.target.checked) toast(`${MARK_NAMES[k]} dibubuhkan. Seret di pratinjau untuk memindahkan, tarik sudut kanan bawah untuk ukuran.`);
+  $('[data-mark-reset]').addEventListener('click', () => {
+    Object.keys(MARK_NAMES).forEach(k => { const on = Formatter.markOf(doc, k).on; doc.marks = doc.marks || {}; doc.marks[k] = { ...Formatter.MARK_DEF[k], on }; });
+    markDirty(); renderPreview(); toast('Posisi tanda tangan dan stempel dikembalikan');
   });
-  let upKey = null;
-  $('#marksGroup').addEventListener('click', e => {
-    const up = e.target.closest('[data-mark-up]');
-    if (up) { upKey = up.dataset.markUp; $('#markFile').value = ''; $('#markFile').click(); return; }
-    const rs = e.target.closest('[data-mark-reset]');
-    if (rs) {
-      Object.keys(MARK_NAMES).forEach(k => { const on = Formatter.markOf(doc, k).on; doc.marks = doc.marks || {}; doc.marks[k] = { ...Formatter.MARK_DEF[k], on }; });
-      markDirty(); renderPreview(); toast('Posisi tanda tangan dan stempel dikembalikan');
-    }
-  });
-  // gambar diperkecil (maks. 900 px) dan tetap PNG supaya latar transparan terjaga
-  function shrinkImage(file) {
-    return new Promise((res, rej) => {
-      if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) return rej(new Error('Pakai gambar PNG atau JPG'));
-      const r = new FileReader();
-      r.onerror = () => rej(new Error('Gambar tidak bisa dibaca'));
-      r.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          const k = Math.min(1, 900 / Math.max(img.width, img.height));
-          const c = document.createElement('canvas');
-          c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-          const g = c.getContext('2d');
-          g.drawImage(img, 0, 0, c.width, c.height);
-          // pindaian berlatar putih: latar putih dibuat transparan agar tidak menutupi teks (juga di Word)
-          const px = g.getImageData(0, 0, c.width, c.height), d = px.data;
-          let opaque = true;
-          for (let i = 3; i < d.length; i += 4) if (d[i] < 250) { opaque = false; break; }
-          if (opaque) {
-            for (let i = 0; i < d.length; i += 4) {
-              const lo = Math.min(d[i], d[i + 1], d[i + 2]);
-              if (lo > 235) d[i + 3] = 0;
-              else if (lo > 200) d[i + 3] = Math.round(255 * (235 - lo) / 35);
-            }
-            g.putImageData(px, 0, 0);
-          }
-          res(c.toDataURL('image/png'));
-        };
-        img.onerror = () => rej(new Error('Gambar tidak bisa dibaca'));
-        img.src = r.result;
-      };
-      r.readAsDataURL(file);
-    });
-  }
-  $('#markFile').addEventListener('change', async e => {
-    const f = e.target.files[0]; if (!f || !upKey) return;
-    try {
-      setMarkImg(upKey, await shrinkImage(f));
-      setMark(upKey, { on: true });
-      renderMarks(); markDirty(); renderPreview();
-      toast(`${MARK_NAMES[upKey]} dipasang. Seret di pratinjau untuk menempatkannya.`);
-    } catch (err) { toast(err.message); }
-  });
-
   // seret = pindah; sudut kanan bawah = ubah ukuran (rasio tetap)
   let markDrag = null;
   const nearCorner = (img, e) => { const r = img.getBoundingClientRect(); return e.clientX > r.right - 14 && e.clientY > r.bottom - 14; };
@@ -614,7 +500,7 @@ Store.ready(() => {
   };
 
   window.addEventListener('storage', e => {
-    if (e.key === 'ruangtulis.settings.v1' && !fmtBefore) { applyFormat(); renderPreview(); renderSigners(); }
+    if (e.key === 'ruangtulis.settings.v1' && !fmtBefore) { applyFormat(); Store.applyTemplateMeta(doc); syncPanel(); renderPreview(); renderChecklist(); }
   });
 
   // ---------- Ekspor ----------

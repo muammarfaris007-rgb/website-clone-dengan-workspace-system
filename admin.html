@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin · Ruang Tulis</title>
 <meta name="claude:search" content="Halaman admin aplikasi surat menyurat: mengatur pedoman format surat (huruf, spasi, margin), jenis surat dan isi bakunya, kop surat dengan logo, daftar pejabat penanda tangan, serta pola dan penghitung nomor surat otomatis. Ada pengelolaan pengguna, ekspor dan impor pengaturan.">
-<link rel="stylesheet" href="css/style.css?v=13">
-<link rel="stylesheet" href="css/admin.css?v=13">
+<link rel="stylesheet" href="css/style.css?v=14">
+<link rel="stylesheet" href="css/admin.css?v=14">
 </head>
 <body>
 <div class="app">
@@ -18,7 +18,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Workspace</a>
     <a class="nav-item active" href="admin.html">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Admin</a>
-    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 2.5</div>
+    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 2.6</div>
   </aside>
 
   <main class="main">
@@ -153,14 +153,35 @@
               <div class="rows-editor" id="tentangRows"></div>
             </div>
             <div class="field" id="perihalField"><label for="tPerihal" id="lblTPerihal">Perihal bawaan</label><textarea id="tPerihal" name="perihal" rows="2" placeholder="Undangan Rapat"></textarea></div>
-            <div class="row">
-              <div class="field"><label for="tSigners">Jumlah penanda tangan</label>
-                <select id="tSigners" name="signers"><option value="1">1 orang</option><option value="2">2 orang (mis. Ketua Umum &amp; Sekretaris Umum)</option></select></div>
-              <div class="field"><label for="tJabPos">Letak jabatan</label>
-                <select id="tJabPos" name="jabatanPos"><option value="atas">Di atas nama</option><option value="bawah">Di bawah nama</option></select></div>
-              <div class="field"><label for="tTujuan">Kode instansi bawaan</label>
-                <select id="tTujuan" name="tujuan"><option value="internal">Internal</option><option value="eksternal">Eksternal</option></select></div>
-            </div>
+            <fieldset class="lay-box">
+              <legend>Kelengkapan surat <span class="hint-small">dulu di panel kiri workspace; kini berlaku untuk semua surat jenis ini</span></legend>
+              <div class="row">
+                <div class="field"><label for="tSigners">Jumlah penanda tangan</label>
+                  <select id="tSigners" name="signers"><option value="1">1 orang</option><option value="2">2 orang (mis. Ketua Umum &amp; Sekretaris Umum)</option></select></div>
+                <div class="field"><label for="tJabPos">Letak jabatan</label>
+                  <select id="tJabPos" name="jabatanPos"><option value="atas">Di atas nama</option><option value="bawah">Di bawah nama</option></select></div>
+                <div class="field"><label for="tTujuan">Kode instansi bawaan</label>
+                  <select id="tTujuan" name="tujuan"><option value="internal">Internal</option><option value="eksternal">Eksternal</option></select></div>
+              </div>
+              <div class="row">
+                <div class="field" data-tl="surat"><label for="tSifat">Sifat</label>
+                  <select id="tSifat" name="sifat"><option>Biasa</option><option>Penting</option><option>Segera</option><option>Rahasia</option><option value="-">(tidak ditulis)</option></select></div>
+                <div class="field"><label for="tShowKop">Kop surat</label>
+                  <select id="tShowKop" name="showKop"><option value="1">Pakai kop surat</option><option value="0">Tanpa kop</option></select></div>
+              </div>
+              <div class="row">
+                <div class="field"><label for="tSigner1" id="lblTSigner1">Penanda tangan</label><select id="tSigner1" name="signerId"></select></div>
+                <div class="field" id="tSigner2Field"><label for="tSigner2">Penanda tangan kedua (kanan)</label><select id="tSigner2" name="signer2Id"></select></div>
+              </div>
+              <div class="field"><label>Bubuhkan gambar</label>
+                <div class="check-row">
+                  <label class="fmt-check"><input type="checkbox" name="mk_sig1"> <span id="lblMkSig1">Tanda tangan</span></label>
+                  <label class="fmt-check" id="mkSig2Wrap"><input type="checkbox" name="mk_sig2"> Tanda tangan kedua</label>
+                  <label class="fmt-check"><input type="checkbox" name="mk_stamp"> Stempel</label>
+                </div>
+                <span class="hint-small">Gambar tanda tangan diambil dari tab Penanda Tangan, stempel dari tab Kop Surat. Penulis bisa menggeser letaknya di pratinjau workspace.</span></div>
+              <div class="field"><label for="tTembusan">Tembusan (satu per baris, boleh kosong)</label><textarea id="tTembusan" name="tembusan" rows="2" placeholder="Arsip"></textarea></div>
+            </fieldset>
             <div class="field">
               <label>Pihak berwenang yang mengeluarkan surat (di bawah "Ditetapkan di", di atas tanda tangan)</label>
               <div class="rows-editor" id="authRows"></div>
@@ -192,6 +213,16 @@
               <textarea id="tBody" name="body" rows="12"></textarea>
               <span class="hint-small">Teks awal isi surat. Tulis <code>...</code> di bagian yang harus diisi pengguna. <code>Label : isi</code> jadi rincian sejajar.</span>
             </div>
+            <fieldset class="lay-box">
+              <legend>Lampiran</legend>
+              <label class="fmt-check"><input type="checkbox" name="lampiranOn" id="tLampOn"> Surat baru langsung berlampiran</label>
+              <div class="field" style="margin-top:8px"><label for="tLampText">Tulisan pada baris "Lampiran" di surat</label><input id="tLampText" name="lampiranText" placeholder="1 (satu) berkas"></div>
+              <div class="field">
+                <label for="tLampIsi">Isi baku lampiran</label>
+                <textarea id="tLampIsi" name="lampiranIsi" rows="8" placeholder="Contoh:&#10;[tabel]&#10;| No | Nama | Jabatan |&#10;| 1 | ... | ... |"></textarea>
+                <span class="hint-small">Teks awal halaman lampiran. Dipakai saat surat baru dibuat atau saat penulis menekan <b>+ Lampiran</b> dan lampirannya masih kosong. Cara menulisnya sama dengan isi surat (tabel, rincian, daftar).</span>
+              </div>
+            </fieldset>
             <div class="form-actions">
               <button type="button" class="btn btn-ghost btn-danger" id="btnDelTpl">Hapus jenis</button>
               <span class="spacer"></span>
@@ -457,9 +488,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/store.js?v=13"></script>
-<script src="js/formatter.js?v=13"></script>
-<script src="js/admin.js?v=13"></script>
+<script src="js/store.js?v=14"></script>
+<script src="js/formatter.js?v=14"></script>
+<script src="js/admin.js?v=14"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

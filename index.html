@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dashboard · Ruang Tulis</title>
 <meta name="claude:search" content="Dashboard surat keluar: draf yang perlu diselesaikan, buku agenda dengan nomor, tanggal Masehi dan Hijriah, perihal, tujuan, penanda tangan, dan status; saringan jenis, status, dan periode; nomor terakhir per kode; jumlah surat per bulan; unduh agenda .csv.">
-<link rel="stylesheet" href="css/style.css?v=13">
+<link rel="stylesheet" href="css/style.css?v=14">
 </head>
 <body>
 <div class="app">
@@ -20,7 +20,7 @@
     <div class="nav-label">Dokumen terakhir</div>
     <div id="navDocs"></div>
     <div class="user-box" id="userBox" hidden></div>
-    <div class="sidebar-foot" id="sideFoot">Data tersimpan di browser ini.<br>Versi 2.5</div>
+    <div class="sidebar-foot" id="sideFoot">Data tersimpan di browser ini.<br>Versi 2.6</div>
   </aside>
 
   <main class="main dash">
@@ -102,11 +102,8 @@
     <div class="tpl-grid" id="tplGrid"></div>
     <div class="field"><label for="nPerihal">Perihal</label><input id="nPerihal" name="perihal" placeholder="Contoh: Undangan Rapat Koordinasi Akhir Semester"></div>
     <div class="field" id="nKepadaField"><label for="nKepada">Kepada Yth.</label><textarea id="nKepada" name="kepada" rows="3" placeholder="Bapak/Ibu Dosen Fakultas Teknik&#10;di&#10;Tempat"></textarea></div>
-    <div class="row">
-      <div class="field"><label for="nTanggal">Tanggal surat</label><input id="nTanggal" name="tanggal" type="date"></div>
-      <div class="field"><label for="nSigner" id="lblSigner">Penanda tangan</label><select id="nSigner" name="signerId"></select></div>
-    </div>
-    <div class="field" id="nSigner2Field" hidden><label for="nSigner2">Penanda tangan kedua (kanan)</label><select id="nSigner2" name="signer2Id"></select></div>
+    <div class="field"><label for="nTanggal">Tanggal surat</label><input id="nTanggal" name="tanggal" type="date"></div>
+    <p class="hint-small">Penanda tangan: <b id="nSignerInfo"></b>. Sifat, lampiran, tembusan, kop, tanda tangan, dan stempel mengikuti pengaturan admin untuk jenis surat ini.</p>
     <div class="modal-actions">
       <button type="button" class="btn" data-close>Batal</button>
       <button class="btn btn-primary">Buat &amp; Mulai Menulis</button>
@@ -114,9 +111,9 @@
   </form>
 </div>
 
-<script src="js/store.js?v=13"></script>
-<script src="js/formatter.js?v=13"></script>
-<script src="js/dashboard.js?v=13"></script>
+<script src="js/store.js?v=14"></script>
+<script src="js/formatter.js?v=14"></script>
+<script src="js/dashboard.js?v=14"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

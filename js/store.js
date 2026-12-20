@@ -124,7 +124,8 @@ const Store = (() => {
     },
     kosong: { label: 'Surat Kosong', desc: 'Mulai dari nol', kode: 'UM', layout: 'surat', perihal: '', kepada: '', body: 'Dengan hormat,\n\n' },
   };
-  const TPL_FIELDS = ['label', 'desc', 'kode', 'layout', 'judul', 'perihal', 'kepada', 'body', 'signers', 'jabatanPos', 'useTentang', 'authority', 'tujuan', 'judulStyle', 'tentangStyle', 'spacing', 'signLayout'];
+  const TPL_FIELDS = ['label', 'desc', 'kode', 'layout', 'judul', 'perihal', 'kepada', 'body', 'signers', 'jabatanPos', 'useTentang', 'authority', 'tujuan', 'judulStyle', 'tentangStyle', 'spacing', 'signLayout',
+    'sifat', 'lampiranText', 'tembusan', 'showKop', 'signerId', 'signer2Id', 'marks', 'lampiranOn', 'lampiranIsi'];
   // baris bergaya: kop surat dan pihak berwenang
   const cleanRow = r => ({ text: String((r && r.text) || ''), font: String((r && r.font) || ''), size: Math.min(40, Math.max(6, Number(r && r.size) || 12)),
     color: /^#[0-9a-f]{6}$/i.test((r && r.color) || '') ? r.color : '#000000', bold: !(r && r.bold === false), italic: !!(r && r.italic), underline: !!(r && r.underline) });
@@ -137,6 +138,7 @@ const Store = (() => {
     const v = Number(o && o[k]); return [k, Number.isFinite(v) && o[k] !== '' && o[k] != null ? Math.min(hi, Math.max(lo, v)) : d];
   }));
   const cleanStyles = st => Array.isArray(st) ? st.slice(0, 12).map(r => { const { text, ...rest } = cleanRow(r); return rest; }) : [];
+  const SIFAT = ['Biasa', 'Penting', 'Segera', 'Rahasia', '-'];
   const cleanTemplate = t => {
     const naskah = t.layout === 'naskah';
     return {
@@ -151,6 +153,14 @@ const Store = (() => {
       judulStyle: cleanStyles(t.judulStyle), tentangStyle: cleanStyles(t.tentangStyle),
       spacing: cleanNums(t.spacing, SPACING, 0, 72),
       signLayout: cleanNums(t.signLayout, SIGN_LAYOUT, 0, 18),
+      // kelengkapan surat yang diatur admin (dulu di panel kiri workspace)
+      sifat: SIFAT.includes(t.sifat) ? t.sifat : 'Biasa',
+      lampiranText: String(t.lampiranText == null ? '1 (satu) berkas' : t.lampiranText),
+      tembusan: String(t.tembusan || ''),
+      showKop: t.showKop !== false,
+      signerId: String(t.signerId || ''), signer2Id: String(t.signer2Id || ''),
+      marks: { sig1: !!(t.marks && t.marks.sig1), sig2: !!(t.marks && t.marks.sig2), stamp: !!(t.marks && t.marks.stamp) },
+      lampiranOn: !!t.lampiranOn, lampiranIsi: String(t.lampiranIsi || ''),
     };
   };
 
@@ -372,23 +382,48 @@ const Store = (() => {
     return doc;
   }
 
-  function create({ type, perihal = '', kepada = null, tanggal = '', signerId = '', signer2Id = '' }) {
+  // Penanda tangan jenis surat: yang dipilih admin, atau orang pertama/kedua di daftar
+  function templateSigners(tpl, S) {
+    const L = S.signers || [];
+    const s1 = L.find(x => x.id === tpl.signerId) || L[0] || {};
+    const s2 = L.find(x => x.id === tpl.signer2Id) || L.find(x => x !== s1) || {};
+    const pick = s => ({ jabatan: s.jabatan || '', nama: s.nama || '', nip: s.nip || '', img: s.img || '' });
+    return [pick(s1), pick(s2)];
+  }
+  // Kelengkapan surat dari admin (jenis surat): sifat, lampiran, tembusan, kop, penanda tangan, tanda tangan & stempel.
+  // Dipasang saat surat dibuat dan setiap kali surat dibuka, supaya selalu mengikuti pengaturan admin.
+  // Yang diisi per surat (nomor, tanggal, tempat, perihal, Kepada, judul, posisi tanda tangan) tidak diubah.
+  function applyTemplateMeta(doc) {
+    const tpl = template(doc.type);
+    if (!tpl || tpl.key !== doc.type) return doc;
+    const S = getSettings();
+    const [t1, t2] = templateSigners(tpl, S);
+    doc.typeLabel = tpl.label; doc.layout = tpl.layout; doc.kode = tpl.kode;
+    doc.sifat = tpl.sifat;
+    doc.lampiran = doc.lampiranOn ? (tpl.lampiranText.trim() && tpl.lampiranText.trim() !== '-' ? tpl.lampiranText.trim() : '1 (satu) berkas') : '-';
+    doc.tembusan = tpl.tembusan; doc.showKop = tpl.showKop;
+    doc.signCount = tpl.signers; doc.jabatanPos = tpl.jabatanPos; doc.useTentang = tpl.useTentang;
+    doc.authority = JSON.parse(JSON.stringify(tpl.authority || []));
+    doc.ttd = t1; doc.ttd2 = t2;
+    doc.stampImg = (S.kop && S.kop.stempel) || '';
+    doc.marks = doc.marks || {};
+    ['sig1', 'sig2', 'stamp'].forEach(k => { doc.marks[k] = { ...(doc.marks[k] || {}), on: !!tpl.marks[k] }; });
+    return doc;
+  }
+  function create({ type, perihal = '', kepada = null, tanggal = '' }) {
     const tpl = template(type);
     const S = getSettings();
-    const signer = S.signers.find(x => x.id === signerId) || S.signers[0] || {};
     const now = Date.now();
     const p = perihal || tpl.perihal || tpl.label;
-    return store({
+    const doc = {
       id: uid(), kind: 'surat', type: tpl.key, typeLabel: tpl.label, layout: tpl.layout, kode: tpl.kode,
       title: p, perihal: p, judul: tpl.judul || tpl.label.toUpperCase(),
-      nomor: '', sifat: 'Biasa', lampiran: '-', tanggal: tanggal || todayIso(), tempat: S.kop.kota || '',
+      nomor: '', tanggal: tanggal || todayIso(), tempat: S.kop.kota || '',
       kepada: kepada != null && kepada !== '' ? kepada : tpl.kepada, body: tpl.body,
-      ttd: { jabatan: signer.jabatan || '', nama: signer.nama || '', nip: signer.nip || '', img: signer.img || '' },
-      ttd2: (() => { const s2 = S.signers.find(x => x.id === signer2Id) || S.signers.find(x => x !== signer) || {}; return { jabatan: s2.jabatan || '', nama: s2.nama || '', nip: s2.nip || '', img: s2.img || '' }; })(),
-      signCount: tpl.signers, jabatanPos: tpl.jabatanPos, useTentang: tpl.useTentang, tujuan: tpl.tujuan,
-      authority: JSON.parse(JSON.stringify(tpl.authority || [])),
-      tembusan: '', showKop: true, images: {}, format: defaultFormat(), createdAt: now, updatedAt: now, history: [],
-    });
+      tujuan: tpl.tujuan, lampiranOn: tpl.lampiranOn, lampiranIsi: tpl.lampiranIsi,
+      images: {}, format: defaultFormat(), createdAt: now, updatedAt: now, history: [],
+    };
+    return store(applyTemplateMeta(doc));
   }
   // Salin surat: isi sama, nomor dikosongkan, tanggal hari ini
   function duplicate(id) {
@@ -484,7 +519,7 @@ const Store = (() => {
     TEMPLATES, TPL_FIELDS, SPACING, SIGN_LAYOUT, DEFAULT_FORMAT, FORMAT_FIELDS, PAPERS, pickFormat, builtinTemplates, defaultSettings, getSettings, saveSettings,
     hashPin, checkPin, templates, template, defaultFormat, isFormatLocked, formatOf, applyFormatToAll,
     nextNumber, counterYear, getCounters, setCounters, formatNomor, todayIso, cleanRow, cleanRows, cleanStyles, cleanLogo, cleanBismillah, WRAPS, BISMILLAH,
-    all, get, create, duplicate, update, remove, uid, wordsIn, countWords, checklist, isFinal };
+    all, get, create, applyTemplateMeta, SIFAT, duplicate, update, remove, uid, wordsIn, countWords, checklist, isFinal };
 })();
 
 function escapeHtml(s) {

@@ -227,3 +227,6 @@ body.logo-resizing, body.logo-resizing * { cursor: nwse-resize !important; user-
 .re-tools { flex-wrap: nowrap; }
 .re-tools select { min-width: 0; flex: 1 1 auto; }
 @media (max-width: 1000px) { [data-tab="sampul"] .admin-grid.two { grid-template-columns: minmax(0, 1fr); } }
+.check-row { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.check-row .fmt-check { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-weight: 500; color: var(--ink); font-size: 13.5px; }
+.check-row .fmt-check[hidden] { display: none; }

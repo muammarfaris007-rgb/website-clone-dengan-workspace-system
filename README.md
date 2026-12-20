@@ -63,18 +63,22 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
 - **1 atau 2 penanda tangan** per jenis surat (misalnya Ketua Umum dan Sekretaris Umum); dengan dua
   penanda tangan, jabatan dan nama keduanya sejajar. Blok kanan (Ditetapkan di, Pada Tanggal, pihak berwenang,
   penanda tangan kanan) mulai 9,8 cm dari margin kiri, penanda tangan kiri rata margin kiri; keduanya bisa diubah admin.
-- **Tanda tangan dan stempel**: unggah gambarnya (atau pakai gambar dari admin), centang untuk membubuhkan,
-  lalu seret di pratinjau untuk memindahkan dan tarik sudut kanan bawah untuk mengubah ukuran.
+- **Tanda tangan dan stempel**: admin memilih per jenis surat apakah dibubuhkan (gambar dari tab Penanda Tangan
+  dan Kop Surat). Di pratinjau workspace, seret untuk memindahkan dan tarik sudut kanan bawah untuk mengubah ukuran.
   Latar putih hasil pindai dibuat transparan otomatis.
-- **Lampiran**: centang *Ada lampiran* di atas kotak tulis; tab *Lampiran* muncul dan isinya dicetak di halaman baru
-  dengan kepala Lampiran, Nomor, Tanggal, Perihal. Hapus centang bila tidak ada lampiran (isinya tetap tersimpan).
+- **Lampiran**: tombol *+ Lampiran* di atas kotak tulis; tab *Lampiran* muncul (terisi isi baku lampiran dari admin
+  bila ada) dan isinya dicetak di halaman baru dengan kepala Lampiran, Nomor, Tanggal, Perihal.
+  Tombol × menonaktifkan lampiran (isinya tetap tersimpan).
 - **Workspace** (`workspace.html`):
-  - Panel kiri *Kelengkapan Surat*: nomor, tempat dan tanggal, sifat, lampiran, perihal, kepada,
-    penanda tangan (pilih dari daftar admin), tembusan, kop ya/tidak, dan daftar periksa sebelum cetak.
+  - Hanya kotak tulis dan pratinjau. Tombol **Data Surat** (Ctrl+Shift+D) membuka isian yang berbeda tiap surat:
+    nomor, kode instansi, tempat, tanggal, perihal, Kepada Yth., judul naskah, dan daftar periksa sebelum cetak.
+    Angka merah pada tombol = bagian yang belum lengkap.
+  - Sifat, baris Lampiran, tembusan, kop, penanda tangan, tanda tangan, dan stempel diatur admin per jenis surat
+    dan dipasang ulang setiap kali surat dibuka, jadi selalu mengikuti pengaturan admin terbaru.
   - Tombol **Ambil nomor**: nomor urut berikutnya sesuai pola admin, misalnya `007/UND/A/VII/1448`
     (`A` internal, `B` eksternal, `VII` = bulan Hijriah Rajab, `1448` = tahun Hijriah).
   - **Ikon huruf, warna, ukuran, dan spasi** (spasi baris, sebelum dan sesudah paragraf) di toolbar isi surat
-    dan di panel Kelengkapan Surat. Blok teks dulu untuk mengubah teks terpilih saja
+    dan di jendela Data Surat (untuk kelengkapan surat). Blok teks dulu untuk mengubah teks terpilih saja
     (hasilnya `[gaya huruf=Arial; ukuran=14; warna=#c00000]teks[/gaya]`).
   - **Bingkai tabel/gambar** ala Word: semua garis, garis luar, garis dalam, atas & bawah, tanpa garis;
     jenis garis tipis, tebal, ganda, putus-putus.
@@ -103,6 +107,10 @@ Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun be
   - **Jarak antarbagian naskah** (pt, khusus naskah berjudul). Bawaan: Bismillah 6 pt dari garis kop, judul 6 pt dari
     Bismillah, nomor 6 pt dari judul, TENTANG 8 pt dari nomor, garis 6 pt dari Tentang, isi surat 6 pt dari garis.
   - **Letak blok tanda tangan** (cm): posisi blok kanan, jorok penanda tangan kiri, tinggi ruang tanda tangan.
+  - **Kelengkapan surat**: jumlah dan pilihan penanda tangan, letak jabatan, sifat, kop ya/tidak, bubuhkan tanda tangan
+    dan/atau stempel, tembusan.
+  - **Lampiran**: surat baru langsung berlampiran atau tidak, tulisan baris *Lampiran* (mis. `1 (satu) berkas`),
+    dan **isi baku lampiran** (teks awal halaman lampiran, boleh berisi tabel dan rincian).
 - Panel **Pratinjau Saja** di setiap halaman admin ikut terlihat saat halaman digulir, bisa digulir sendiri,
   dan tombol **Perbesar** membukanya dalam ukuran besar.
 - Tampilan admin: satu baris menu bagian berikon, judul dan keterangan tiap bagian, daftar pedoman/jenis surat

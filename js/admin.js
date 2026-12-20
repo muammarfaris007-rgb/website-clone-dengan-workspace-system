@@ -73,7 +73,7 @@ Store.ready(() => {
     $$('.tab').forEach(t => { t.hidden = t.dataset.tab !== tab; });
     $$('[data-tab-link]').forEach(a => a.classList.toggle('on', a.dataset.tabLink === tab));
     if (tab === 'format') renderFormatPreview();
-    if (tab === 'templat') renderTplPreview();
+    if (tab === 'templat') { fillSignerPicks({ signerId: tForm.elements.signerId.value, signer2Id: tForm.elements.signer2Id.value }); renderTplPreview(); }
     if (tab === 'sampul') renderCoverPreview();
     if (tab === 'nomor') { renderNumSample(); loadCounters(); }
     if (tab === 'pengguna') loadUsers();
@@ -270,7 +270,28 @@ Store.ready(() => {
       kepada: e.kepada.value, body: e.body.value,
       signers: Number(e.signers.value), jabatanPos: e.jabatanPos.value, tujuan: e.tujuan.value,
       useTentang: tm, authority: Store.cleanRows(tplAuthority),
-      spacing: readNums('sp_', Formatter.SPACING_DEF), signLayout: readNums('sl_', Formatter.SIGN_DEF) };
+      spacing: readNums('sp_', Formatter.SPACING_DEF), signLayout: readNums('sl_', Formatter.SIGN_DEF),
+      sifat: e.sifat.value, showKop: e.showKop.value !== '0', tembusan: e.tembusan.value.trim(),
+      signerId: e.signerId.value, signer2Id: e.signer2Id.value,
+      marks: { sig1: e.mk_sig1.checked, sig2: e.mk_sig2.checked, stamp: e.mk_stamp.checked },
+      lampiranOn: e.lampiranOn.checked, lampiranText: e.lampiranText.value.trim(), lampiranIsi: e.lampiranIsi.value };
+  }
+  // pilihan penanda tangan dari daftar di tab Penanda Tangan
+  function fillSignerPicks(t) {
+    const opts = S.signers.map(x => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.nama || '-')}${x.jabatan ? ' · ' + escapeHtml(x.jabatan.replace(/\n/g, ' ')) : ''}</option>`).join('');
+    const none = '<option value="">(belum ada penanda tangan)</option>';
+    ['signerId', 'signer2Id'].forEach((k, i) => {
+      const sel = tForm.elements[k];
+      sel.innerHTML = opts || none;
+      const want = t[k] && S.signers.some(x => x.id === t[k]) ? t[k] : (S.signers[i] || S.signers[0] || {}).id;
+      if (want) sel.value = want;
+    });
+  }
+  function syncSignerFields() {
+    const two = tForm.elements.signers.value === '2';
+    $('#tSigner2Field').hidden = !two; $('#mkSig2Wrap').hidden = !two;
+    $('#lblTSigner1').textContent = two ? 'Penanda tangan pertama (kiri)' : 'Penanda tangan';
+    $('#lblMkSig1').textContent = two ? 'Tanda tangan pertama' : 'Tanda tangan';
   }
   // jarak naskah (pt) dan letak blok tanda tangan (cm)
   function readNums(prefix, def) {
@@ -316,15 +337,32 @@ Store.ready(() => {
     authEditor.draw();
     fillNums('sp_', Formatter.SPACING_DEF, t.spacing);
     fillNums('sl_', Formatter.SIGN_DEF, t.signLayout);
+    const e = tForm.elements, mk = t.marks || {};
+    e.sifat.value = t.sifat || 'Biasa';
+    e.showKop.value = t.showKop === false ? '0' : '1';
+    e.tembusan.value = t.tembusan || '';
+    e.mk_sig1.checked = !!mk.sig1; e.mk_sig2.checked = !!mk.sig2; e.mk_stamp.checked = !!mk.stamp;
+    e.lampiranOn.checked = !!t.lampiranOn;
+    e.lampiranText.value = t.lampiranText == null ? '1 (satu) berkas' : t.lampiranText;
+    e.lampiranIsi.value = t.lampiranIsi || '';
+    fillSignerPicks(t); syncSignerFields();
     $('#btnDelTpl').hidden = editingNewTpl;
     syncTplLayout(); renderTplPreview();
   }
   function renderTplPreview() {
     if ($('[data-tab="templat"]').hidden) return;
     const t = tplDraft();
+    const sg = id => { const x = S.signers.find(y => y.id === id); return x ? { jabatan: x.jabatan, nama: x.nama, nip: x.nip, img: x.img || '' } : undefined; };
+    const lampOn = t.lampiranOn || !!t.lampiranIsi.trim();
     const doc = sampleDoc({ type: '__draft', layout: t.layout, typeLabel: t.label, judul: t.judul || t.label, perihal: t.perihal, kepada: t.kepada, body: t.body,
       signCount: t.signers, jabatanPos: t.jabatanPos, useTentang: t.useTentang, authority: t.authority, tujuan: t.tujuan,
-      nomor: sampleNomor(t.kode || 'UM', 1, t.tujuan) });
+      nomor: sampleNomor(t.kode || 'UM', 1, t.tujuan),
+      sifat: t.sifat, showKop: t.showKop, tembusan: t.tembusan,
+      ...(sg(t.signerId) ? { ttd: sg(t.signerId) } : {}), ...(sg(t.signer2Id) ? { ttd2: sg(t.signer2Id) } : {}),
+      stampImg: (S.kop && S.kop.stempel) || '',
+      marks: { sig1: { on: t.marks.sig1 }, sig2: { on: t.marks.sig2 }, stamp: { on: t.marks.stamp } },
+      lampiranOn: lampOn, lampiranIsi: t.lampiranIsi,
+      lampiran: lampOn ? (t.lampiranText || '1 (satu) berkas') : '-' });
     const settings = { ...S, templates: [{ key: '__draft', judulStyle: t.judulStyle, tentangStyle: t.tentangStyle, spacing: t.spacing, signLayout: t.signLayout }] };
     renderPage('#tplPreview', Formatter.render(doc, { settings }), Store.defaultFormat());
   }
@@ -336,6 +374,8 @@ Store.ready(() => {
       else tForm.elements.perihal.value = filled(tplTentang).map(r => r.text.trim()).join('\n');
     }
     if (e.target.name === 'layout' || e.target.name === 'useTentang') { syncTplLayout(); renderTplPreview(); }
+    if (e.target.name === 'signers') { syncSignerFields(); renderTplPreview(); }
+    if (e.target.type === 'checkbox' || e.target.tagName === 'SELECT') renderTplPreview();
   });
   $('#tplList').onclick = e => {
     const it = e.target.closest('[data-tkey]'); if (!it) return;
@@ -354,7 +394,7 @@ Store.ready(() => {
       const i = S.templates.findIndex(t => t.key === selTpl);
       S.templates[i] = { key: selTpl, ...data };
     }
-    save('Jenis surat disimpan. Berlaku untuk surat baru.');
+    save('Jenis surat disimpan. Kelengkapan surat ikut berubah saat surat dibuka.');
     renderTpls(); loadTplForm();
   };
   $('#btnDelTpl').onclick = async () => {
