@@ -59,7 +59,7 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
   Nomor, Lamp, dan Perihal rata margin kiri dengan titik dua sejajar (tanpa Sifat); *Kepada Yth.* di kanan, sebaris
   dengan Perihal. Di bawahnya *Assalamu'alaikum Wr. Wb.*, isi surat, *Billahittaufiq Wal Hidayah*, dan
   *Wassalamu'alaikum Wr. Wb.*, semuanya mulai sejajar titik dua (salam dicetak tebal miring dan bisa diubah admin).
-  Lalu tempat dan tanggal surat, pihak berwenang, dan tanda tangan, dengan huruf depan sejajar *Kepada Yth.*
+  Lalu tempat dan tanggal surat (Hijriah bergaris bawah di atas Masehi, H dan M rata margin kanan), pihak berwenang, dan tanda tangan, dengan huruf depan sejajar *Kepada Yth.*
 - **Surat Keputusan (SK)**: judul, nomor, *TENTANG* (pokok keputusan), garis pembatas, lalu konsideran
   (Menimbang, Mengingat, Memperhatikan) dan diktum (KESATU, KEDUA, ...). Titik dua *Menetapkan* dan diktum
   sejajar dengan titik dua konsideran di atasnya, meski diselingi baris *MEMUTUSKAN* (juga di file Word).

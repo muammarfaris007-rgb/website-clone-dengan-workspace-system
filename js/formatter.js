@@ -398,7 +398,14 @@ const Formatter = (() => {
     const salam = !naskah && !!doc.salam;
     // surat bersalam: tempat dan tanggal di atas pihak berwenang, huruf depannya sejajar "Kepada Yth."
     const date = tanggal(doc.tanggal);
-    const sDate = salam ? `<p class="l-sdate">${doc.tempat ? escapeHtml(doc.tempat) + (date ? ', ' : '') : ''}${date ? escapeHtml(date) : ph('Tanggal', plain)}</p>` : '';
+    // tanggal Hijriah (bergaris bawah) di atas Masehi; H dan M rata ke margin kanan, seperti "Pada Tanggal" SK
+    const N = S.numbering || {}, d = parseDate(doc.tanggal);
+    const h = d && N.showHijri !== false ? hijri(doc.tanggal, N.hijriOffset) : null;
+    const pl = doc.tempat ? escapeHtml(doc.tempat) + ',' : '';
+    const sDate = !salam ? '' : h
+      ? `<table class="l-penetapan l-sdate-t"><tr><td class="l-pk">${pl}</td><td class="l-pd l-pu">${h.day} ${h.monthName}</td><td class="l-py l-pu">${h.year} H</td></tr>
+          <tr><td></td><td class="l-pd">${d.getDate()} ${BULAN[d.getMonth()]}</td><td class="l-py">${d.getFullYear()} M</td></tr></table>`
+      : `<p class="l-sdate">${pl}${pl && date ? ' ' : ''}${date ? escapeHtml(date) : ph('Tanggal', plain)}</p>`;
     const pen = naskah ? penetapan(doc, S, plain) : sDate;
     const signers = two ? [doc.ttd || {}, doc.ttd2 || {}] : [doc.ttd || {}];
     // stempel menempel pada penanda tangan kanan (pimpinan)
@@ -550,7 +557,10 @@ const Formatter = (() => {
         ...lines(doc.kepada).map(l => l.replace(/^(kepada\s*)?yth\.?\s*/i, '')).filter(Boolean), '');
     }
     out.push(String(doc.body || '').replace(/\[(kiri|tengah|rata|kanan)\]\s*/gi, '').replace(/\[gambar[^\]]*\]/gi, '[gambar]').replace(/\[tabel[^\]]*\]/gi, '').replace(/\[gaya [^\]]*\]|\[\/gaya\]/gi, ''), '');
-    if (doc.layout !== 'naskah' && doc.salam) out.push(...lines(doc.salamTutup), '', head, '');
+    if (doc.layout !== 'naskah' && doc.salam) {
+      const N = S.numbering || {};
+      out.push(...lines(doc.salamTutup), '', `${doc.tempat ? doc.tempat + ', ' : ''}${N.showHijri === false ? '' : tanggalH(doc.tanggal, N.hijriOffset) + ' / '}${tanggal(doc.tanggal)}${N.showHijri === false ? '' : ' M'}`, '');
+    }
     if (doc.layout === 'naskah') {
       const N = S.numbering || {};
       out.push(`Ditetapkan di : ${doc.tempat || ''}`, `Pada Tanggal  : ${N.showHijri === false ? '' : tanggalH(doc.tanggal, N.hijriOffset) + ' / '}${tanggal(doc.tanggal)} M`, '');
