@@ -198,6 +198,10 @@ Store.ready(() => {
     editor, root: $('#toolbar'), getDoc: () => doc, toast,
     defaultAlign: () => Store.formatOf(doc).align,
   });
+  // gaya huruf, warna, ukuran, spasi: isi surat (atau teks terpilih) dan kelengkapan surat
+  const setStyle = st => { doc.style = st; markDirty(); schedulePreview(); };
+  StyleBar.attach({ root: $('#sbIsi'), scopes: ['sel', 'isi'], getDoc: () => doc, onChange: setStyle, editor, insertText: tools.insertText, toast });
+  StyleBar.attach({ root: $('#sbKel'), scopes: ['kel'], getDoc: () => doc, onChange: setStyle, toast });
 
   editor.addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
@@ -422,11 +426,14 @@ Store.ready(() => {
     const parts = [];
     let n = 0;
     // gambar (isi surat dan logo kop) jadi lampiran MHTML agar terbuka di Word
-    const body = Formatter.render(doc, { plain: true }).replace(
-      /<img class="(f-img|l-kop-img)"(?: data-logo="(?:left|right)")? src="data:image\/(png|jpe?g|webp|gif);base64,([A-Za-z0-9+/=]+)"( data-img="([^"]+)")?([^>]*)>/g,
+    const body = Formatter.render(doc, { plain: true, word: true }).replace(
+      /<img class="(f-img|l-kop-img|l-bism-img)"(?: data-logo="(?:left|right)")? src="data:image\/(png|jpe?g|webp|gif);base64,([A-Za-z0-9+/=]+)"( data-img="([^"]+)")?([^>]*)>/g,
       (all, cls, ext, b64, _d, id, rest) => {
         let w, h;
-        if (cls === 'l-kop-img') { w = Math.round((parseFloat((rest.match(/width:([\d.]+)cm/) || [])[1]) || 2.3) * 37.8); h = 0; }
+        if (cls !== 'f-img') {
+          const px = re => Math.round((parseFloat((rest.match(re) || [])[1]) || 0) * 37.8);
+          w = px(/width:([\d.]+)cm/) || 87; h = px(/height:([\d.]+)cm/);
+        }
         else {
           const im = (doc.images || {})[id] || {};
           w = Math.min(500, im.w || 500); h = im.w ? Math.round(im.h * w / im.w) : 0;

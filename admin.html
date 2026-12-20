@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin · Ruang Tulis</title>
 <meta name="claude:search" content="Halaman admin aplikasi surat menyurat: mengatur pedoman format surat (huruf, spasi, margin), jenis surat dan isi bakunya, kop surat dengan logo, daftar pejabat penanda tangan, serta pola dan penghitung nomor surat otomatis. Ada pengelolaan pengguna, ekspor dan impor pengaturan.">
-<link rel="stylesheet" href="css/style.css?v=8">
-<link rel="stylesheet" href="css/admin.css?v=8">
+<link rel="stylesheet" href="css/style.css?v=9">
+<link rel="stylesheet" href="css/admin.css?v=9">
 </head>
 <body>
 <div class="app">
@@ -26,7 +26,7 @@
     <a class="nav-item sub" href="#nomor" data-tab-link="nomor">Penomoran</a>
     <a class="nav-item sub server-only" href="#pengguna" data-tab-link="pengguna">Pengguna</a>
     <a class="nav-item sub" href="#keamanan" data-tab-link="keamanan">Keamanan &amp; Data</a>
-    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 2.1</div>
+    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 2.2</div>
   </aside>
 
   <main class="main">
@@ -147,11 +147,16 @@
               <div class="field"><label for="tLayout">Bentuk</label>
                 <select id="tLayout" name="layout"><option value="surat" title="Ada nomor, perihal, Kepada Yth.">Surat dinas</option><option value="naskah" title="Judul di tengah, misalnya Surat Keterangan">Naskah berjudul</option></select></div>
             </div>
-            <div class="row">
-              <div class="field" data-tl="naskah"><label for="tJudul">Judul naskah (boleh 2 baris)</label><textarea id="tJudul" name="judul" rows="2" placeholder="SURAT KETERANGAN"></textarea></div>
-              <div class="field"><label for="tPerihal" id="lblTPerihal">Perihal bawaan</label><textarea id="tPerihal" name="perihal" rows="2" placeholder="Undangan Rapat"></textarea></div>
+            <div class="field" data-tl="naskah">
+              <label>Judul naskah (satu baris satu isian; atur huruf, ukuran, dan warna tiap baris)</label>
+              <div class="rows-editor" id="judulRows"></div>
             </div>
             <label class="fmt-check" data-tl="naskah"><input type="checkbox" name="useTentang" id="tUseTentang"> Pakai "TENTANG" (pokok keputusan) dan garis pembatas sebelum konsideran, untuk Surat Keputusan</label>
+            <div class="field" id="tentangField" hidden>
+              <label>Tentang (pokok keputusan) bawaan, per baris</label>
+              <div class="rows-editor" id="tentangRows"></div>
+            </div>
+            <div class="field" id="perihalField"><label for="tPerihal" id="lblTPerihal">Perihal bawaan</label><textarea id="tPerihal" name="perihal" rows="2" placeholder="Undangan Rapat"></textarea></div>
             <div class="row">
               <div class="field"><label for="tSigners">Jumlah penanda tangan</label>
                 <select id="tSigners" name="signers"><option value="1">1 orang</option><option value="2">2 orang (mis. Ketua Umum &amp; Sekretaris Umum)</option></select></div>
@@ -204,22 +209,64 @@
                 <b>Logo kiri</b>
                 <div class="logo-box" data-box="left">Belum ada</div>
                 <input type="file" accept="image/png,image/jpeg,image/webp" data-file="left" aria-label="Unggah logo kiri">
-                <div class="logo-nums"><label>Lebar (cm)<input type="number" step="0.1" min="0.8" max="8" data-num="w"></label>
-                  <label>Geser → (cm)<input type="number" step="0.1" min="-10" max="10" data-num="x"></label>
-                  <label>Geser ↓ (cm)<input type="number" step="0.1" min="-5" max="5" data-num="y"></label></div>
+                <details class="pf" data-pf-panel>
+                  <summary>Format Gambar</summary>
+                  <div class="pf-sec"><span class="pf-h">Tata letak teks (Wrap Text)</span>
+                    <div class="pf-wraps" role="radiogroup" aria-label="Tata letak teks logo kiri"></div>
+                    <p class="pf-note" data-wrap-note></p></div>
+                  <div class="pf-sec"><span class="pf-h">Ukuran (Size)</span>
+                    <div class="logo-nums"><label>Tinggi (cm)<input type="number" step="any" min="0.3" max="10" data-num="h"></label>
+                      <label>Lebar (cm)<input type="number" step="any" min="0.3" max="10" data-num="w"></label></div>
+                    <label class="fmt-check"><input type="checkbox" data-lock> Kunci rasio aspek</label></div>
+                  <div class="pf-sec"><span class="pf-h">Pangkas (Crop), % tiap sisi</span>
+                    <div class="logo-nums four"><label>Atas<input type="number" step="any" min="0" max="45" data-crop="t"></label>
+                      <label>Bawah<input type="number" step="any" min="0" max="45" data-crop="b"></label>
+                      <label>Kiri<input type="number" step="any" min="0" max="45" data-crop="l"></label>
+                      <label>Kanan<input type="number" step="any" min="0" max="45" data-crop="r"></label></div></div>
+                  <div class="pf-sec"><span class="pf-h">Posisi</span>
+                    <div class="logo-nums"><label>Geser → (cm)<input type="number" step="any" min="-10" max="20" data-num="x"></label>
+                      <label>Geser ↓ (cm)<input type="number" step="any" min="-5" max="10" data-num="y"></label></div>
+                    <button type="button" class="btn btn-sm btn-ghost" data-reset="left">Kembalikan ukuran asli</button></div>
+                </details>
                 <button type="button" class="btn btn-sm btn-ghost btn-danger" data-remove="left">Hapus logo kiri</button>
               </div>
               <div class="logo-slot" data-side="right">
                 <b>Logo kanan</b>
                 <div class="logo-box" data-box="right">Belum ada</div>
                 <input type="file" accept="image/png,image/jpeg,image/webp" data-file="right" aria-label="Unggah logo kanan">
-                <div class="logo-nums"><label>Lebar (cm)<input type="number" step="0.1" min="0.8" max="8" data-num="w"></label>
-                  <label>Geser → (cm)<input type="number" step="0.1" min="-10" max="10" data-num="x"></label>
-                  <label>Geser ↓ (cm)<input type="number" step="0.1" min="-5" max="5" data-num="y"></label></div>
+                <details class="pf" data-pf-panel>
+                  <summary>Format Gambar</summary>
+                  <div class="pf-sec"><span class="pf-h">Tata letak teks (Wrap Text)</span>
+                    <div class="pf-wraps" role="radiogroup" aria-label="Tata letak teks logo kanan"></div>
+                    <p class="pf-note" data-wrap-note></p></div>
+                  <div class="pf-sec"><span class="pf-h">Ukuran (Size)</span>
+                    <div class="logo-nums"><label>Tinggi (cm)<input type="number" step="any" min="0.3" max="10" data-num="h"></label>
+                      <label>Lebar (cm)<input type="number" step="any" min="0.3" max="10" data-num="w"></label></div>
+                    <label class="fmt-check"><input type="checkbox" data-lock> Kunci rasio aspek</label></div>
+                  <div class="pf-sec"><span class="pf-h">Pangkas (Crop), % tiap sisi</span>
+                    <div class="logo-nums four"><label>Atas<input type="number" step="any" min="0" max="45" data-crop="t"></label>
+                      <label>Bawah<input type="number" step="any" min="0" max="45" data-crop="b"></label>
+                      <label>Kiri<input type="number" step="any" min="0" max="45" data-crop="l"></label>
+                      <label>Kanan<input type="number" step="any" min="0" max="45" data-crop="r"></label></div></div>
+                  <div class="pf-sec"><span class="pf-h">Posisi</span>
+                    <div class="logo-nums"><label>Geser → (cm)<input type="number" step="any" min="-10" max="20" data-num="x"></label>
+                      <label>Geser ↓ (cm)<input type="number" step="any" min="-5" max="10" data-num="y"></label></div>
+                    <button type="button" class="btn btn-sm btn-ghost" data-reset="right">Kembalikan ukuran asli</button></div>
+                </details>
                 <button type="button" class="btn btn-sm btn-ghost btn-danger" data-remove="right">Hapus logo kanan</button>
               </div>
             </div>
-            <p class="hint-small">Di pratinjau: seret logo untuk memindahkan (kursor ✥), seret sudut kanan bawah logo untuk mengubah ukuran (kursor ⤡).</p>
+            <p class="hint-small">Di pratinjau: seret logo untuk memindahkan (kursor ✥), seret sudut kanan bawah logo untuk mengubah ukuran (kursor ⤡). Pilih <b>Di depan teks</b> atau <b>Di belakang teks</b> agar nama instansi tidak bergeser.</p>
+            <div class="bism">
+              <label class="fmt-check"><input type="checkbox" name="bismShow" id="bShow"> Lafaz Bismillah di bawah garis kop</label>
+              <div class="row">
+                <div class="field"><label for="bSize">Ukuran kaligrafi (pt)</label><input type="number" id="bSize" name="bismSize" min="10" max="60" step="1"></div>
+                <div class="field"><label for="bW">Lebar gambar (cm)</label><input type="number" id="bW" name="bismW" min="1" max="16" step="any"></div>
+              </div>
+              <div class="bism-img"><span class="hint-small" id="bismInfo">Memakai kaligrafi bawaan (font Amiri). Bisa diganti gambar sendiri:</span>
+                <input type="file" accept="image/png,image/jpeg,image/webp" data-file="bism" aria-label="Unggah gambar Bismillah">
+                <button type="button" class="btn btn-sm btn-ghost btn-danger" data-remove="bism" hidden>Pakai kaligrafi bawaan</button></div>
+            </div>
             <div class="form-actions"><span class="spacer"></span><button class="btn btn-primary">Simpan Kop Surat</button></div>
           </form>
           <div class="card page-preview-card">
@@ -275,7 +322,7 @@
             </div>
             <label class="fmt-check"><input type="checkbox" name="showHijri" id="nShowHijri"> Tampilkan tanggal Hijriah di "Pada Tanggal" (naskah berjudul)</label>
             <p class="hint-small" id="hijriToday"></p>
-            <p class="hint-small">Kode: <code>{urut}</code> nomor urut, <code>{kode}</code> kode jenis surat, <code>{instansi}</code> internal/eksternal (dipilih di workspace), <code>{bulan}</code> bulan <b>Hijriah</b> Romawi, <code>{tahun}</code> tahun Masehi, <code>{tahunH}</code> tahun Hijriah, <code>{bulanM}</code> bulan Masehi Romawi, <code>{unit}</code> kode unit (tab Kop Surat). Nomor urut terpisah per kode jenis surat.</p>
+            <p class="hint-small">Kode: <code>{urut}</code> nomor urut, <code>{kode}</code> kode jenis surat, <code>{instansi}</code> internal/eksternal (dipilih di workspace), <code>{bulan}</code> bulan <b>Hijriah</b> Romawi, <code>{tahun}</code> tahun <b>Hijriah</b> (mis. 1448), <code>{tahunM}</code> tahun Masehi, <code>{bulanM}</code> bulan Masehi Romawi, <code>{unit}</code> kode unit (tab Kop Surat). Nomor urut terpisah per kode jenis surat.</p>
             <div class="form-actions"><span class="spacer"></span><button class="btn btn-primary">Simpan Pola</button></div>
           </form>
           <div class="card">
@@ -374,9 +421,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/store.js?v=8"></script>
-<script src="js/formatter.js?v=8"></script>
-<script src="js/admin.js?v=8"></script>
+<script src="js/store.js?v=9"></script>
+<script src="js/formatter.js?v=9"></script>
+<script src="js/admin.js?v=9"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

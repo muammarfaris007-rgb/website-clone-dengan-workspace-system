@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workspace · Ruang Tulis</title>
 <meta name="claude:search" content="Workspace menulis surat resmi tanpa ribet format: isi kelengkapan surat (nomor, tanggal, perihal, tujuan, penanda tangan) di panel kiri, tulis isi surat sebagai teks polos, dan lihat pratinjau A4 lengkap dengan kop surat. Nomor surat otomatis, rincian titik dua sejajar, kalimat baku, ekspor Word atau PDF.">
-<link rel="stylesheet" href="css/style.css?v=8">
+<link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body>
 <div class="ws">
@@ -36,6 +36,7 @@
     <nav class="outline-pane letter-pane" id="letterPane" aria-label="Kelengkapan surat">
       <form id="metaForm" autocomplete="off">
         <div class="pane-label">Kelengkapan Surat <span class="type-chip" id="typeChip"></span></div>
+        <div class="sb-wrap sb-panel" id="sbKel" role="toolbar" aria-label="Gaya huruf dan spasi kelengkapan surat"></div>
 
         <div class="lp-group">
           <div class="field"><label for="mNomor">Nomor surat</label>
@@ -135,6 +136,8 @@
         <span class="tb-sep"></span>
         <button type="button" data-tb="detail" class="tb-text" title="Rincian dengan titik dua sejajar (Nama : ..., Hari/Tanggal : ...)">≡ Rincian</button>
         <button type="button" data-tb="phrase" class="tb-text" title="Kalimat pembuka dan penutup surat">❝ Kalimat baku</button>
+        <span class="tb-sep"></span>
+        <span class="sb-wrap" id="sbIsi" role="group" aria-label="Gaya huruf dan spasi isi surat"></span>
       </div>
       <div class="editor-wrap" id="editorWrap">
         <textarea id="editor" spellcheck="true" placeholder="Dengan hormat,
@@ -145,7 +148,7 @@ Ketik  Nama : Budi  untuk rincian yang titik duanya sejajar."></textarea>
       <div class="editor-foot">
         <span id="wcDoc">0 kata</span>
         <span id="pageEst"></span>
-        <span class="hint">Tersimpan otomatis · Ctrl+B tebal · Ctrl+I miring · v2.1</span>
+        <span class="hint">Tersimpan otomatis · Ctrl+B tebal · Ctrl+I miring · v2.2</span>
       </div>
     </section>
 
@@ -174,6 +177,7 @@ Ketik  Nama : Budi  untuk rincian yang titik duanya sejajar."></textarea>
 | No | Nama |
 | 1 | Budi |</code></td><td>Tabel, baris pertama jadi judul kolom</td></tr>
       <tr><td><code>[gambar: Denah]</code></td><td>Gambar. Pakai tombol gambar, tempel, atau seret berkas.</td></tr>
+      <tr><td><code>[gaya huruf=Arial; ukuran=14; warna=#c00000]teks[/gaya]</code></td><td>Huruf, ukuran, dan warna untuk teks terpilih. Blok teksnya lalu klik ikon huruf, warna, atau ukuran.</td></tr>
       <tr><td>Tombol bingkai</td><td>Garis tabel/gambar: semua, luar, dalam, atas-bawah, tanpa; tipis, tebal, ganda, putus-putus</td></tr>
       <tr><td>Garis kolom di pratinjau</td><td>Arahkan ke batas kolom tabel (kursor ↔) lalu seret untuk mengatur lebar kolom</td></tr>
       <tr><td><code>Menimbang : a. bahwa ...</code><br><code>b. bahwa ...</code></td><td>Konsideran SK: butir a., b. (atau 1., 2.) menjorok rapi di bawah titik dua</td></tr>
@@ -232,10 +236,11 @@ Ketik  Nama : Budi  untuk rincian yang titik duanya sejajar."></textarea>
 
 <div class="toast" id="toast"></div>
 
-<script src="js/store.js?v=8"></script>
-<script src="js/formatter.js?v=8"></script>
-<script src="js/toolbar.js?v=8"></script>
-<script src="js/workspace.js?v=8"></script>
+<script src="js/store.js?v=9"></script>
+<script src="js/formatter.js?v=9"></script>
+<script src="js/toolbar.js?v=9"></script>
+<script src="js/stylebar.js?v=9"></script>
+<script src="js/workspace.js?v=9"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

@@ -124,11 +124,13 @@ const Store = (() => {
     },
     kosong: { label: 'Surat Kosong', desc: 'Mulai dari nol', kode: 'UM', layout: 'surat', perihal: '', kepada: '', body: 'Dengan hormat,\n\n' },
   };
-  const TPL_FIELDS = ['label', 'desc', 'kode', 'layout', 'judul', 'perihal', 'kepada', 'body', 'signers', 'jabatanPos', 'useTentang', 'authority', 'tujuan'];
+  const TPL_FIELDS = ['label', 'desc', 'kode', 'layout', 'judul', 'perihal', 'kepada', 'body', 'signers', 'jabatanPos', 'useTentang', 'authority', 'tujuan', 'judulStyle', 'tentangStyle'];
   // baris bergaya: kop surat dan pihak berwenang
   const cleanRow = r => ({ text: String((r && r.text) || ''), font: String((r && r.font) || ''), size: Math.min(40, Math.max(6, Number(r && r.size) || 12)),
     color: /^#[0-9a-f]{6}$/i.test((r && r.color) || '') ? r.color : '#000000', bold: !(r && r.bold === false), italic: !!(r && r.italic), underline: !!(r && r.underline) });
   const cleanRows = rows => Array.isArray(rows) ? rows.map(cleanRow) : [];
+  // gaya per baris tanpa teks (judul naskah, TENTANG); teksnya tetap di judul/perihal
+  const cleanStyles = st => Array.isArray(st) ? st.slice(0, 12).map(r => { const { text, ...rest } = cleanRow(r); return rest; }) : [];
   const cleanTemplate = t => {
     const naskah = t.layout === 'naskah';
     return {
@@ -140,6 +142,7 @@ const Store = (() => {
       useTentang: naskah && !!t.useTentang,
       authority: cleanRows(t.authority),
       tujuan: t.tujuan === 'internal' || t.tujuan === 'eksternal' ? t.tujuan : (naskah ? 'internal' : 'eksternal'),
+      judulStyle: cleanStyles(t.judulStyle), tentangStyle: cleanStyles(t.tentangStyle),
     };
   };
 
@@ -167,14 +170,28 @@ const Store = (() => {
       ],
       alamat: 'Jl. Alamat Lengkap No. 1, Kota, Kode Pos',
       kontak: 'Telp. (021) 000000 · Email: info@instansi.ac.id · www.instansi.ac.id',
-      logoLeft: inst.logo ? { data: inst.logo, w: 2.3, x: 0, y: 0 } : null, logoRight: null, unit: 'INST', kota: 'Kota',
+      logoLeft: inst.logo ? { data: inst.logo, w: 2.3, x: 0, y: 0, wrap: 'front' } : null, logoRight: null, unit: 'INST', kota: 'Kota',
+      bismillah: { ...BISMILLAH },
     };
   }
   const LOGO_RE = /^data:image\/(png|jpe?g|gif|webp);base64,/;
+  // Picture Format logo: tata letak teks (wrap), ukuran (lebar/tinggi), pangkas (crop, % tiap sisi), posisi
+  const WRAPS = ['inline', 'square', 'tight', 'through', 'topBottom', 'behind', 'front'];
+  const BISMILLAH = { show: true, size: 20, data: '', w: 6 };
+  const num = (v, a, b, d) => Math.min(b, Math.max(a, Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d));
   function cleanLogo(l) {
     if (!l || !LOGO_RE.test(l.data || '')) return null;
-    const n = (v, a, b, d) => Math.min(b, Math.max(a, Number.isFinite(Number(v)) ? Number(v) : d));
-    return { data: l.data, w: n(l.w, 0.8, 8, 2.3), x: n(l.x, -10, 10, 0), y: n(l.y, -5, 5, 0) };
+    const c = l.crop || {};
+    const crop = { t: num(c.t, 0, 45, 0), r: num(c.r, 0, 45, 0), b: num(c.b, 0, 45, 0), l: num(c.l, 0, 45, 0) };
+    const h = Number(l.h) > 0 ? num(l.h, 0.3, 10, 2.3) : null;
+    return { data: l.data, w: num(l.w, 0.3, 10, 2.3), h, x: num(l.x, -10, 20, 0), y: num(l.y, -5, 10, 0),
+      wrap: WRAPS.includes(l.wrap) ? l.wrap : 'front', crop, lock: l.lock !== false,
+      ratio: Number(l.ratio) > 0 ? num(l.ratio, 0.02, 50, 1) : null };
+  }
+  function cleanBismillah(b) {
+    b = { ...BISMILLAH, ...(b || {}) };
+    return { show: b.show !== false, size: num(b.size, 10, 60, 20), w: num(b.w, 1, 16, 6),
+      data: LOGO_RE.test(b.data || '') ? b.data : '' };
   }
   // kop versi sebelumnya (teks per baris, satu logo, kode instansi) -> bentuk baru
   function cleanKop(k, base) {
@@ -183,10 +200,11 @@ const Store = (() => {
       const ls = String(k.lines || '').split('\n').map(x => x.trim()).filter(Boolean);
       k.rows = ls.length ? ls.map((text, i) => ({ text, size: i === ls.length - 1 ? 16 : 13, bold: true })) : base.rows;
     }
-    if (k.logo && !k.logoLeft) k.logoLeft = { data: k.logo, w: 2.3, x: 0, y: 0 };
+    if (k.logo && !k.logoLeft) k.logoLeft = { data: k.logo, w: 2.3, x: 0, y: 0, wrap: 'front' };
     if (k.instansi && !k.unitMigrated) k.unit = k.instansi;
     return { rows: cleanRows(k.rows), alamat: String(k.alamat || ''), kontak: String(k.kontak || ''), kota: String(k.kota || ''),
-      unit: String(k.unit || ''), logoLeft: cleanLogo(k.logoLeft), logoRight: cleanLogo(k.logoRight), unitMigrated: true };
+      unit: String(k.unit || ''), logoLeft: cleanLogo(k.logoLeft), logoRight: cleanLogo(k.logoRight), unitMigrated: true,
+      bismillah: cleanBismillah(k.bismillah) };
   }
   const OLD_BUILTINS = ['undangan', 'permohonan', 'pemberitahuan', 'keterangan', 'tugas', 'pengumuman', 'beritaacara', 'kosong'];
   function defaultSettings(inst) {
@@ -201,7 +219,7 @@ const Store = (() => {
       defaultFormatId: 'dinas', lockFormat: false,
       kop: defaultKop(inst),
       signers: [{ id: 'ttd1', jabatan: 'Kepala ...', nama: 'Nama Pejabat, S.T., M.T.', nip: '' }],
-      numbering: { pattern: '{urut}/{kode}/{instansi}/{bulan}/{tahun}', digits: 3, internal: 'A', external: 'B', resetYear: 'masehi', hijriOffset: 0, showHijri: true },
+      numbering: { pattern: '{urut}/{kode}/{instansi}/{bulan}/{tahun}', digits: 3, internal: 'A', external: 'B', resetYear: 'hijriah', hijriOffset: 0, showHijri: true, v: 3 },
       templates: builtinTemplates(),
       builtinKeys: builtinTemplates().map(t => t.key),
       pinHash: hashPin('admin'),
@@ -225,6 +243,8 @@ const Store = (() => {
     const base = defaultSettings();
     const s = { ...base, ...saved, kop: cleanKop(saved.kop, base.kop), numbering: { ...base.numbering, ...(saved.numbering || {}) } };
     s.numbering.hijriOffset = Math.max(-3, Math.min(3, Number(s.numbering.hijriOffset) || 0));
+    // sejak {tahun} = tahun Hijriah, nomor urut ikut dimulai ulang tiap tahun Hijriah
+    if (!(saved.numbering && saved.numbering.v >= 3)) { s.numbering.resetYear = 'hijriah'; s.numbering.v = 3; }
     if (!Array.isArray(s.formats) || !s.formats.length) s.formats = base.formats;
     s.formats = s.formats.map(f => ({ id: f.id || uid(), name: f.name || 'Format', ...pickFormat(f) }));
     if (!s.formats.some(f => f.id === s.defaultFormatId)) s.defaultFormatId = s.formats[0].id;
@@ -447,7 +467,7 @@ const Store = (() => {
     logout: () => api('POST', 'logout', undefined, { allow401: true }).finally(() => location.replace('login.html')),
     TEMPLATES, TPL_FIELDS, DEFAULT_FORMAT, FORMAT_FIELDS, pickFormat, builtinTemplates, defaultSettings, getSettings, saveSettings,
     hashPin, checkPin, templates, template, defaultFormat, isFormatLocked, formatOf, applyFormatToAll,
-    nextNumber, counterYear, getCounters, setCounters, formatNomor, todayIso, cleanRow, cleanRows, cleanLogo,
+    nextNumber, counterYear, getCounters, setCounters, formatNomor, todayIso, cleanRow, cleanRows, cleanStyles, cleanLogo, cleanBismillah, WRAPS, BISMILLAH,
     all, get, create, duplicate, update, remove, uid, wordsIn, countWords, checklist, isFinal };
 })();
 

@@ -235,15 +235,33 @@ Store.ready(() => {
   // ---------- Jenis surat ----------
   const tForm = $('#tplForm');
   function slug(s) { return (s || 'jenis').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'jenis'; }
-  let tplAuthority = [];
+  let tplAuthority = [], tplJudul = [], tplTentang = [];
+  // gaya bawaan bila admin belum mengatur: judul 14 pt tebal bergaris bawah (SK tanpa garis bawah), TENTANG 12 pt tebal
+  const DEF_J = sk => ({ font: '', size: 14, color: '#000000', bold: true, italic: false, underline: !sk });
+  const DEF_T = { font: '', size: 12, color: '#000000', bold: true, italic: false, underline: false };
+  function toRows(text, styles, def) {
+    const ls = String(text || '').split('\n').map(x => x.trim()).filter(Boolean);
+    const st = Array.isArray(styles) ? styles : [];
+    return (ls.length ? ls : ['']).map((t, i) => ({ ...def, ...(st.length ? st[Math.min(i, st.length - 1)] : {}), text: t }));
+  }
+  const filled = rows => rows.filter(r => String(r.text || '').trim());
+  const tentangMode = () => tForm.elements.layout.value === 'naskah' && tForm.elements.useTentang.checked;
   function tplDraft() {
     const e = tForm.elements;
+    const naskah = e.layout.value === 'naskah', tm = tentangMode();
+    const tRows = filled(tplTentang);
     return { label: e.label.value.trim(), kode: e.kode.value.trim().toUpperCase(), desc: e.desc.value.trim(), layout: e.layout.value,
-      judul: e.judul.value.trim().toUpperCase(), perihal: e.perihal.value.trim(), kepada: e.kepada.value, body: e.body.value,
+      judul: filled(tplJudul).map(r => r.text.trim()).join('\n').toUpperCase(),
+      judulStyle: naskah ? Store.cleanStyles(filled(tplJudul)) : [],
+      perihal: tm ? tRows.map(r => r.text.trim()).join('\n') : e.perihal.value.trim(),
+      tentangStyle: tm ? Store.cleanStyles(tRows) : [],
+      kepada: e.kepada.value, body: e.body.value,
       signers: Number(e.signers.value), jabatanPos: e.jabatanPos.value, tujuan: e.tujuan.value,
-      useTentang: e.layout.value === 'naskah' && e.useTentang.checked, authority: Store.cleanRows(tplAuthority) };
+      useTentang: tm, authority: Store.cleanRows(tplAuthority) };
   }
   const authEditor = rowsEditor($('#authRows'), () => tplAuthority, () => renderTplPreview());
+  const judulEditor = rowsEditor($('#judulRows'), () => tplJudul, () => renderTplPreview());
+  const tentangEditor = rowsEditor($('#tentangRows'), () => tplTentang, () => renderTplPreview());
   function renderTpls() {
     $('#tplList').innerHTML = S.templates.map(t => `
       <div class="item ${t.key === selTpl && !editingNewTpl ? 'sel' : ''}" data-tkey="${escapeHtml(t.key)}">
@@ -253,13 +271,17 @@ Store.ready(() => {
   function syncTplLayout() {
     const lay = tForm.elements.layout.value;
     tForm.querySelectorAll('[data-tl]').forEach(el => { el.hidden = el.dataset.tl !== lay; });
-    $('#lblTPerihal').textContent = lay === 'naskah' && tForm.elements.useTentang.checked ? 'Tentang (pokok keputusan) bawaan' : 'Perihal bawaan';
+    const tm = tentangMode();
+    $('#tentangField').hidden = !tm; $('#perihalField').hidden = tm;
   }
   function loadTplForm() {
     const t = editingNewTpl ? { label: '', kode: '', desc: '', layout: 'surat', judul: '', perihal: '', kepada: 'Bapak/Ibu ...\ndi\nTempat', body: 'Dengan hormat,\n\n...\n\nDemikian surat ini kami sampaikan. Atas perhatiannya, kami ucapkan terima kasih.' } : S.templates.find(x => x.key === selTpl);
     if (!t) return;
     $('#tplFormTitle').textContent = editingNewTpl ? 'Jenis surat baru' : 'Ubah jenis surat';
-    ['label', 'kode', 'desc', 'layout', 'judul', 'perihal', 'kepada', 'body', 'jabatanPos'].forEach(k => { tForm.elements[k].value = t[k] || ''; });
+    ['label', 'kode', 'desc', 'layout', 'perihal', 'kepada', 'body', 'jabatanPos'].forEach(k => { tForm.elements[k].value = t[k] || ''; });
+    tplJudul = toRows(t.judul, t.judulStyle, DEF_J(t.useTentang));
+    tplTentang = toRows(t.perihal, t.tentangStyle, DEF_T);
+    judulEditor.draw(); tentangEditor.draw();
     tForm.elements.signers.value = String(t.signers || 1);
     tForm.elements.tujuan.value = t.tujuan || (t.layout === 'naskah' ? 'internal' : 'eksternal');
     tForm.elements.jabatanPos.value = t.jabatanPos || 'atas';
@@ -272,13 +294,21 @@ Store.ready(() => {
   function renderTplPreview() {
     if ($('[data-tab="templat"]').hidden) return;
     const t = tplDraft();
-    const doc = sampleDoc({ layout: t.layout, typeLabel: t.label, judul: t.judul || t.label, perihal: t.perihal, kepada: t.kepada, body: t.body,
+    const doc = sampleDoc({ type: '__draft', layout: t.layout, typeLabel: t.label, judul: t.judul || t.label, perihal: t.perihal, kepada: t.kepada, body: t.body,
       signCount: t.signers, jabatanPos: t.jabatanPos, useTentang: t.useTentang, authority: t.authority, tujuan: t.tujuan,
       nomor: sampleNomor(t.kode || 'UM', 1, t.tujuan) });
-    renderPage('#tplPreview', Formatter.render(doc, { settings: S }), Store.defaultFormat());
+    const settings = { ...S, templates: [{ key: '__draft', judulStyle: t.judulStyle, tentangStyle: t.tentangStyle }] };
+    renderPage('#tplPreview', Formatter.render(doc, { settings }), Store.defaultFormat());
   }
   tForm.addEventListener('input', renderTplPreview);
-  tForm.addEventListener('change', e => { if (e.target.name === 'layout' || e.target.name === 'useTentang') { syncTplLayout(); renderTplPreview(); } });
+  tForm.addEventListener('change', e => {
+    if (e.target.name === 'useTentang') {
+      // pindahkan teks antara kolom Perihal dan baris TENTANG
+      if (e.target.checked) { tplTentang = toRows(tForm.elements.perihal.value, filled(tplTentang).length ? Store.cleanStyles(tplTentang) : [], DEF_T); tentangEditor.draw(); }
+      else tForm.elements.perihal.value = filled(tplTentang).map(r => r.text.trim()).join('\n');
+    }
+    if (e.target.name === 'layout' || e.target.name === 'useTentang') { syncTplLayout(); renderTplPreview(); }
+  });
   $('#tplList').onclick = e => {
     const it = e.target.closest('[data-tkey]'); if (!it) return;
     selTpl = it.dataset.tkey; editingNewTpl = false; renderTpls(); loadTplForm();
@@ -322,20 +352,81 @@ Store.ready(() => {
     KOP_FIELDS.forEach(k => { iForm.elements[k].value = kopEdit[k] || ''; });
     kopRowsEditor.draw(); showLogos();
   }
+  // ---------- Picture Format logo ----------
+  const WRAP_INFO = {
+    inline: ['Sejajar teks', 'In Line with Text', 'Logo di kolomnya sendiri, nama instansi ikut menyempit.'],
+    square: ['Persegi', 'Square', 'Teks mengalir di sekitar kotak logo.'],
+    tight: ['Rapat', 'Tight', 'Teks mengikuti bentuk logo (paling terasa pada PNG transparan).'],
+    through: ['Menembus', 'Through', 'Teks boleh masuk ke celah bentuk logo.'],
+    topBottom: ['Atas dan bawah', 'Top and Bottom', 'Logo di barisnya sendiri, teks mulai di bawahnya.'],
+    behind: ['Di belakang teks', 'Behind Text', 'Logo di belakang teks. Nama instansi tidak bergeser.'],
+    front: ['Di depan teks', 'In Front of Text', 'Logo di atas teks. Nama instansi tidak bergeser.'],
+  };
+  const WRAP_ICON = {
+    inline: '<rect x="3" y="9" width="7" height="6" fill="currentColor" opacity=".35"/><path d="M12 12h9M3 6h18M3 18h18"/>',
+    square: '<rect x="3" y="7" width="8" height="8" fill="currentColor" opacity=".35"/><path d="M13 7h8M13 11h8M13 15h8M3 19h18M3 3h18"/>',
+    tight: '<circle cx="7" cy="11" r="4" fill="currentColor" opacity=".35"/><path d="M12 7h9M13 11h8M12 15h9M3 19h18M3 3h18"/>',
+    through: '<circle cx="7" cy="11" r="4" fill="currentColor" opacity=".35"/><path d="M9 7h12M11 11h10M9 15h12M3 19h18M3 3h18"/>',
+    topBottom: '<rect x="3" y="8" width="8" height="7" fill="currentColor" opacity=".35"/><path d="M3 4h18M3 19h18"/>',
+    behind: '<rect x="6" y="6" width="12" height="12" fill="currentColor" opacity=".25"/><path d="M3 8h18M3 12h18M3 16h18"/>',
+    front: '<path d="M3 8h18M3 12h18M3 16h18" opacity=".5"/><rect x="6" y="6" width="12" height="12" fill="currentColor" opacity=".6"/>',
+  };
+  const logoKey = side => side === 'left' ? 'logoLeft' : 'logoRight';
+  // rasio tinggi/lebar yang tampak setelah dipangkas
+  const aspect = l => l.ratio ? l.ratio * (1 - (l.crop.t + l.crop.b) / 100) / (1 - (l.crop.l + l.crop.r) / 100) : null;
+  const r2 = v => Math.round(v * 100) / 100;
+  function fillLogo(side, skip) {
+    const l = kopEdit[logoKey(side)], slot = $(`.logo-slot[data-side="${side}"]`);
+    slot.querySelectorAll('[data-num]').forEach(inp => {
+      if (inp === skip) return;
+      const k = inp.dataset.num;
+      inp.value = !l ? '' : k === 'h' ? (l.h || (aspect(l) ? r2(l.w * aspect(l)) : '')) : l[k];
+      inp.disabled = !l;
+    });
+    slot.querySelectorAll('[data-crop]').forEach(inp => { if (inp !== skip) inp.value = l ? l.crop[inp.dataset.crop] : ''; inp.disabled = !l; });
+    const lock = slot.querySelector('[data-lock]'); lock.checked = !l || l.lock !== false; lock.disabled = !l;
+    slot.querySelectorAll('[name^="wrap-"]').forEach(r => { r.checked = !!l && r.value === l.wrap; r.disabled = !l; });
+    const w = l ? WRAP_INFO[l.wrap] : null;
+    slot.querySelector('[data-wrap-note]').textContent = w ? w[2] : 'Unggah logo dulu.';
+  }
   function showLogos() {
     ['left', 'right'].forEach(side => {
-      const l = kopEdit[side === 'left' ? 'logoLeft' : 'logoRight'];
+      const key = logoKey(side), l = kopEdit[key];
       $(`[data-box="${side}"]`).innerHTML = l ? `<img src="${l.data}" alt="Logo">` : 'Belum ada';
       const slot = $(`.logo-slot[data-side="${side}"]`);
-      slot.querySelectorAll('[data-num]').forEach(inp => { inp.value = l ? l[inp.dataset.num] : ''; inp.disabled = !l; });
+      const box = slot.querySelector('.pf-wraps');
+      if (!box.children.length) box.innerHTML = Store.WRAPS.map(w => `<label class="pf-wrap" title="${WRAP_INFO[w][0]} (${WRAP_INFO[w][1]})">
+          <input type="radio" name="wrap-${side}" value="${w}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">${WRAP_ICON[w]}</svg>
+          <span>${WRAP_INFO[w][0]}</span></label>`).join('');
       slot.querySelector('[data-remove]').hidden = !l;
+      slot.querySelector('[data-pf-panel]').classList.toggle('off', !l);
+      fillLogo(side);
+      // logo lama belum punya rasio: baca dari gambarnya
+      if (l && !l.ratio) {
+        const im = new Image();
+        im.onload = () => {
+          const cur = kopEdit[key]; if (!cur || cur.data !== l.data || !im.width) return;
+          cur.ratio = im.height / im.width; if (!cur.h) cur.h = r2(cur.w * aspect(cur));
+          fillLogo(side); renderCoverPreview();
+        };
+        im.src = l.data;
+      }
     });
+    const b = kopEdit.bismillah || Store.BISMILLAH;
+    iForm.elements.bismShow.checked = b.show !== false;
+    iForm.elements.bismSize.value = b.size; iForm.elements.bismW.value = b.w;
+    iForm.elements.bismSize.closest('.field').hidden = !!b.data;
+    iForm.elements.bismW.closest('.field').hidden = !b.data;
+    $('#bismInfo').textContent = b.data ? 'Memakai gambar Bismillah unggahan.' : 'Memakai kaligrafi bawaan (font Amiri). Bisa diganti gambar sendiri:';
+    iForm.querySelector('[data-remove="bism"]').hidden = !b.data;
   }
   function kopDraft() {
     KOP_FIELDS.forEach(f => { kopEdit[f] = iForm.elements[f].value.trim(); });
+    kopEdit.bismillah = Store.cleanBismillah({ ...(kopEdit.bismillah || {}), show: iForm.elements.bismShow.checked,
+      size: iForm.elements.bismSize.value, w: iForm.elements.bismW.value });
     return kopEdit;
   }
-  let coverScale = 1;
+  let coverScale = 1, coverFrame = 0;
   function renderCoverPreview() {
     if ($('[data-tab="sampul"]').hidden || !kopEdit) return;
     const kop = kopDraft();
@@ -343,48 +434,88 @@ Store.ready(() => {
     const sc = $('#coverPreview .scaler');
     coverScale = sc ? (parseFloat((sc.style.transform.match(/scale\(([\d.]+)\)/) || [])[1]) || 1) : 1;
   }
+  const renderCoverSoon = () => { if (!coverFrame) coverFrame = requestAnimationFrame(() => { coverFrame = 0; renderCoverPreview(); }); };
+  function setLogo(side, next, skip) {
+    kopEdit[logoKey(side)] = Store.cleanLogo(next);
+    fillLogo(side, skip); renderCoverSoon();
+  }
   iForm.addEventListener('input', e => {
-    const num = e.target.dataset.num;
-    if (num) {
-      const side = e.target.closest('.logo-slot').dataset.side, key = side === 'left' ? 'logoLeft' : 'logoRight';
-      const v = parseFloat(e.target.value);
-      if (kopEdit[key] && !isNaN(v)) kopEdit[key] = Store.cleanLogo({ ...kopEdit[key], [num]: v });
+    const t = e.target, slot = t.closest('.logo-slot');
+    if (slot && (t.dataset.num || t.dataset.crop)) {
+      const side = slot.dataset.side, l = kopEdit[logoKey(side)], v = parseFloat(t.value);
+      if (!l || isNaN(v)) return;
+      const next = { ...l, crop: { ...l.crop } };
+      if (t.dataset.crop) next.crop[t.dataset.crop] = v; else next[t.dataset.num] = v;
+      const a = aspect(next);
+      if (next.lock !== false && a) {
+        if (t.dataset.num === 'w' || t.dataset.crop) next.h = r2(next.w * a);
+        if (t.dataset.num === 'h') next.w = r2(next.h / a);
+      }
+      return setLogo(side, next, t);
     }
     renderCoverPreview();
   });
-  iForm.addEventListener('change', e => {
-    const side = e.target.dataset.file; if (!side) return;
-    const file = e.target.files[0]; if (!file) return;
+  function readImage(file, max, done) {
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return toast('Gunakan gambar PNG, JPG, atau WebP');
     const img = new Image();
     img.onload = () => {
-      const max = 500, r = Math.min(1, max / Math.max(img.width, img.height));
+      const r = Math.min(1, max / Math.max(img.width, img.height));
       const c = document.createElement('canvas');
       c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(img.src);
-      const key = side === 'left' ? 'logoLeft' : 'logoRight';
-      kopEdit[key] = { data: c.toDataURL('image/png'), w: (kopEdit[key] && kopEdit[key].w) || 2.3, x: 0, y: 0 };
-      e.target.value = '';
-      showLogos(); renderCoverPreview();
+      done(c.toDataURL('image/png'), c.height / c.width);
     };
     img.onerror = () => toast('Gambar tidak bisa dibaca');
     img.src = URL.createObjectURL(file);
+  }
+  iForm.addEventListener('change', e => {
+    const t = e.target, slot = t.closest('.logo-slot');
+    if (slot && t.name && t.name.startsWith('wrap-')) {
+      const side = slot.dataset.side; setLogo(side, { ...kopEdit[logoKey(side)], wrap: t.value });
+      return toast(`Tata letak: ${WRAP_INFO[t.value][0]}`);
+    }
+    if (slot && t.hasAttribute('data-lock')) {
+      const side = slot.dataset.side, l = kopEdit[logoKey(side)], next = { ...l, lock: t.checked };
+      if (t.checked && aspect(next)) next.h = r2(next.w * aspect(next));
+      return setLogo(side, next);
+    }
+    const side = t.dataset.file; if (!side) return;
+    const file = t.files[0]; if (!file) return;
+    if (side === 'bism') {
+      return readImage(file, 1400, data => { kopEdit.bismillah = { ...kopDraft().bismillah, data, show: true }; t.value = ''; showLogos(); renderCoverPreview(); });
+    }
+    readImage(file, 600, (data, ratio) => {
+      const key = logoKey(side), old = kopEdit[key];
+      const w = (old && old.w) || 2.3;
+      kopEdit[key] = Store.cleanLogo({ data, ratio, w, h: r2(w * ratio), x: 0, y: 0, wrap: (old && old.wrap) || 'front', lock: true });
+      t.value = '';
+      showLogos(); renderCoverPreview();
+      slot.querySelector('[data-pf-panel]').open = true;
+    });
   });
   iForm.addEventListener('click', e => {
+    const reset = e.target.dataset.reset;
+    if (reset) {
+      const l = kopEdit[logoKey(reset)]; if (!l) return;
+      const next = { ...l, crop: { t: 0, r: 0, b: 0, l: 0 }, w: 2.3, lock: true };
+      next.h = l.ratio ? r2(2.3 * l.ratio) : null;
+      return setLogo(reset, next);
+    }
     const side = e.target.dataset.remove; if (!side) return;
-    kopEdit[side === 'left' ? 'logoLeft' : 'logoRight'] = null;
+    if (side === 'bism') kopEdit.bismillah = { ...kopDraft().bismillah, data: '' };
+    else kopEdit[logoKey(side)] = null;
     showLogos(); renderCoverPreview();
   });
   // seret logo di pratinjau: pindah (✥) atau ubah ukuran dari sudut kanan bawah (⤡)
   const CM = 37.795;
   let logoDrag = null;
   function logoHit(e) {
-    const img = e.target.closest && e.target.closest('#coverPreview img[data-logo]');
-    if (!img) return null;
-    const r = img.getBoundingClientRect();
+    const el = e.target.closest && e.target.closest('#coverPreview [data-logo]');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
     const corner = e.clientX > r.right - 10 && e.clientY > r.bottom - 10;
-    return { img, side: img.dataset.logo, mode: corner ? 'resize' : 'move' };
+    return { el, side: el.dataset.logo, mode: corner ? 'resize' : 'move' };
   }
   $('#coverPreview').addEventListener('mousemove', e => {
     if (logoDrag) return;
@@ -394,26 +525,27 @@ Store.ready(() => {
   $('#coverPreview').addEventListener('mousedown', e => {
     const h = logoHit(e); if (!h) return;
     e.preventDefault();
-    const key = h.side === 'left' ? 'logoLeft' : 'logoRight';
-    logoDrag = { ...h, key, start: { ...kopEdit[key] }, x0: e.clientX, y0: e.clientY };
+    const key = logoKey(h.side), st = kopEdit[key];
+    logoDrag = { ...h, key, start: { ...st, crop: { ...st.crop }, h: st.h || (aspect(st) ? st.w * aspect(st) : null) }, x0: e.clientX, y0: e.clientY };
     document.body.classList.add(h.mode === 'resize' ? 'logo-resizing' : 'logo-moving');
   });
   window.addEventListener('mousemove', e => {
     if (!logoDrag) return;
     const d = logoDrag, dx = (e.clientX - d.x0) / coverScale / CM, dy = (e.clientY - d.y0) / coverScale / CM;
-    const st = d.start;
-    const next = d.mode === 'resize' ? { ...st, w: Math.round((st.w + Math.max(dx, dy)) * 10) / 10 } : { ...st, x: Math.round((st.x + dx) * 10) / 10, y: Math.round((st.y + dy) * 10) / 10 };
-    kopEdit[d.key] = Store.cleanLogo(next);
-    // ubah gambar langsung agar seretan terasa halus
-    const img = $(`#coverPreview img[data-logo="${d.side}"]`), l = kopEdit[d.key];
-    if (img) { img.style.width = l.w + 'cm'; img.style.left = l.x + 'cm'; img.style.top = l.y + 'cm'; }
+    const st = d.start, a = aspect(st);
+    let next;
+    if (d.mode === 'resize') {
+      if (st.lock !== false && a) { const w = r2(st.w + Math.max(dx, dy / a)); next = { ...st, w, h: r2(w * a) }; }
+      else next = { ...st, w: r2(st.w + dx), h: st.h ? r2(st.h + dy) : null };
+    } else next = { ...st, x: Math.round((st.x + dx) * 10) / 10, y: Math.round((st.y + dy) * 10) / 10 };
+    setLogo(d.side, next);
   });
   window.addEventListener('mouseup', () => {
     if (!logoDrag) return;
     logoDrag = null;
     document.body.classList.remove('logo-resizing', 'logo-moving');
     showLogos(); renderCoverPreview();
-    toast('Posisi logo diubah. Klik Simpan Kop Surat.');
+    toast('Logo diubah. Klik Simpan Kop Surat.');
   });
   iForm.onsubmit = e => {
     e.preventDefault();
@@ -472,14 +604,14 @@ Store.ready(() => {
     const N = S.numbering, e = nForm.elements;
     e.pattern.value = N.pattern; e.digits.value = String(N.digits || 3);
     e.internal.value = N.internal || 'A'; e.external.value = N.external || 'B';
-    e.resetYear.value = N.resetYear || 'masehi'; e.hijriOffset.value = String(N.hijriOffset || 0);
+    e.resetYear.value = N.resetYear || 'hijriah'; e.hijriOffset.value = String(N.hijriOffset || 0);
     e.showHijri.checked = N.showHijri !== false;
     renderNumSample();
   }
   function numDraft() {
     const e = nForm.elements;
     return { pattern: e.pattern.value.trim(), digits: +e.digits.value || 3, internal: e.internal.value.trim() || 'A', external: e.external.value.trim() || 'B',
-      resetYear: e.resetYear.value, hijriOffset: +e.hijriOffset.value || 0, showHijri: e.showHijri.checked };
+      resetYear: e.resetYear.value, hijriOffset: +e.hijriOffset.value || 0, showHijri: e.showHijri.checked, v: 3 };
   }
   function renderNumSample() {
     const N = numDraft(), t = S.templates[0] || { kode: 'UND' }, iso = Formatter.todayIso();

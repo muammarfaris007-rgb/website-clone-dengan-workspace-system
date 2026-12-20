@@ -38,8 +38,8 @@ const Formatter = (() => {
     return h ? `${h.day} ${h.monthName} ${h.year} H` : '';
   }
 
-  // Nomor surat dari pola, contoh {urut}/{kode}/{instansi}/{bulan}/{tahun} -> 007/SK/A/VII/2026
-  // {bulan} = bulan Hijriah (Romawi), {instansi} = A (internal) / B (eksternal)
+  // Nomor surat dari pola, contoh {urut}/{kode}/{instansi}/{bulan}/{tahun} -> 007/SK/A/VII/1448
+  // {bulan} = bulan Hijriah (Romawi), {tahun} = tahun Hijriah, {instansi} = A (internal) / B (eksternal)
   function nomor(pattern, { urut, kode, instansi, unit, iso, digits = 3, hijriOffset = 0 }) {
     const d = parseDate(iso) || new Date();
     const h = hijri(iso || todayIso(), hijriOffset) || { month: d.getMonth() + 1, year: d.getFullYear() };
@@ -52,8 +52,9 @@ const Formatter = (() => {
       .replace(/\{bulanM\}/g, ROMAN[d.getMonth() + 1])
       .replace(/\{blnH\}/g, String(h.month).padStart(2, '0'))
       .replace(/\{bln\}/g, String(d.getMonth() + 1).padStart(2, '0'))
+      .replace(/\{tahunM\}/g, String(d.getFullYear()))
       .replace(/\{tahunH\}/g, String(h.year))
-      .replace(/\{tahun\}/g, String(d.getFullYear()))
+      .replace(/\{tahun\}/g, String(h.year))
       .replace(/\/{2,}/g, '/').replace(/^\/|\/$/g, '');
   }
 
@@ -65,7 +66,47 @@ const Formatter = (() => {
     s = s.replace(/\^([^\s^]{1,30})\^/g, '<sup>$1</sup>');
     s = s.replace(/~([^\s~]{1,30})~/g, '<sub>$1</sub>');
     s = s.replace(/(^|\s)_(?!\s)(.+?)_(?=\s|$|[.,;:])/g, '$1<em>$2</em>');
+    // [gaya huruf=Arial; ukuran=14; warna=#c00000]teks[/gaya]
+    for (let k = 0; k < 3 && s.includes('[gaya '); k++)
+      s = s.replace(/\[gaya ([^\]]{1,160})\]((?:(?!\[gaya )[\s\S])+?)\[\/gaya\]/g, (m, o, t) => { const st = spanStyle(o); return st ? `<span style="${st}">${t}</span>` : t; });
     return s;
+  }
+  // opsi gaya teks: huruf, ukuran (pt), warna (#rrggbb)
+  function gayaOpts(o) {
+    const r = {};
+    String(o || '').split(';').forEach(p => {
+      const m = p.match(/^\s*(huruf|ukuran|warna)\s*=\s*(.+?)\s*$/i); if (!m) return;
+      const k = m[1].toLowerCase(), v = m[2].replace(/&amp;/g, '&');
+      if (k === 'huruf' && FONT_STACK[v]) r.font = v;
+      if (k === 'ukuran' && Number(v) >= 6 && Number(v) <= 72) r.size = Number(v);
+      if (k === 'warna' && /^#[0-9a-f]{6}$/i.test(v)) r.color = v;
+    });
+    return r;
+  }
+  function spanStyle(o) {
+    const g = gayaOpts(o), st = [];
+    if (g.font) st.push(`font-family:${FONT_STACK[g.font].replace(/"/g, "'")}`);
+    if (g.size) st.push(`font-size:${g.size}pt`);
+    if (g.color) st.push(`color:${g.color}`);
+    return st.join(';');
+  }
+  // gaya satu bagian surat (isi / kelengkapan): huruf, ukuran, warna, spasi baris, spasi sebelum/sesudah
+  function scopeStyle(g, isi) {
+    if (!g) return '';
+    const st = [];
+    if (FONT_STACK[g.font]) st.push(`font-family:${FONT_STACK[g.font].replace(/"/g, "'")}`);
+    if (Number(g.size) >= 6 && Number(g.size) <= 72) st.push(`font-size:${Number(g.size)}pt`);
+    if (/^#[0-9a-f]{6}$/i.test(g.color || '') && g.color.toLowerCase() !== '#000000') st.push(`color:${g.color}`);
+    if (Number(g.line) >= 0.8 && Number(g.line) <= 4) st.push(`line-height:${Number(g.line)}`);
+    const sp = v => v !== '' && v != null && Number(v) >= 0 && Number(v) <= 72;
+    if (isi) {
+      if (sp(g.before)) st.push(`--f-before:${Number(g.before)}pt`);
+      if (sp(g.after)) st.push(`--f-gap:${Number(g.after)}pt`);
+    } else {
+      if (sp(g.before)) st.push(`margin-top:${Number(g.before)}pt`);
+      if (sp(g.after)) st.push(`margin-bottom:${Number(g.after)}pt`);
+    }
+    return st.join(';');
   }
   const lines = s => String(s || '').replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
 
@@ -78,7 +119,7 @@ const Formatter = (() => {
     if (COLOR_OK.test(r.color || '') && r.color.toLowerCase() !== '#000000') st.push(`color:${r.color}`);
     st.push(`font-weight:${r.bold === false ? 'normal' : 'bold'}`);
     if (r.italic) st.push('font-style:italic');
-    if (r.underline) st.push('text-decoration:underline');
+    st.push(`text-decoration:${r.underline ? 'underline' : 'none'}`);
     return st.join(';');
   }
   const rowsHtml = (rows, cls) => (rows || []).filter(r => r && String(r.text || '').trim())
@@ -96,6 +137,7 @@ const Formatter = (() => {
   // "Hari/Tanggal : Senin" -> rincian yang titik duanya sejajar
   const DETAIL = /^([^:|\[>#\s][^:]{0,31}?)\s+:\s*(.*)$/;
   const MARKER = /^([a-z]|\d{1,2})[.)]\s+(.*)$/;
+  const KONS = /^(menimbang|mengingat|memperhatikan|membaca|mendengar|menetapkan|kesatu|kedua|ketiga|keempat|kelima|keenam|ketujuh|kedelapan|kesembilan|kesepuluh|pertama)\b/i;
 
   // ---------- Bingkai tabel dan gambar ----------
   const LINE = { tipis: '1px solid #000', tebal: '2.5px solid #000', ganda: '3px double #000', putus: '1px dashed #000' };
@@ -141,7 +183,9 @@ const Formatter = (() => {
       ? `<table class="f-items">${d.items.map(it => `<tr><td class="f-im">${escapeHtml(it.m)}</td><td class="f-it">${inline(it.t)}</td></tr>`).join('')}</table>`
       : inline(d.v);
     const flushDetail = () => {
-      if (detail.length) out.push(`<table class="f-detail">${detail.map(d =>
+      // konsideran/diktum SK: rata margin kiri-kanan
+      const kons = detail.some(d => d.items || KONS.test(d.k));
+      if (detail.length) out.push(`<table class="f-detail${kons ? ' f-kons' : ''}">${detail.map(d =>
         `<tr><td class="f-dk">${inline(d.k)}</td><td class="f-dc">:</td><td class="f-dv">${valueHtml(d)}</td></tr>`).join('')}</table>`);
       detail = [];
     };
@@ -222,22 +266,67 @@ const Formatter = (() => {
 
   // ---------- Kop surat: baris bergaya + logo kiri/kanan yang bisa digeser dan diubah ukurannya ----------
   const LOGO_OK = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/;
+  const WRAP = ['inline', 'square', 'tight', 'through', 'topBottom', 'behind', 'front'];
+  const cm = v => `${Math.round(v * 1000) / 1000}cm`;
   function logoOf(k, side) {
     let l = side === 'left' ? (k.logoLeft || (k.logo ? { data: k.logo } : null)) : k.logoRight;
     if (!l || !LOGO_OK.test(l.data || '')) return null;
-    return { data: l.data, w: Math.min(8, Math.max(0.8, Number(l.w) || 2.3)), x: Number(l.x) || 0, y: Number(l.y) || 0 };
+    const c = l.crop || {}, pc = v => Math.min(45, Math.max(0, Number(v) || 0));
+    return { data: l.data, w: Math.min(10, Math.max(0.3, Number(l.w) || 2.3)), h: Number(l.h) > 0 ? Math.min(10, Number(l.h)) : 0,
+      x: Number(l.x) || 0, y: Number(l.y) || 0, wrap: WRAP.includes(l.wrap) ? l.wrap : 'front',
+      crop: { t: pc(c.t), r: pc(c.r), b: pc(c.b), l: pc(c.l) } };
   }
-  function kop(k) {
+  // Gambar logo (dengan pangkas). word: versi sederhana untuk Word (tanpa pangkas/posisi bebas)
+  function logoPic(l, side, word) {
+    if (word) return `<img class="l-kop-img" data-logo="${side}" src="${l.data}" alt="Logo" style="width:${cm(l.w)}${l.h ? `;height:${cm(l.h)}` : ''}">`;
+    const { t, r, b } = l.crop, lc = l.crop.l;
+    let inner;
+    if (l.h) {
+      const iw = l.w / (1 - (lc + r) / 100), ih = l.h / (1 - (t + b) / 100);
+      inner = `<img src="${l.data}" alt="Logo" draggable="false" style="width:${cm(iw)};height:${cm(ih)};margin-left:${cm(-iw * lc / 100)};margin-top:${cm(-ih * t / 100)}">`;
+    } else inner = `<img src="${l.data}" alt="Logo" draggable="false" style="width:100%;height:auto">`;
+    const st = [`width:${cm(l.w)}`];
+    if (l.h) st.push(`height:${cm(l.h)}`);
+    const shape = l.wrap === 'tight' || l.wrap === 'through';
+    if (l.wrap === 'front' || l.wrap === 'behind') {
+      st.push('position:absolute', `top:${cm(l.y)}`, side === 'left' ? `left:${cm(l.x)}` : `right:${cm(-l.x)}`);
+    } else if (l.wrap === 'inline' || l.wrap === 'topBottom') {
+      st.push('position:relative', `left:${cm(l.x)}`, `top:${cm(l.y)}`);
+    } else {
+      st.push(`float:${side}`, 'position:relative', `left:${cm(l.x)}`, `top:${cm(l.y)}`,
+        side === 'left' ? `margin-right:${l.wrap === 'through' ? '0' : '0.2cm'}` : `margin-left:${l.wrap === 'through' ? '0' : '0.2cm'}`);
+      if (shape && !l.h) st.push(`shape-outside:url(${l.data})`, 'shape-image-threshold:0.5', `shape-margin:${l.wrap === 'tight' ? '0.1cm' : '0'}`);
+    }
+    return `<span class="l-kop-pic l-wrap-${l.wrap}" data-logo="${side}" style="${st.join(';')}">${inner}</span>`;
+  }
+  // Kop surat. Logo "di depan/di belakang teks" tidak menggeser nama instansi sama sekali.
+  function kop(k, word) {
     k = k || {};
     const rows = kopRows(k);
     const L = logoOf(k, 'left'), R = logoOf(k, 'right');
     if (!rows.some(r => String(r.text || '').trim()) && !L && !R) return '';
-    const img = (l, side) => l ? `<img class="l-kop-img" data-logo="${side}" src="${l.data}" alt="Logo" style="width:${l.w}cm;position:relative;left:${l.x}cm;top:${l.y}cm">` : '';
-    const side = (L || R) ? Math.max(L ? L.w : 0, R ? R.w : 0) + 0.2 : 0;
     const text = rowsHtml(rows, 'l-kop-l')
       + lines(k.alamat).concat(lines(k.kontak)).map(l => `<p class="l-kop-addr">${escapeHtml(l)}</p>`).join('');
-    const cell = (l, s) => side ? `<td class="l-kop-logo" style="width:${side}cm">${img(l, s)}</td>` : '';
-    return `<table class="l-kop"><tr>${cell(L, 'left')}<td class="l-kop-text">${text}</td>${cell(R, 'right')}</tr></table><p class="l-kop-line">&nbsp;</p>`;
+    const logos = [[L, 'left'], [R, 'right']].filter(x => x[0]);
+    if (word) {
+      // Word tidak mengenal posisi bebas di HTML: logo di sel kiri/kanan, teks tetap di tengah
+      const side = logos.length ? Math.max(...logos.map(x => x[0].w)) + 0.2 : 0;
+      const cell = (l, s) => side ? `<td class="l-kop-logo" style="width:${cm(side)}">${l ? logoPic(l, s, true) : ''}</td>` : '';
+      return `<table class="l-kop"><tr>${cell(L, 'left')}<td class="l-kop-text">${text}</td>${cell(R, 'right')}</tr></table><p class="l-kop-line">&nbsp;</p>`;
+    }
+    const of = (...ws) => logos.filter(x => ws.includes(x[0].wrap));
+    const abs = of('front', 'behind').map(([l, s]) => logoPic(l, s)).join('');
+    const tb = of('topBottom').map(([l, s]) => `<div class="l-kop-tb l-kop-tb-${s}">${logoPic(l, s)}</div>`).join('');
+    const floats = of('square', 'tight', 'through').map(([l, s]) => logoPic(l, s)).join('');
+    const cell = s => { const x = logos.find(([l, side]) => side === s && l.wrap === 'inline'); return x ? `<td class="l-kop-logo" style="width:${cm(x[0].w + 0.2)}">${logoPic(x[0], s)}</td>` : ''; };
+    return `<div class="l-kop-wrap">${abs}<table class="l-kop"><tr>${cell('left')}<td class="l-kop-text">${tb}${floats}${text}<div class="l-kop-clear"></div></td>${cell('right')}</tr></table></div><p class="l-kop-line">&nbsp;</p>`;
+  }
+  // Lafaz Bismillah di bawah garis kop: teks kaligrafi (font Amiri) atau gambar unggahan admin
+  function bismillah(k, word) {
+    const b = (k && k.bismillah) || { show: true, size: 20 };
+    if (b.show === false) return '';
+    if (b.data && LOGO_OK.test(b.data)) return `<p class="l-bismillah"><img class="l-bism-img" src="${b.data}" alt="Bismillahirrahmanirrahim" style="width:${cm(Number(b.w) || 6)}"></p>`;
+    return `<p class="l-bismillah" lang="ar" dir="rtl" style="font-size:${Math.min(60, Math.max(10, Number(b.size) || 20))}pt">&#xFDFD;</p>`;
   }
 
   const ph = (text, plain) => plain ? '…………' : `<span class="l-ph">${escapeHtml(text)}</span>`;
@@ -255,55 +344,67 @@ const Formatter = (() => {
     return `<table class="l-penetapan"><tr><td class="l-pk">Ditetapkan di</td><td class="l-pc">:</td><td colspan="2">${place}</td></tr>${rowsDate}</table>`;
   }
 
-  // Tanda tangan: 1 orang (kanan) atau 2 orang (kiri-kanan, nama dan jabatan sejajar)
+  // Tanda tangan. Kolom kanan dimulai di garis yang sama dengan "Ditetapkan di", sehingga huruf depan
+  // pihak berwenang dan penanda tangan kanan sejajar dengannya; penanda tangan kiri rata margin kiri.
   function closing(doc, S, plain) {
     const pos = doc.jabatanPos === 'bawah' ? 'bawah' : 'atas';
     const two = Number(doc.signCount) === 2;
-    const signers = two ? [doc.ttd || {}, doc.ttd2 || {}] : [doc.ttd || {}];
+    const naskah = doc.layout === 'naskah';
     const jab = (t, comma) => t.jabatan ? lines(t.jabatan).map(inline).join('<br>') + (comma ? ',' : '') : ph('Jabatan', plain);
     const name = t => `<b><u>${t.nama ? escapeHtml(t.nama) : ph('Nama Lengkap', plain)}</u></b>`;
     const nip = t => { const n = (t.nip || '').trim(); return n ? (/^(NIP|NIK|NIDN|NIY|NBM|NIA)\b/i.test(n) ? '' : 'NIP. ') + escapeHtml(n) : ''; };
     const auth = rowsHtml(doc.authority, 'l-auth');
-    const pen = doc.layout === 'naskah' ? penetapan(doc, S, plain) : '';
-    const rowsFor = list => {
+    const pen = naskah ? penetapan(doc, S, plain) : '';
+    const signers = two ? [doc.ttd || {}, doc.ttd2 || {}] : [doc.ttd || {}];
+    // baris tanda tangan: jabatan / ruang / nama / jabatan / NIP sejajar antarkolom
+    const rowsOf = cellsFor => {
       const r = [];
-      if (pos === 'atas') r.push(list.map(t => `<td class="l-sg">${jab(t, true)}</td>`));
-      r.push(list.map(() => '<td class="l-sg"><p class="l-sign-gap">&nbsp;</p></td>'));
-      r.push(list.map(t => `<td class="l-sg">${name(t)}</td>`));
-      if (pos === 'bawah') r.push(list.map(t => `<td class="l-sg">${jab(t, false)}</td>`));
-      if (list.some(t => nip(t))) r.push(list.map(t => `<td class="l-sg">${nip(t)}</td>`));
-      return r.map(cells => `<tr>${cells.join('')}</tr>`).join('');
+      if (pos === 'atas') r.push(cellsFor(t => jab(t, true)));
+      r.push(cellsFor(() => '<p class="l-sign-gap">&nbsp;</p>'));
+      r.push(cellsFor(name));
+      if (pos === 'bawah') r.push(cellsFor(t => jab(t, false)));
+      if (signers.some(t => nip(t))) r.push(cellsFor(nip));
+      return r;
     };
-    if (!two) {
-      return `<table class="l-sign-wrap"><tr><td class="l-sign-space">&nbsp;</td><td class="l-sign">
-        ${pen}${auth ? `<div class="l-auth-wrap">${auth}</div>` : ''}
-        <table class="l-sign-grid">${rowsFor(signers)}</table></td></tr></table>`;
-    }
-    return `${pen ? `<table class="l-sign-wrap"><tr><td class="l-sign-space">&nbsp;</td><td class="l-sign">${pen}</td></tr></table>` : ''}
-      ${auth ? `<div class="l-auth-wrap l-auth-full">${auth}</div>` : ''}
-      <table class="l-sign-grid l-sign-two">${rowsFor(signers)}</table>`;
+    // satu penanda tangan pada surat dinas: blok kanan, rata tengah seperti biasa
+    const center = !two && !naskah;
+    const rows = [];
+    if (pen) rows.push(['', pen]);
+    if (auth) rows.push(['', `<div class="l-auth-wrap">${auth}</div>`]);
+    rowsOf(f => two ? signers.map(f) : ['', f(signers[0])]).forEach(c => rows.push(c));
+    return `<table class="l-close${center ? ' l-close-center' : ''}">${rows.map(([a, b]) =>
+      `<tr><td class="l-cl">${a}</td><td class="l-cr">${b}</td></tr>`).join('')}</table>`;
   }
 
   // Surat lengkap. settings: pengaturan admin (kop). plain: tanpa penanda isian kosong (untuk Word)
-  function render(doc, { settings = null, plain = false } = {}) {
+  function render(doc, { settings = null, plain = false, word = false } = {}) {
     const S = settings || (typeof Store !== 'undefined' ? Store.getSettings() : {});
     const parts = [];
-    if (doc.showKop !== false) parts.push(kop(S.kop));
+    if (doc.showKop !== false) parts.push(kop(S.kop, word));
+    parts.push(bismillah(S.kop, word));
     const no = doc.nomor ? escapeHtml(doc.nomor) : ph('(nomor belum diambil)', plain);
+    const ks = scopeStyle((doc.style || {}).kel, false), ka = ks ? ` style="${ks}"` : '';
+    const is = scopeStyle((doc.style || {}).isi, true);
     const place = escapeHtml(doc.tempat || '');
     const date = tanggal(doc.tanggal);
 
     if (doc.layout === 'naskah') {
+      // gaya per baris (huruf, ukuran, warna) dari admin: Jenis Surat
+      const tpl = (S.templates || []).find(t => t.key === doc.type) || {};
+      const styled = (ls, st) => ls.map((l, i) => {
+        const r = (st || [])[Math.min(i, (st || []).length - 1)];
+        return `<p${r ? ` style="${rowStyle(r)}"` : ''}>${escapeHtml(l.toUpperCase())}</p>`;
+      }).join('');
       const judul = lines(doc.judul || doc.typeLabel || 'SURAT');
-      parts.push(`<div class="l-title${doc.useTentang ? ' l-title-sk' : ''}">${judul.map(l => `<p>${escapeHtml(l.toUpperCase())}</p>`).join('')}</div>`);
-      parts.push(`<p class="l-no">Nomor: ${no}</p>`);
+      parts.push(`<div class="l-title${doc.useTentang ? ' l-title-sk' : ''}"${ka}>${styled(judul, tpl.judulStyle)}</div>`);
+      parts.push(`<p class="l-no"${ka}>Nomor: ${no}</p>`);
       if (doc.useTentang) {
-        parts.push(`<p class="l-tentang-k">TENTANG</p><div class="l-tentang">${lines(doc.perihal).map(l => `<p>${escapeHtml(l.toUpperCase())}</p>`).join('') || ph('POKOK KEPUTUSAN', plain)}</div>`);
+        parts.push(`<p class="l-tentang-k"${ka}>TENTANG</p><div class="l-tentang"${ka}>${styled(lines(doc.perihal), tpl.tentangStyle) || ph('POKOK KEPUTUSAN', plain)}</div>`);
         parts.push('<p class="l-sep">&nbsp;</p>');
       }
     } else {
       const row = (k, v, right = '') => `<tr><td class="l-mk">${k}</td><td class="l-mc">:</td><td class="l-mv">${v}</td><td class="l-md">${right}</td></tr>`;
-      parts.push(`<table class="l-meta">
+      parts.push(`<table class="l-meta"${ka}>
         ${row('Nomor', no, `${place}${place && date ? ', ' : ''}${escapeHtml(date)}`)}
         ${doc.sifat && doc.sifat !== '-' ? row('Sifat', escapeHtml(doc.sifat)) : ''}
         ${row('Lampiran', escapeHtml(doc.lampiran || '-'))}
@@ -311,13 +412,13 @@ const Formatter = (() => {
       </table>`);
       const to = lines(doc.kepada).map(l => l.replace(/^(kepada\s*)?yth\.?\s*/i, '')).filter(Boolean);
       const toHtml = to.map(l => /^tempat\.?$/i.test(l) ? `<span class="l-to-place">${inline(l)}</span>` : inline(l)).join('<br>');
-      parts.push(`<div class="l-to"><p>Kepada Yth.<br>${to.length ? toHtml : ph('Nama/jabatan penerima', plain)}</p></div>`);
+      parts.push(`<div class="l-to"${ka}><p>Kepada Yth.<br>${to.length ? toHtml : ph('Nama/jabatan penerima', plain)}</p></div>`);
     }
 
-    parts.push(`<div class="l-body">${renderBody(doc.body, doc.images || {})}</div>`);
-    parts.push(closing(doc, S, plain));
+    parts.push(`<div class="l-body"${is ? ` style="${is}"` : ''}>${renderBody(doc.body, doc.images || {})}</div>`);
+    parts.push(closing(doc, S, plain).replace('<table class="l-close', `<table${ka} class="l-close`));
     const cc = lines(doc.tembusan);
-    if (cc.length) parts.push(`<div class="l-cc"><p>Tembusan:</p><ol>${cc.map(c => `<li>${inline(c.replace(/^\d+[.)]\s*/, ''))}</li>`).join('')}</ol></div>`);
+    if (cc.length) parts.push(`<div class="l-cc"${ka}><p>Tembusan:</p><ol>${cc.map(c => `<li>${inline(c.replace(/^\d+[.)]\s*/, ''))}</li>`).join('')}</ol></div>`);
     return `<section class="f-page f-letter">${parts.join('\n')}</section>`;
   }
 
@@ -337,7 +438,7 @@ const Formatter = (() => {
       out.push(`Lampiran : ${doc.lampiran || '-'}`, `Perihal  : ${doc.perihal || ''}`, '', 'Kepada Yth.',
         ...lines(doc.kepada).map(l => l.replace(/^(kepada\s*)?yth\.?\s*/i, '')).filter(Boolean), '');
     }
-    out.push(String(doc.body || '').replace(/\[(kiri|tengah|rata|kanan)\]\s*/gi, '').replace(/\[gambar[^\]]*\]/gi, '[gambar]').replace(/\[tabel[^\]]*\]/gi, ''), '');
+    out.push(String(doc.body || '').replace(/\[(kiri|tengah|rata|kanan)\]\s*/gi, '').replace(/\[gambar[^\]]*\]/gi, '[gambar]').replace(/\[tabel[^\]]*\]/gi, '').replace(/\[gaya [^\]]*\]|\[\/gaya\]/gi, ''), '');
     if (doc.layout === 'naskah') {
       const N = S.numbering || {};
       out.push(`Ditetapkan di : ${doc.tempat || ''}`, `Pada Tanggal  : ${N.showHijri === false ? '' : tanggalH(doc.tanggal, N.hijriOffset) + ' / '}${tanggal(doc.tanggal)} M`, '');
@@ -417,9 +518,12 @@ const Formatter = (() => {
       .l-to { margin: 0 0 12pt; } .l-to-place { padding-left: 1cm; }
       .l-title p { text-decoration: underline; font-size: ${f.chapterSize}pt; }
       .l-no { text-align: center; margin: 0 0 18pt; }
-      .l-sign-wrap { width: 100%; border-collapse: collapse; margin-top: 18pt; }
-      .l-sign-space { width: 55%; } .l-sign { vertical-align: top; }
+      .l-close { width: 100%; border-collapse: collapse; margin-top: 18pt; }
+      .l-close td { vertical-align: top; text-align: left; padding: 0; } .l-cl { width: 55%; }
+      .l-close-center td.l-cr { text-align: center; }
       .l-sign-gap { height: 60pt; }
+      .l-bismillah { text-align: center; font-family: "Traditional Arabic", "Arabic Typesetting", Arial; margin: 0 0 8pt; }
+      .f-kons { margin-left: 0; width: 100%; } .f-kons .f-items { width: 100%; }
       .l-cc { margin-top: 18pt; } .l-cc ol { margin-top: 0; }
       .f-items { border-collapse: collapse; } .f-items td { vertical-align: top; padding: 0 3pt 0 0; } .f-im { width: 16pt; }
       .l-title p { text-align: center; font-weight: bold; } .l-title-sk p { text-decoration: none; }
@@ -428,9 +532,7 @@ const Formatter = (() => {
       .l-penetapan { width: 100%; border-collapse: collapse; margin-bottom: 8pt; }
       .l-penetapan td { padding: 0; vertical-align: top; } .l-pk { width: 3cm; } .l-pc { width: 10pt; }
       .l-py { text-align: right; } .l-pu { border-bottom: 1px solid #000; }
-      .l-auth { text-align: center; } .l-auth-wrap { margin-bottom: 4pt; }
-      .l-sign-grid { width: 100%; border-collapse: collapse; } .l-sg { text-align: center; vertical-align: top; }
-      .l-sign-two .l-sg { width: 50%; }`;
+      .l-auth { text-align: left; } .l-close-center .l-auth { text-align: center; } .l-auth-wrap { margin-bottom: 4pt; }`;
   }
 
   // ---- Helper form format (dipakai workspace dan admin) ----
@@ -457,5 +559,5 @@ const Formatter = (() => {
       <p style="margin:6px 0 0;text-align:${f.align};text-indent:${f.indent}cm">Contoh paragraf: ${escapeHtml(describe(f))} (atas-kanan-bawah-kiri).</p>`;
   }
 
-  return { render, renderBody, plainText, kop, kopRows, rowStyle, tanggal, tanggalH, hijri, hariTanggal, todayIso, nomor, ROMAN, BULAN, BULAN_H, BINGKAI, FONT_STACK, cssVars, printCss, wordCss, fillForm, readForm, describe, sample };
+  return { render, renderBody, plainText, kop, kopRows, rowStyle, gayaOpts, scopeStyle, WRAP, tanggal, tanggalH, hijri, hariTanggal, todayIso, nomor, ROMAN, BULAN, BULAN_H, BINGKAI, FONT_STACK, cssVars, printCss, wordCss, fillForm, readForm, describe, sample };
 })();
