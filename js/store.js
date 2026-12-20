@@ -48,6 +48,15 @@ const Store = (() => {
     settingsCache = s.settings || null;
     docsCache = d.documents || [];
   }
+  // Ambil ulang pengaturan admin dari server (workspace yang sedang terbuka ikut berubah). true bila berubah.
+  async function reloadSettings() {
+    if (mode !== 'server') return false;
+    const s = await api('GET', 'settings');
+    const next = s.settings || null;
+    if (JSON.stringify(next) === JSON.stringify(settingsCache)) return false;
+    settingsCache = next;
+    return true;
+  }
   function ready(fn) {
     init().then(fn).catch(err => {
       console.error(err);
@@ -85,6 +94,7 @@ const Store = (() => {
       label: 'Surat Undangan', desc: 'Rapat, acara, kegiatan', kode: 'UND', layout: 'surat', salam: true,
       perihal: 'Undangan Rapat', kepada: 'Bapak/Ibu ...\ndi\nTempat',
       authority: [{ text: 'PIMPINAN ...', font: '', size: 12, color: '#000000', bold: true }],
+      signLayout: { rightStart: 11.8 },
       body: 'Sehubungan dengan ..., kami mengundang Bapak/Ibu untuk hadir pada:\n\nHari/Tanggal : Senin, 4 Januari 2027\nWaktu : 09.00 WIB s.d. selesai\nTempat : Ruang Rapat\nAcara : ...\n\nMengingat pentingnya acara tersebut, kami mengharapkan kehadiran Bapak/Ibu tepat pada waktunya. Atas perhatian dan kehadirannya, kami ucapkan terima kasih.',
     },
     permohonan: {
@@ -253,7 +263,7 @@ const Store = (() => {
   const OLD_BUILTINS = ['undangan', 'permohonan', 'pemberitahuan', 'keterangan', 'tugas', 'pengumuman', 'beritaacara', 'kosong'];
   function defaultSettings(inst) {
     return {
-      version: SETTINGS_VERSION, signV: 2, nipV: 1, salamV: 1,
+      version: SETTINGS_VERSION, signV: 2, nipV: 1, salamV: 1, posV: 1,
       formats: [
         { id: 'dinas', name: 'Surat Dinas', ...DEFAULT_FORMAT },
         { id: 'spasi1', name: 'Spasi 1', ...DEFAULT_FORMAT, line: 1 },
@@ -306,6 +316,11 @@ const Store = (() => {
       });
       s.salamV = 1;
     }
+    // putaran 10: blok kanan Surat Undangan (Kepada Yth., tanggal, pihak berwenang, tanda tangan kanan) digeser 2 cm ke kanan
+    if (!(saved.posV >= 1)) {
+      s.templates.forEach(t => { if (t.key === 'undangan' && t.salam && t.signLayout.rightStart === SIGN_LAYOUT.rightStart) t.signLayout.rightStart = SIGN_LAYOUT.rightStart + 2; });
+      s.posV = 1;
+    }
     // putaran 6: penanda tangan kiri kembali rata margin kiri (jorok 1 cm bawaan lama dihapus sekali)
     if (!(saved.signV >= 2)) { s.templates.forEach(t => { if (t.signLayout && t.signLayout.leftIndent === 1) t.signLayout.leftIndent = 0; }); s.signV = 2; }
     if (!s.templates.length) s.templates = base.templates;
@@ -340,8 +355,16 @@ const Store = (() => {
     return pickFormat(s.formats.find(f => f.id === s.defaultFormatId));
   }
   function isFormatLocked() { return !!getSettings().lockFormat; }
+  // Format halaman mengikuti Pedoman Format standar admin, kecuali penulis mengubah format surat itu sendiri
+  // (doc.formatCustom). Surat lama tanpa tanda: dianggap mengikuti admin bila formatnya salah satu pedoman admin.
+  function followsAdmin(doc) {
+    if (doc.formatCustom != null) return !doc.formatCustom;
+    if (!doc.format) return true;
+    const f = JSON.stringify(pickFormat(doc.format));
+    return getSettings().formats.some(x => JSON.stringify(pickFormat(x)) === f);
+  }
   function formatOf(doc) {
-    if (isFormatLocked()) return defaultFormat();
+    if (isFormatLocked() || followsAdmin(doc)) return defaultFormat();
     return pickFormat({ ...defaultFormat(), ...(doc.format || {}) });
   }
 
@@ -442,7 +465,27 @@ const Store = (() => {
     doc.stampImg = (S.kop && S.kop.stempel) || '';
     doc.marks = doc.marks || {};
     ['sig1', 'sig2', 'stamp'].forEach(k => { doc.marks[k] = { ...(doc.marks[k] || {}), on: !!tpl.marks[k] }; });
+    followTemplate(doc, tpl);
     return doc;
+  }
+  // Isi baku, Kepada bawaan, lampiran baku, dan gaya isi dari admin ikut berubah selama penulis belum mengubahnya:
+  // doc.tplBase menyimpan nilai bawaan yang terakhir dipasang; bila isi surat masih sama dengannya, nilai baru dipasang.
+  const BASE_KEYS = ['body', 'kepada', 'lampiranIsi', 'style'];
+  const same = (a, b) => JSON.stringify(a == null ? '' : a) === JSON.stringify(b == null ? '' : b);
+  function followTemplate(doc, tpl) {
+    if (!doc.tplBase) {
+      // surat lama: mulai dilacak hanya untuk bagian yang masih sama persis dengan bawaan sekarang
+      doc.tplBase = {};
+      BASE_KEYS.forEach(k => { if (same(doc[k], tpl[k])) doc.tplBase[k] = JSON.parse(JSON.stringify(tpl[k] == null ? '' : tpl[k])); });
+      return;
+    }
+    BASE_KEYS.forEach(k => {
+      if (!(k in doc.tplBase) || !same(doc[k], doc.tplBase[k])) { delete doc.tplBase[k]; return; }
+      if (same(tpl[k], doc.tplBase[k])) return;
+      doc[k] = JSON.parse(JSON.stringify(tpl[k] == null ? '' : tpl[k]));
+      doc.tplBase[k] = JSON.parse(JSON.stringify(tpl[k] == null ? '' : tpl[k]));
+      if (k === 'body' || k === 'lampiranIsi') doc.images = { ...(tpl.images || {}), ...(doc.images || {}) };
+    });
   }
   function create({ type, perihal = '', kepada = null, tanggal = '' }) {
     const tpl = template(type);
@@ -455,7 +498,7 @@ const Store = (() => {
       nomor: '', tanggal: tanggal || todayIso(), tempat: S.kop.kota || '',
       kepada: kepada != null && kepada !== '' ? kepada : tpl.kepada, body: tpl.body,
       tujuan: tpl.tujuan, lampiranOn: tpl.lampiranOn, lampiranIsi: tpl.lampiranIsi,
-      images: JSON.parse(JSON.stringify(tpl.images || {})), style: JSON.parse(JSON.stringify(tpl.style || {})), format: defaultFormat(), createdAt: now, updatedAt: now, history: [],
+      images: JSON.parse(JSON.stringify(tpl.images || {})), style: JSON.parse(JSON.stringify(tpl.style || {})), format: defaultFormat(), formatCustom: false, createdAt: now, updatedAt: now, history: [],
     };
     return store(applyTemplateMeta(doc));
   }
@@ -553,7 +596,7 @@ const Store = (() => {
     TEMPLATES, TPL_FIELDS, SPACING, SIGN_LAYOUT, DEFAULT_FORMAT, FORMAT_FIELDS, PAPERS, pickFormat, builtinTemplates, defaultSettings, getSettings, saveSettings,
     hashPin, checkPin, templates, template, defaultFormat, isFormatLocked, formatOf, applyFormatToAll,
     nextNumber, counterYear, getCounters, setCounters, formatNomor, todayIso, cleanRow, cleanRows, cleanStyles, cleanLogo, cleanBismillah, WRAPS, BISMILLAH,
-    all, get, create, applyTemplateMeta, SIFAT, duplicate, update, remove, uid, wordsIn, countWords, checklist, isFinal };
+    all, get, create, applyTemplateMeta, reloadSettings, SIFAT, duplicate, update, remove, uid, wordsIn, countWords, checklist, isFinal };
 })();
 
 function escapeHtml(s) {

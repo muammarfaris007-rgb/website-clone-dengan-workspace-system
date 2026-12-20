@@ -59,6 +59,7 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
   Nomor, Lamp, dan Perihal rata margin kiri dengan titik dua sejajar (tanpa Sifat); *Kepada Yth.* di kanan, sebaris
   dengan Perihal. Di bawahnya *Assalamu'alaikum Wr. Wb.*, isi surat, *Billahittaufiq Wal Hidayah*, dan
   *Wassalamu'alaikum Wr. Wb.*, semuanya mulai sejajar titik dua (salam dicetak tebal miring dan bisa diubah admin).
+  Nama/jabatan tujuan tebal, *Tempat* tebal bergaris bawah; rincian (Hari/Tanggal, Waktu, ...) sejajar salam.
   Lalu tempat dan tanggal surat (Hijriah bergaris bawah di atas Masehi, H dan M rata margin kanan), pihak berwenang, dan tanda tangan, dengan huruf depan sejajar *Kepada Yth.*
 - **Surat Keputusan (SK)**: judul, nomor, *TENTANG* (pokok keputusan), garis pembatas, lalu konsideran
   (Menimbang, Mengingat, Memperhatikan) dan diktum (KESATU, KEDUA, ...). Titik dua *Menetapkan* dan diktum
@@ -100,6 +101,10 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
       tanda tangan, stempel), bisa dibuka di Word, LibreOffice, dan Google Docs.
     - PDF: kertas A4 penuh tanpa margin printer; margin surat diulang di setiap halaman sehingga tidak ada yang terpotong.
   - Pintasan: Ctrl+B/I/U, Ctrl+Z/Y, Ctrl+S simpan, Ctrl+P PDF, Ctrl+Shift+F mode fokus, Ctrl+Alt+L isi surat/lampiran, Esc.
+- **Perubahan admin langsung terlihat di workspace**, juga pada surat yang sedang terbuka (mode server: saat jendela
+  kembali aktif dan tiap 15 detik): kelengkapan surat, tata letak, Pedoman Format standar, serta isi baku, Kepada
+  bawaan, dan lampiran baku selama penulis belum mengubahnya. Format surat yang diubah sendiri lewat tombol *Format*
+  tetap dipakai; *Kembalikan ke pedoman* membuatnya mengikuti admin lagi.
 - **Pengaturan Format** (tombol *Format*): ukuran kertas (A4 21 × 29,7 cm, F4 21 × 33 cm, atau Legal 22 × 36 cm), huruf, ukuran, spasi, perataan, jorok, dan margin per surat. Ukuran kertas ikut ke pratinjau, PDF, dan Word.
 
 ## Admin
@@ -112,7 +117,11 @@ Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun be
   serta isi baku. Judul naskah dan *Tentang* (pokok keputusan) diatur per baris: huruf, ukuran, warna. Ada pratinjau langsung.
   - **Jarak antarbagian naskah** (pt, khusus naskah berjudul). Bawaan: Bismillah 6 pt dari garis kop, judul 6 pt dari
     Bismillah, nomor 6 pt dari judul, TENTANG 8 pt dari nomor, garis 6 pt dari Tentang, isi surat 6 pt dari garis.
-  - **Letak blok tanda tangan** (cm): posisi blok kanan, jorok penanda tangan kiri, tinggi ruang tanda tangan.
+  - **Letak blok kanan dan tanda tangan** (cm): posisi blok kanan (Kepada Yth. pada surat bersalam, tanggal, pihak
+    berwenang, penanda tangan kanan), jorok penanda tangan kiri, tinggi ruang tanda tangan. Geser dengan tombol
+    ← 1 cm / ← 0,5 / 0,5 → / 1 cm → atau seret blok kanan langsung di pratinjau. Pada surat bersalam blok kanan
+    tidak melewati batas yang muat untuk baris tanggal; admin diberi tahu bila posisinya dibatasi.
+  - **Spasi isi surat** per jenis: spasi baris, sebelum dan sesudah paragraf (kosong = ikut Pedoman Format).
   - **Kelengkapan surat**: jumlah dan pilihan penanda tangan, letak jabatan, sifat, kop ya/tidak, bubuhkan tanda tangan
     dan/atau stempel, tembusan.
   - **Toolbar format seperti di workspace** di setiap kolom teks admin. *Isi baku* dan *isi baku lampiran* punya toolbar

@@ -494,14 +494,37 @@ Store.ready(() => {
     e.preventDefault();
     if (Store.isFormatLocked()) return closeFmt(false);
     doc.format = Store.pickFormat(readFmt());
+    // sama dengan pedoman standar = tetap mengikuti admin; berbeda = format khusus surat ini
+    doc.formatCustom = JSON.stringify(doc.format) !== JSON.stringify(Store.defaultFormat());
     saveNow(); applyFormat(); renderPreview();
     closeFmt(true);
     toast('Format disimpan');
   };
 
-  window.addEventListener('storage', e => {
-    if (e.key === 'ruangtulis.settings.v1' && !fmtBefore) { applyFormat(); Store.applyTemplateMeta(doc); syncPanel(); renderPreview(); renderChecklist(); }
-  });
+  // Perubahan di Admin langsung terlihat di surat yang sedang terbuka: kelengkapan surat, format halaman,
+  // tata letak, dan isi baku (selama penulis belum mengubahnya)
+  function refreshFromAdmin() {
+    if (fmtBefore) return;
+    const before = JSON.stringify(doc);
+    Store.applyTemplateMeta(doc);
+    if (JSON.stringify(doc) !== before) {
+      const v = doc[srcKey()] || '';
+      if (editor.value !== v) { const a = editor.selectionStart, b = editor.selectionEnd; editor.value = v; try { editor.setSelectionRange(a, b); } catch {} updateCounts(); }
+      Store.update(doc);
+    }
+    applyFormat(); syncPanel(); renderPreview(); renderChecklist();
+  }
+  window.addEventListener('storage', e => { if (e.key === 'ruangtulis.settings.v1') refreshFromAdmin(); });
+  // mode server: ambil ulang pengaturan saat jendela kembali aktif dan berkala tiap 15 detik
+  let reloading = false;
+  async function pullAdmin() {
+    if (reloading || document.hidden) return;
+    reloading = true;
+    try { if (await Store.reloadSettings()) refreshFromAdmin(); } catch {} finally { reloading = false; }
+  }
+  window.addEventListener('focus', pullAdmin);
+  document.addEventListener('visibilitychange', pullAdmin);
+  setInterval(pullAdmin, 15000);
 
   // ---------- Ekspor ----------
   $('#btnExport').onclick = e => { e.stopPropagation(); const m = $('#exportMenu'); m.style.display = m.style.display === 'none' ? 'block' : 'none'; };

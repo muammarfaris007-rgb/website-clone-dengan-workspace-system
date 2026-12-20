@@ -261,8 +261,26 @@ Store.ready(() => {
   }
   const filled = rows => rows.filter(r => String(r.text || '').trim());
   const tentangMode = () => tForm.elements.layout.value === 'naskah' && tForm.elements.useTentang.checked;
+  // spasi isi surat (baris, sebelum/sesudah paragraf) = gaya cakupan "isi" yang juga diatur ikon spasi toolbar
+  const SX = { line: 'sx_line', before: 'sx_before', after: 'sx_after' };
+  function spacingToHolder() {
+    const isi = { ...((tplHolder.style || {}).isi || {}) };
+    Object.entries(SX).forEach(([k, n]) => {
+      const v = parseFloat(String(tForm.elements[n].value).replace(',', '.'));
+      if (Number.isFinite(v)) isi[k] = v; else delete isi[k];
+    });
+    tplHolder.style = { ...(tplHolder.style || {}), isi };
+    if (!Object.keys(isi).length) delete tplHolder.style.isi;
+  }
+  function fillSpacing() {
+    const isi = (tplHolder.style || {}).isi || {}, f = Store.defaultFormat();
+    Object.entries(SX).forEach(([k, n]) => { tForm.elements[n].value = isi[k] != null && isi[k] !== '' ? isi[k] : ''; });
+    tForm.elements.sx_line.placeholder = String(f.line).replace('.', ',');
+    tForm.elements.sx_after.placeholder = String(f.gap).replace('.', ',');
+  }
   function tplDraft() {
     const e = tForm.elements;
+    spacingToHolder();
     const naskah = e.layout.value === 'naskah', tm = tentangMode(), salam = e.layout.value === 'salam';
     const tRows = filled(tplTentang), lRows = filled(tplLamp);
     return { label: e.label.value.trim(), kode: e.kode.value.trim().toUpperCase(), desc: e.desc.value.trim(), layout: salam ? 'surat' : e.layout.value,
@@ -358,6 +376,7 @@ Store.ready(() => {
     fillSignerPicks(t); syncSignerFields();
     tplHolder.images = JSON.parse(JSON.stringify(t.images || {}));
     tplHolder.style = JSON.parse(JSON.stringify(t.style || {}));
+    fillSpacing();
     $('#btnDelTpl').hidden = editingNewTpl;
     syncTplLayout(); renderTplPreview();
   }
@@ -377,6 +396,11 @@ Store.ready(() => {
       lampiran: lampOn ? (t.lampiranText || '1 (satu) berkas') : '-' });
     const settings = { ...S, templates: [{ key: '__draft', judulStyle: t.judulStyle, tentangStyle: t.tentangStyle, lampiranStyle: t.lampiranStyle, spacing: t.spacing, signLayout: t.signLayout }] };
     renderPage('#tplPreview', Formatter.render(doc, { settings }), Store.defaultFormat());
+    // blok kanan surat bersalam dibatasi oleh lebar baris tanggal: beri tahu admin posisi yang benar-benar dipakai
+    const cl = $('#tplPreview .l-close-salam'), note = $('#rsNote');
+    const want = cl && Number(cl.dataset.rs), eff = cl && Number(cl.dataset.rsEff);
+    note.hidden = !(cl && eff < want - 0.05);
+    if (!note.hidden) note.textContent = `Dengan huruf dan margin sekarang, blok kanan paling jauh mulai di ${String(eff).replace('.', ',')} cm agar baris tanggal tidak keluar margin kanan; semuanya tetap lurus di posisi itu. Supaya bisa lebih ke kanan, perkecil margin kanan atau ukuran huruf di Pedoman Format.`;
   }
   tForm.addEventListener('input', renderTplPreview);
   tForm.addEventListener('change', e => {
@@ -944,13 +968,40 @@ Store.ready(() => {
     const getDoc = full ? () => tplHolder : () => ({ images: {}, style: {}, tanggal: Formatter.todayIso() });
     const tb = Toolbar.attach({ editor: ta, root, getDoc, toast, defaultAlign: () => 'justify' });
     StyleBar.attach({ root: root.querySelector('[data-sb-host]'), scopes: full ? ['sel', 'isi'] : ['sel'], getDoc,
-      onChange: st => { tplHolder.style = st; renderTplPreview(); }, editor: ta, insertText: tb.insertText, toast, ignoreLock: true });
+      onChange: st => { tplHolder.style = st; fillSpacing(); renderTplPreview(); }, editor: ta, insertText: tb.insertText, toast, ignoreLock: true });
     // gambar baru lewat toolbar: pratinjau ikut diperbarui
     ta.addEventListener('input', () => { if (full) renderTplPreview(); });
   }
   addToolbar($('#tBody'), true);
   addToolbar($('#tLampIsi'), true);
   ['#tPerihal', '#tKepada', '#tTembusan', '#tSalamBuka', '#tSalamTutup', '#iAlamat', '#iKontak', '#sJabatan'].forEach(sel => addToolbar($(sel), false));
+
+  // ---------- Geser blok kanan (Kepada Yth., tanggal, pihak berwenang, tanda tangan kanan) ----------
+  const rsInput = () => tForm.elements.sl_rightStart;
+  const rsVal = () => { const v = parseFloat(String(rsInput().value).replace(',', '.')); return Number.isFinite(v) ? v : Formatter.SIGN_DEF.rightStart; };
+  function setRightStart(v, quiet) {
+    v = Math.max(3, Math.min(14, Math.round(v * 10) / 10));
+    rsInput().value = v; renderTplPreview();
+    if (!quiet) toast(`Blok kanan mulai ${String(v).replace('.', ',')} cm dari margin kiri. Tekan Simpan untuk menerapkan.`);
+  }
+  tForm.addEventListener('click', e => { const b = e.target.closest('[data-nudge]'); if (b) setRightStart(rsVal() + Number(b.dataset.nudge)); });
+  {
+    const box = $('#tplPreview');
+    let drag = null;
+    box.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0 || !e.target.closest('.l-mto, .l-cr, .l-lamp-head')) return;
+      const pg = box.querySelector('.f-page'); if (!pg) return;
+      drag = { x: e.clientX, v0: rsVal(), k: pg.getBoundingClientRect().width / pg.offsetWidth * 37.795, moved: false };
+      box.setPointerCapture(e.pointerId); box.classList.add('dragging'); e.preventDefault();
+    });
+    box.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const v = Math.max(3, Math.min(14, Math.round((drag.v0 + (e.clientX - drag.x) / drag.k) * 10) / 10));
+      if (v !== rsVal()) { drag.moved = true; setRightStart(v, true); }
+    });
+    const end = () => { if (!drag) return; const moved = drag.moved; drag = null; box.classList.remove('dragging'); if (moved) setRightStart(rsVal()); };
+    box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+  }
 
   // ---------- Pratinjau besar (hanya dilihat) ----------
   const zoom = $('#zoomModal');

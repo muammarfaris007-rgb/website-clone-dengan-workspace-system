@@ -375,6 +375,8 @@ input, select, textarea { font: inherit; color: inherit; }
 .l-salam-buka { margin-bottom: var(--f-gap, 6pt); }
 .l-salam-tutup { margin-top: var(--f-gap, 6pt); }
 .l-sdate { margin: 0 0 2pt; text-align: left; }
+/* surat bersalam: rincian (Hari/Tanggal, Waktu, ...) sejajar Assalamu'alaikum, tanpa jorok */
+.l-body-salam .f-detail { margin-left: 0; }
 .l-to-place { padding-left: 1cm; display: inline-block; }
 .l-title { margin-top: 6pt; }
 .l-title p { text-align: center; font-weight: bold; text-decoration: underline; font-size: var(--f-chsize, 14pt); }

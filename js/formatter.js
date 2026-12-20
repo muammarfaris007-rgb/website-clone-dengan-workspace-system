@@ -367,6 +367,33 @@ const Formatter = (() => {
   const SIGN_DEF = { rightStart: 9.8, leftIndent: 0, gap: 2.2 };
   // surat bersalam: lebar kolom "Nomor/Lamp/Perihal" (cm) dan kolom titik dua; isi surat mulai sejajar titik dua
   const SALAM_K = 1.8, SALAM_C = 0.4;
+  // Lebar teks (cm) dengan huruf surat, diukur lewat canvas
+  let measureCtx = null;
+  function textCm(txt, font, sizePt, bold) {
+    if (typeof document === 'undefined') return 0;
+    measureCtx = measureCtx || document.createElement('canvas').getContext('2d');
+    measureCtx.font = `${bold ? 'bold ' : ''}${sizePt}pt ${FONT_STACK[font] || `"${font}", serif`}`;
+    return measureCtx.measureText(txt).width / 37.795;
+  }
+  // Blok kanan surat bersalam (Kepada Yth., tanggal, pihak berwenang, penanda tangan kanan) dimulai di rightStart,
+  // tetapi tidak lebih ke kanan dari yang muat untuk baris tanggal (yang tidak boleh terlipat), supaya semuanya tetap lurus.
+  function salamStart(doc, S, tpl) {
+    const L = layoutOf(tpl, 'signLayout', SIGN_DEF);
+    const f = typeof Store !== 'undefined' && Store.formatOf ? Store.formatOf(doc) : null;
+    const d = parseDate(doc.tanggal);
+    if (!f || !d) return { want: L.rightStart, eff: L.rightStart };
+    const kel = (doc.style || {}).kel || {};
+    const font = FONT_STACK[kel.font] ? kel.font : f.font, size = Number(kel.size) >= 6 ? Number(kel.size) : f.size;
+    const N = S.numbering || {}, h = N.showHijri === false ? null : hijri(doc.tanggal, N.hijriOffset);
+    const place = doc.tempat ? doc.tempat + ',' : '';
+    const w = t => textCm(t, font, size);
+    const pad = 13 * 0.03528; // jarak antarkolom tanggal (pt -> cm)
+    const need = h ? w(place) + pad + Math.max(w(`${h.day} ${h.monthName}`) + w(`${h.year} H`), w(`${d.getDate()} ${BULAN[d.getMonth()]}`) + w(`${d.getFullYear()} M`)) + 0.15
+      : w(`${place} ${tanggal(doc.tanggal)}`) + 0.15;
+    const content = paperOf(f).w - f.left - f.right;
+    const eff = Math.max(3, Math.min(L.rightStart, Math.floor((content - need) * 10) / 10));
+    return { want: L.rightStart, eff };
+  }
   const MARK_DEF = { sig1: { x: 0.3, y: 0, w: 4 }, sig2: { x: 0.3, y: 0, w: 4 }, stamp: { x: -1.6, y: 0, w: 3.4 } };
   const numOr = (v, d) => (v === '' || v == null || !Number.isFinite(Number(v))) ? d : Number(v);
   const layoutOf = (tpl, key, def) => Object.fromEntries(Object.entries(def).map(([k, d]) => [k, numOr(((tpl || {})[key] || {})[k], d)]));
@@ -420,13 +447,14 @@ const Formatter = (() => {
     };
     // satu penanda tangan pada surat dinas: blok kanan, rata tengah seperti biasa
     const center = !two && !naskah && !salam;
+    const rs = salam ? salamStart(doc, S, tpl).eff : L.rightStart;
     const li = L.leftIndent + (salam ? SALAM_K : 0);
     const ind = c => li ? `<div style="padding-left:${cm(li)}">${c}</div>` : c;
     const rows = [];
     if (pen) rows.push(['', pen]);
     if (auth) rows.push(['', `<div class="l-auth-wrap">${auth}</div>`]);
     rowsOf(f => two ? [ind(f(signers[0], 0)), f(signers[1], 1)] : ['', f(signers[0], 0)]).forEach(c => rows.push(c));
-    return `<table class="l-close${center ? ' l-close-center' : ''}"><colgroup><col style="width:${cm(L.rightStart)}"><col></colgroup>${rows.map(([a, b]) =>
+    return `<table class="l-close${center ? ' l-close-center' : ''}${salam ? ' l-close-salam' : ''}"${salam ? ` data-rs="${L.rightStart}" data-rs-eff="${rs}"` : ''}><colgroup><col style="width:${cm(rs)}"><col></colgroup>${rows.map(([a, b]) =>
       `<tr><td class="l-cl">${a}</td><td class="l-cr">${b}</td></tr>`).join('')}</table>`;
   }
 
@@ -497,11 +525,11 @@ const Formatter = (() => {
     } else if (doc.salam) {
       // Nomor/Lamp/Perihal rata margin kiri dengan titik dua sejajar; "Kepada Yth." di kanan, sebaris dengan Perihal,
       // huruf depannya pada posisi blok kanan (sama dengan tanggal dan pihak berwenang di bawah)
-      const L = layoutOf(tpl, 'signLayout', SIGN_DEF);
-      const vw = Math.max(2, Math.min(L.rightStart, 14) - SALAM_K - SALAM_C);
+      const vw = Math.max(2, Math.min(salamStart(doc, S, tpl).eff, 14) - SALAM_K - SALAM_C);
       const row = (k, v, right = '') => `<tr><td class="l-mk">${k}</td><td class="l-mc">:</td><td class="l-mv">${v}</td><td class="l-mto">${right}</td></tr>`;
       const to = lines(doc.kepada).map(l => l.replace(/^(kepada\s*)?yth\.?\s*/i, '')).filter(Boolean);
-      const toHtml = to.map(l => /^tempat\.?$/i.test(l) ? `<span class="l-to-place">${inline(l)}</span>` : inline(l)).join('<br>');
+      // nama/jabatan tujuan tebal, "di" biasa, "Tempat" tebal bergaris bawah
+      const toHtml = to.map(l => /^tempat\.?$/i.test(l) ? `<span class="l-to-place"><b><u>${inline(l)}</u></b></span>` : /^di$/i.test(l) ? inline(l) : `<b>${inline(l)}</b>`).join('<br>');
       parts.push(`<table class="l-meta l-meta-salam"${ka}><colgroup><col style="width:${cm(SALAM_K)}"><col style="width:${cm(SALAM_C)}"><col style="width:${cm(vw)}"><col></colgroup>
         ${row('Nomor', no)}
         ${row('Lamp', lampVal(doc, tpl))}
@@ -524,7 +552,7 @@ const Formatter = (() => {
 
     const salam = !naskah && !!doc.salam;
     const bs = [is, salam ? `margin-left:${cm(SALAM_K)}` : ''].filter(Boolean).join(';');
-    parts.push(`<div class="l-body" data-src="body"${bs ? ` style="${bs}"` : ''}>${renderBody(doc.body, doc.images || {})}</div>`);
+    parts.push(`<div class="l-body${salam ? ' l-body-salam' : ''}" data-src="body"${bs ? ` style="${bs}"` : ''}>${renderBody(doc.body, doc.images || {})}</div>`);
     if (salam) {
       const st = lines(doc.salamTutup);
       if (st.length) parts.push(`<div class="l-salam l-salam-tutup"${sty2(ka, SALAM_K)}>${st.map(l => `<p>${inline(l)}</p>`).join('')}</div>`);

@@ -232,6 +232,12 @@ body.logo-resizing, body.logo-resizing * { cursor: nwse-resize !important; user-
 .check-row .fmt-check[hidden] { display: none; }
 
 /* ---------- Toolbar teks di kolom admin ---------- */
+.rs-note { margin: 4px 0 6px; padding: 6px 10px; border-radius: 8px; background: #fff7e6; color: #7a4b00; font-size: 12.5px; }
+.nudge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 6px; font-size: 13px; }
+.nudge-row > span:first-child { font-weight: 600; margin-right: 4px; }
+#tplPreview .l-mto, #tplPreview .l-cr, #tplPreview .l-lamp-head { cursor: ew-resize; }
+#tplPreview .l-mto:hover, #tplPreview .l-cr:hover { outline: 1px dashed #2f6fed; outline-offset: 2px; }
+#tplPreview.dragging, #tplPreview.dragging * { cursor: ew-resize !important; user-select: none; }
 .tb-host { position: relative; display: flex; flex-direction: column; gap: 0; }
 .tb-host > textarea, .tb-host > input { width: 100%; }
 .adm-tb.toolbar { max-width: none; width: auto; margin: 0 0 6px; padding: 0; gap: 4px 6px; justify-content: flex-start; }

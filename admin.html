@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin · Ruang Tulis</title>
 <meta name="claude:search" content="Halaman admin aplikasi surat menyurat: mengatur pedoman format surat (huruf, spasi, margin), jenis surat dan isi bakunya, kop surat dengan logo, daftar pejabat penanda tangan, serta pola dan penghitung nomor surat otomatis. Ada pengelolaan pengguna, ekspor dan impor pengaturan.">
-<link rel="stylesheet" href="css/style.css?v=18">
-<link rel="stylesheet" href="css/admin.css?v=18">
+<link rel="stylesheet" href="css/style.css?v=19">
+<link rel="stylesheet" href="css/admin.css?v=19">
 </head>
 <body>
 <div class="app">
@@ -18,7 +18,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Workspace</a>
     <a class="nav-item active" href="admin.html">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Admin</a>
-    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 2.8</div>
+    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 2.9</div>
   </aside>
 
   <main class="main">
@@ -206,13 +206,27 @@
               </div>
             </fieldset>
             <fieldset class="lay-box">
-              <legend>Letak blok tanda tangan (cm, diukur dari margin kiri)</legend>
+              <legend>Letak blok kanan dan tanda tangan (cm, diukur dari margin kiri)</legend>
               <div class="lay-grid">
                 <label>Blok kanan mulai di<input type="number" name="sl_rightStart" min="0" max="18" step="any" title="Huruf depan Ditetapkan di, Pada Tanggal, pihak berwenang, dan penanda tangan kanan"></label>
                 <label>Penanda tangan kiri menjorok<input type="number" name="sl_leftIndent" min="0" max="10" step="any"></label>
                 <label>Tinggi ruang tanda tangan<input type="number" name="sl_gap" min="0.5" max="8" step="any"></label>
               </div>
+              <div class="nudge-row"><span>Geser blok kanan</span>
+                <button type="button" class="btn btn-sm" data-nudge="-1">← 1 cm</button><button type="button" class="btn btn-sm" data-nudge="-0.5">← 0,5</button>
+                <button type="button" class="btn btn-sm" data-nudge="0.5">0,5 →</button><button type="button" class="btn btn-sm" data-nudge="1">1 cm →</button>
+                <span class="hint-small">atau seret "Kepada Yth.", tanggal, atau tanda tangan kanan ke kiri/kanan di pratinjau</span></div>
+              <p class="rs-note" id="rsNote" hidden></p>
               <span class="hint-small">Blok kanan: huruf depan "Ditetapkan di", "Pada Tanggal", pihak berwenang, dan penanda tangan kanan (surat bersalam: juga "Kepada Yth." dan tanggal surat). H dan M selalu di ujung margin kanan; bila tanggalnya panjang, blok bergeser ke kiri secukupnya.</span>
+            </fieldset>
+            <fieldset class="lay-box">
+              <legend>Spasi isi surat <span class="hint-small">kosongkan = ikut Pedoman Format</span></legend>
+              <div class="lay-grid">
+                <label>Spasi baris (×)<input type="number" name="sx_line" min="0.8" max="4" step="0.05" placeholder="1,15"></label>
+                <label>Sebelum paragraf (pt)<input type="number" name="sx_before" min="0" max="72" step="any" placeholder="0"></label>
+                <label>Sesudah paragraf (pt)<input type="number" name="sx_after" min="0" max="72" step="any" placeholder="6"></label>
+              </div>
+              <span class="hint-small">Berlaku untuk isi surat dan lampiran jenis ini; sama dengan ikon spasi (A↕) pada toolbar Isi baku.</span>
             </fieldset>
             <div class="field" data-tl="surat salam"><label for="tKepada">Kepada bawaan</label><textarea id="tKepada" name="kepada" rows="3" spellcheck="false"></textarea></div>
             <div class="field">
@@ -534,11 +548,11 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/store.js?v=18"></script>
-<script src="js/formatter.js?v=18"></script>
-<script src="js/toolbar.js?v=18"></script>
-<script src="js/stylebar.js?v=18"></script>
-<script src="js/admin.js?v=18"></script>
+<script src="js/store.js?v=19"></script>
+<script src="js/formatter.js?v=19"></script>
+<script src="js/toolbar.js?v=19"></script>
+<script src="js/stylebar.js?v=19"></script>
+<script src="js/admin.js?v=19"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>
