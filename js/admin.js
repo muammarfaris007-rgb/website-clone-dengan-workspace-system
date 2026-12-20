@@ -58,7 +58,7 @@ Store.ready(() => {
   // ---------- Tab (berdasarkan #hash) ----------
   const TABS = ['format', 'templat', 'sampul', 'pejabat', 'nomor'].concat(Store.mode === 'server' ? ['pengguna', 'keamanan'] : ['keamanan']);
   const TAB_INFO = {
-    format: ['Pedoman Format', 'Huruf, spasi, kertas, dan margin. Pedoman berlabel Standar dipakai untuk surat baru.'],
+    format: ['Pedoman Format', 'Ukuran huruf, spasi, kertas, dan margin. Huruf surat selalu Tahoma (kop surat diatur sendiri). Pedoman berlabel Standar dipakai untuk surat baru.'],
     templat: ['Jenis Surat', 'Pilih jenis surat, lalu atur per bagian: Umum, Isi surat, Tanda tangan, Tata letak, Lampiran.'],
     sampul: ['Kop Surat', 'Nama instansi, alamat, logo, Bismillah, dan stempel yang tampil di kepala surat.'],
     pejabat: ['Penanda Tangan', 'Daftar pejabat penanda tangan beserta gambar tanda tangannya.'],
@@ -100,13 +100,14 @@ Store.ready(() => {
   }
   // ---------- Editor baris bergaya (kop dan pihak berwenang) ----------
   const FONT_OPTS = ['', ...Object.keys(Formatter.FONT_STACK)];
-  function rowsEditor(box, getRows, onChange) {
+  // jenis huruf per baris hanya untuk kop surat (opts.font); bagian lain memakai huruf baku Tahoma
+  function rowsEditor(box, getRows, onChange, opts = {}) {
     function draw() {
       const rows = getRows();
       box.innerHTML = rows.map((r, i) => `<div class="re-row" data-i="${i}">
           <input class="re-text" data-k="text" value="${escapeHtml(r.text)}" placeholder="Teks baris ${i + 1}" aria-label="Teks baris ${i + 1}">
           <div class="re-tools">
-            <select data-k="font" aria-label="Huruf">${FONT_OPTS.map(f => `<option value="${escapeHtml(f)}" ${f === (r.font || '') ? 'selected' : ''}>${f ? escapeHtml(f) : '(huruf surat)'}</option>`).join('')}</select>
+            ${opts.font ? `<select data-k="font" aria-label="Huruf">${FONT_OPTS.map(f => `<option value="${escapeHtml(f)}" ${f === (r.font || '') ? 'selected' : ''}>${f ? escapeHtml(f) : 'Tahoma (huruf surat)'}</option>`).join('')}</select>` : ''}
             <input type="number" data-k="size" min="6" max="40" step="0.5" value="${r.size}" title="Ukuran (pt)" aria-label="Ukuran huruf (pt)">
             <input type="color" data-k="color" value="${escapeHtml(r.color || '#000000')}" title="Warna huruf" aria-label="Warna huruf">
             <button type="button" class="re-tg ${r.bold ? 'on' : ''}" data-tg="bold" title="Tebal"><b>B</b></button>
@@ -148,7 +149,6 @@ Store.ready(() => {
   }
 
   // ---------- Pedoman format ----------
-  $('#aFont').innerHTML = Object.keys(Formatter.FONT_STACK).map(n => `<option>${escapeHtml(n)}</option>`).join('');
   const fForm = $('#formatForm');
 
   function currentFormat() { return S.formats.find(f => f.id === selFormat); }
@@ -472,7 +472,7 @@ Store.ready(() => {
   const iForm = $('#instForm');
   let kopEdit = null; // salinan kop yang sedang diubah (disimpan saat tombol Simpan)
   const KOP_FIELDS = ['alamat', 'kontak', 'kota', 'unit'];
-  const kopRowsEditor = rowsEditor($('#kopRows'), () => kopEdit.rows, () => renderCoverPreview());
+  const kopRowsEditor = rowsEditor($('#kopRows'), () => kopEdit.rows, () => renderCoverPreview(), { font: true });
   function loadInst() {
     kopEdit = JSON.parse(JSON.stringify(S.kop));
     KOP_FIELDS.forEach(k => { iForm.elements[k].value = kopEdit[k] || ''; });

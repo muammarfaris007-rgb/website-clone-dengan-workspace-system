@@ -213,7 +213,7 @@ const Store = (() => {
 
   // Format halaman bawaan surat dinas (A4, margin 2-2-2-3)
   const DEFAULT_FORMAT = {
-    font: 'Times New Roman', size: 12, line: 1.15, chapterSize: 14,
+    font: 'Tahoma', size: 12, line: 1.15, chapterSize: 14,
     top: 2, right: 2, bottom: 2, left: 3, indent: 0, gap: 6, align: 'justify', paper: 'A4',
   };
   // ukuran kertas (cm): lebar x tinggi
@@ -222,6 +222,7 @@ const Store = (() => {
   const pickFormat = f => {
     const o = Object.fromEntries(FORMAT_FIELDS.map(k => [k, f && f[k] != null ? f[k] : DEFAULT_FORMAT[k]]));
     if (!PAPERS[o.paper]) o.paper = 'A4';
+    o.font = 'Tahoma'; // huruf baku semua surat (kop surat diatur sendiri per baris)
     return o;
   };
 
@@ -279,12 +280,12 @@ const Store = (() => {
   const OLD_BUILTINS = ['undangan', 'permohonan', 'pemberitahuan', 'keterangan', 'tugas', 'pengumuman', 'beritaacara', 'kosong'];
   function defaultSettings(inst) {
     return {
-      version: SETTINGS_VERSION, signV: 2, nipV: 1, salamV: 1, posV: 1, r13V: 1,
+      version: SETTINGS_VERSION, signV: 2, nipV: 1, salamV: 1, posV: 1, r13V: 1, r14V: 1,
       formats: [
         { id: 'dinas', name: 'Surat Dinas', ...DEFAULT_FORMAT },
         { id: 'spasi1', name: 'Spasi 1', ...DEFAULT_FORMAT, line: 1 },
         { id: 'menjorok', name: 'Paragraf Menjorok', ...DEFAULT_FORMAT, indent: 1.25 },
-        { id: 'arial11', name: 'Arial 11', ...DEFAULT_FORMAT, font: 'Arial', size: 11, chapterSize: 13 },
+        { id: 'arial11', name: 'Ukuran 11', ...DEFAULT_FORMAT, size: 11, chapterSize: 13 },
       ],
       defaultFormatId: 'dinas', lockFormat: false,
       kop: defaultKop(inst),
@@ -356,6 +357,11 @@ const Store = (() => {
         if (t.key === 'undangan' && t.salam && t.salamGap === 1) t.salamGap = 5;
       });
       s.r13V = 1;
+    }
+    // putaran 14: semua huruf Tahoma (kecuali kop); pedoman bawaan "Arial 11" berganti nama
+    if (!(saved.r14V >= 1)) {
+      s.formats.forEach(f => { if (f.id === 'arial11' && f.name === 'Arial 11') f.name = 'Ukuran 11'; });
+      s.r14V = 1;
     }
     if (!s.templates.length) s.templates = base.templates;
     // jenis bawaan yang baru ditambahkan pada versi aplikasi berikutnya ikut muncul di pengaturan lama

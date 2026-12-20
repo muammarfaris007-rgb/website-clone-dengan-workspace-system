@@ -134,42 +134,86 @@ const Toolbar = (() => {
       replaceRange(start, end, text, lines.length === 1 ? start + text.length : start, start + text.length);
     }
 
-    // ---------- perataan paragraf ----------
+    // ---------- perataan: paragraf, judul bagian, dan sel tabel ----------
+    // Paragraf: tanda [tengah] di awal paragraf. Judul bagian: "## [tengah] Judul".
+    // Sel tabel: "| [tengah] isi |" (kursor di sel = sel itu; blok beberapa sel = semua sel yang terpilih;
+    // kursor di baris [tabel] = seluruh sel tabel).
+    const ALIGN_NAME = { kiri: 'Rata kiri', tengah: 'Rata tengah', rata: 'Rata kiri-kanan', kanan: 'Rata kanan' };
+    // posisi isi tiap sel pada satu baris tabel: [{ from, to }] (indeks kolom di baris itu)
+    function cellSpans(line) {
+      const pipes = [];
+      for (let i = 0; i < line.length; i++) if (line[i] === '|') pipes.push(i);
+      const spans = [];
+      const lead = line.trim().startsWith('|') ? 0 : -1;
+      const bounds = lead === 0 ? pipes : [-1, ...pipes];
+      for (let k = 0; k < bounds.length; k++) {
+        const from = bounds[k] + 1, to = k + 1 < bounds.length ? bounds[k + 1] : line.length;
+        if (k + 1 >= bounds.length && line.slice(from).trim() === '') break; // setelah | penutup
+        spans.push({ from, to });
+      }
+      return spans;
+    }
     function align(kind) {
-      const v = editor.value;
-      // cari awal paragraf dari posisi awal pilihan sampai akhir pilihan
-      let pos = lineBounds(editor.selectionStart)[0];
-      const stop = lineBounds(editor.selectionEnd)[1];
-      while (pos > 0) {                       // mundur ke awal paragraf
-        const [ps] = lineBounds(pos - 1);
-        if (v.slice(ps, pos - 1).trim() === '') break;
-        pos = ps;
+      const v = editor.value, lines = v.split('\n');
+      const kinds = Formatter.lineKinds(v);
+      const starts = []; let acc = 0;
+      lines.forEach(l => { starts.push(acc); acc += l.length + 1; });
+      const lineOf = pos => { let n = 0; while (n + 1 < starts.length && starts[n + 1] <= pos) n++; return n; };
+      const a = editor.selectionStart;
+      let b = editor.selectionEnd;
+      if (b > a && v[b - 1] === '\n') b--;
+      const la = lineOf(a), lb = lineOf(b);
+      const ops = new Map(); // "baris:kolom" -> { line, col, header }
+      const addOp = (line, col, def) => ops.set(line + ':' + col, { line, col, def });
+      const paraDef = defaultAlign() === 'justify' ? 'rata' : 'kiri';
+      const tableRows = n => { const rs = []; let i = n + 1; while (i < lines.length && kinds[i] === 'row') rs.push(i++); return rs; };
+      const isSep = l => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l);
+      const isHeader = n => n === 0 || kinds[n - 1] !== 'row';
+      const cellTarget = (n, spans, sp) => {
+        const line = lines[n];
+        const lead = (line.slice(sp.from, sp.to).match(/^\s*/) || [''])[0].length;
+        addOp(n, sp.from + lead, isHeader(n) ? 'tengah' : 'kiri');
+      };
+      for (let n = la; n <= lb; n++) {
+        const k = kinds[n];
+        if (k === 'p') {
+          let s0 = n; while (s0 > 0 && kinds[s0 - 1] === 'p') s0--;
+          addOp(s0, lines[s0].length - lines[s0].trimStart().length, paraDef);
+        } else if (k === 'h') {
+          addOp(n, (lines[n].match(/^\s*#{1,3}\s+/) || [''])[0].length, 'kiri');
+        } else if (k === 'tabletag') {
+          tableRows(n).filter(r => !isSep(lines[r])).forEach(r => cellSpans(lines[r]).forEach(sp => cellTarget(r, null, sp)));
+        } else if (k === 'row') {
+          if (isSep(lines[n])) continue;
+          const spans = cellSpans(lines[n]);
+          const ca = n === la ? a - starts[n] : 0, cb = n === lb ? b - starts[n] : lines[n].length;
+          let hit = spans.filter(sp => sp.to >= ca && sp.from <= cb && (ca === cb || (sp.to > ca && sp.from < cb)));
+          if (!hit.length && spans.length) hit = [ca <= spans[0].from ? spans[0] : spans[spans.length - 1]];
+          hit.forEach(sp => cellTarget(n, spans, sp));
+        }
       }
-      const starts = [];
-      let p = pos, prevBlank = true;
-      while (p <= stop && p <= v.length) {
-        const [ls, le] = lineBounds(p);
-        const line = v.slice(ls, le);
-        if (line.trim() && prevBlank && !BLOCK_LINE.test(line.replace(ALIGN_TAG, ''))) starts.push(ls);
-        prevBlank = !line.trim() || BLOCK_LINE.test(line);
-        if (le >= v.length) break;
-        p = le + 1;
-      }
-      if (!starts.length) return toast('Letakkan kursor di paragraf biasa untuk mengatur perataan');
-      const tag = kind === 'rata' && defaultAlign() === 'justify' ? '' : kind === 'kiri' && defaultAlign() === 'left' ? '' : `[${kind}] `;
-      // ubah dari belakang agar posisi tidak bergeser
-      const caret = editor.selectionStart;
-      let shift = 0;
-      for (const ls of starts.slice().reverse()) {
-        const le = lineBounds(ls)[1];
-        const line = editor.value.slice(ls, le);
-        const m = line.match(ALIGN_TAG);
+      if (!ops.size) return toast('Letakkan kursor di paragraf, judul bagian (##), atau sel tabel. Rincian dan daftar mengikuti tata letak surat.');
+      // ubah dari belakang supaya posisi di depannya tidak bergeser
+      const list = [...ops.values()].sort((x, y) => x.line - y.line || x.col - y.col);
+      const first = list[0].line, last = list[list.length - 1].line;
+      const out = lines.slice(first, last + 1);
+      let caret = a, caretEnd = editor.selectionEnd;
+      list.slice().reverse().forEach(op => {
+        const i = op.line - first, line = out[i];
+        const m = line.slice(op.col).match(ALIGN_TAG);
         const oldLen = m ? m[0].length : 0;
-        replaceRange(ls, ls + oldLen, tag);
-        if (ls <= caret) shift += tag.length - oldLen;
-      }
-      editor.setSelectionRange(caret + shift, caret + shift);
-      toast({ kiri: 'Rata kiri', tengah: 'Rata tengah', rata: 'Rata kiri-kanan', kanan: 'Rata kanan' }[kind]);
+        const tag = kind === op.def ? '' : `[${kind}] `;
+        out[i] = line.slice(0, op.col) + tag + line.slice(op.col + oldLen);
+        const abs = starts[op.line] + op.col, d = tag.length - oldLen;
+        if (abs < caret) caret = Math.max(abs, caret + d);
+        if (abs < caretEnd) caretEnd = Math.max(abs, caretEnd + d);
+      });
+      const from = starts[first], to = starts[last] + lines[last].length;
+      const text = out.join('\n');
+      if (text === v.slice(from, to)) return toast(ALIGN_NAME[kind]);
+      replaceRange(from, to, text, caret, Math.max(caret, caretEnd));
+      const cells = list.filter(op => kinds[op.line] === 'row').length;
+      toast(cells ? `${ALIGN_NAME[kind]} · ${cells} sel tabel` : ALIGN_NAME[kind]);
     }
 
     // ---------- popover: tabel, gambar, rumus ----------
@@ -429,13 +473,30 @@ const Toolbar = (() => {
     editor.addEventListener('paste', e => {
       const file = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/'));
       if (file) { e.preventDefault(); addImage(file, ''); return; }
-      // tabel yang disalin dari Word/Excel (sel dipisah tab) ditempel sebagai [tabel]
-      const txt = (e.clipboardData?.getData('text/plain') || '').replace(/\r/g, '').replace(/\n+$/, '');
-      const rows = txt.split('\n');
-      if (!txt.includes('\t') || !rows.every(r => r.includes('\t'))) return;
-      e.preventDefault();
-      insertBlock('[tabel]\n' + rows.map(r => '| ' + r.split('\t').map(c => c.trim().replace(/\|/g, '/')).join(' | ') + ' |').join('\n'));
-      toast('Tabel dari Word/Excel ditempel sebagai tabel');
+      // Tabel sungguhan dari Word/Excel (ada <table> di clipboard) ditempel sebagai [tabel].
+      // Teks biasa yang memakai tab (mis. "Menetapkan<tab>:<tab>1.") ditempel dengan spasi, bukan tabel.
+      const cd = e.clipboardData;
+      const txt = (cd?.getData('text/plain') || '').replace(/\r/g, '');
+      const html = cd?.getData('text/html') || '';
+      if (/<table[\s>]/i.test(html)) {
+        const dom = new DOMParser().parseFromString(html, 'text/html');
+        const tables = dom.querySelectorAll('table');
+        const outside = [...dom.body.childNodes].map(nd => nd.nodeType === 3 ? nd.textContent : nd.nodeType === 1 && !(nd.matches('table') || nd.querySelector('table')) ? nd.textContent : '').join('').trim();
+        if (tables.length === 1 && !outside) {
+          const rows = [...tables[0].rows].map(tr => [...tr.cells].map(td => td.textContent.replace(/\s+/g, ' ').trim().replace(/\|/g, '/')))
+            .filter(r => r.some(Boolean));
+          if (rows.length) {
+            e.preventDefault();
+            insertBlock('[tabel]\n' + rows.map(r => '| ' + r.join(' | ') + ' |').join('\n'));
+            toast('Tabel dari Word/Excel ditempel sebagai tabel');
+            return;
+          }
+        }
+      }
+      if (txt.includes('\t')) {
+        e.preventDefault();
+        insertText(txt.replace(/[ \t]*\t[ \t]*/g, ' '));
+      }
     });
     editor.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items || [])].some(i => i.type.startsWith('image/'))) e.preventDefault(); });
     editor.addEventListener('drop', e => {

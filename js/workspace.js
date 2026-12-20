@@ -469,7 +469,6 @@ Store.ready(() => {
   // ---------- Pengaturan format ----------
   const fmtForm = $('#fmtForm');
   let fmtBefore = null;
-  $('#fFont').innerHTML = Object.keys(Formatter.FONT_STACK).map(n => `<option>${escapeHtml(n)}</option>`).join('');
 
   function fillFmt(f) { Formatter.fillForm(fmtForm, f); Formatter.sample($('#fmtSample'), f); }
   function readFmt() { return Formatter.readForm(fmtForm, Store.formatOf(doc)); }

@@ -80,8 +80,11 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
 - **Lampiran baku**: format halaman lampiran diatur admin per jenis surat (Admin → Jenis Surat → Lampiran).
   Di workspace hanya bagian bertanda `....` yang diisi, lewat tombol **Isi lampiran** di atas kotak tulis (angka merah =
   bagian yang belum diisi) atau dengan mengeklik bagian berwarna kuning di pratinjau. Bagian yang dikosongkan tetap
-  dicetak titik-titik. Kepala lampiran satu baris, rata kiri-kanan dan tebal:
+  dicetak titik-titik. Kepala lampiran satu baris, rata kiri-kanan dan tebal, ditulis Kapital Tiap Kata
+  (singkatan seperti `(MOT)`, `(LK II)`, `HMI` tetap huruf besar):
   `Lampiran : {judul naskah} Nomor: {nomor surat} Tentang {Tentang}`.
+- **Huruf**: seluruh surat memakai **Tahoma**. Hanya baris nama instansi di kop surat yang hurufnya bisa dipilih
+  (Admin → Kop Surat).
 - **Workspace** (`workspace.html`):
   - Hanya kotak tulis dan pratinjau. Tombol **Data Surat** (Ctrl+Shift+D) membuka isian yang berbeda tiap surat:
     nomor, kode instansi, tempat, tanggal, perihal, Kepada Yth., judul naskah, dan daftar periksa sebelum cetak.
@@ -90,9 +93,12 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
     dan dipasang ulang setiap kali surat dibuka, jadi selalu mengikuti pengaturan admin terbaru.
   - Tombol **Ambil nomor**: nomor urut berikutnya sesuai pola admin, misalnya `007/B/UND/VII/1448` (SK: `007/SK/A/VII/1448`)
     (`A` internal, `B` eksternal, `VII` = bulan Hijriah Rajab, `1448` = tahun Hijriah).
-  - **Ikon huruf, warna, ukuran, dan spasi** (spasi baris, sebelum dan sesudah paragraf) di toolbar isi surat
+  - **Ikon warna, ukuran, dan spasi** (spasi baris, sebelum dan sesudah paragraf) di toolbar isi surat
     dan di jendela Data Surat (untuk kelengkapan surat). Blok teks dulu untuk mengubah teks terpilih saja
-    (hasilnya `[gaya huruf=Arial; ukuran=14; warna=#c00000]teks[/gaya]`).
+    (hasilnya `[gaya ukuran=14; warna=#c00000]teks[/gaya]`).
+  - **Tombol perataan** (kiri, tengah, kiri-kanan) berlaku untuk paragraf, judul bagian, dan **sel tabel**:
+    kursor di satu sel = sel itu; blok beberapa sel = semua sel terpilih; kursor di baris `[tabel]` = seluruh tabel.
+    Rincian (`Nama : ...`) dan konsideran SK mengikuti tata letak surat, jadi tidak diubah tombol ini.
   - **Bingkai tabel/gambar** ala Word: semua garis, garis luar, garis dalam, atas & bawah, tanpa garis;
     jenis garis tipis, tebal, ganda, putus-putus.
   - **Lebar kolom tabel**: arahkan kursor ke garis batas kolom di pratinjau (kursor ↔) lalu seret.
@@ -111,19 +117,19 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
   kembali aktif dan tiap 15 detik): kelengkapan surat, tata letak, Pedoman Format standar, serta isi baku, Kepada
   bawaan selama penulis belum mengubahnya, dan lampiran baku (selalu mengikuti admin). Format surat yang diubah sendiri lewat tombol *Format*
   tetap dipakai; *Kembalikan ke pedoman* membuatnya mengikuti admin lagi.
-- **Pengaturan Format** (tombol *Format*): ukuran kertas (A4 21 × 29,7 cm, F4 21 × 33 cm, atau Legal 22 × 36 cm), huruf, ukuran, spasi, perataan, jorok, dan margin per surat. Ukuran kertas ikut ke pratinjau, PDF, dan Word.
+- **Pengaturan Format** (tombol *Format*): ukuran kertas (A4 21 × 29,7 cm, F4 21 × 33 cm, atau Legal 22 × 36 cm), ukuran huruf, spasi, perataan, jorok, dan margin per surat. Ukuran kertas ikut ke pratinjau, PDF, dan Word.
 
 ## Admin
 
 Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun berperan admin yang bisa masuk
 (tanpa server: PIN awal `admin`).
 
-- **Pedoman Format**: pedoman huruf/spasi/margin, pilih satu sebagai *Standar*, dan **kunci format**.
+- **Pedoman Format**: pedoman ukuran huruf/spasi/margin (huruf selalu Tahoma), pilih satu sebagai *Standar*, dan **kunci format**.
 - **Jenis Surat**: pilih kartu jenis surat, lalu atur lewat lima bagian: **Umum** (nama, kode nomor, keterangan,
   bentuk, kop, sifat, kode instansi), **Isi surat** (judul/Tentang, perihal, Kepada, salam, isi baku, tembusan),
   **Tanda tangan** (jumlah, pejabat, letak jabatan, gambar tanda tangan/stempel, pihak berwenang), **Tata letak**
   (blok kanan, spasi isi, jarak naskah), dan **Lampiran**. Saat Simpan, kolom wajib yang kosong langsung dibukakan
-  bagiannya. Judul naskah dan *Tentang* (pokok keputusan) diatur per baris: huruf, ukuran, warna. Ada pratinjau langsung.
+  bagiannya. Judul naskah dan *Tentang* (pokok keputusan) diatur per baris: ukuran, warna, tebal/miring. Ada pratinjau langsung.
   - **Jarak antarbagian naskah** (pt, khusus naskah berjudul). Bawaan: Bismillah 6 pt dari garis kop, judul 6 pt dari
     Bismillah, nomor 6 pt dari judul, TENTANG 8 pt dari nomor, garis 6 pt dari Tentang, isi surat 6 pt dari garis.
   - **Letak blok kanan dan tanda tangan** (cm): posisi blok kanan (Kepada Yth. pada surat bersalam, tanggal, pihak
@@ -191,9 +197,10 @@ Semua markup bisa diketik sendiri atau dibuat lewat **toolbar** di atas editor
 | `x^2^` / `H~2~O` | pangkat / indeks |
 | `> kutipan` | kutipan menjorok |
 | `[tengah]` / `[kiri]` / `[rata]` / `[kanan]` di awal paragraf | perataan paragraf |
+| `## [tengah] Judul` / `\| [tengah] isi \|` | perataan judul bagian / sel tabel |
 | `[gambar: keterangan \| id]` | gambar (dibuat lewat tombol gambar / tempel / seret) |
 | `[tabel]` diikuti baris `\| a \| b \|` | tabel, baris pertama jadi judul kolom (baris `\|` tanpa `[tabel]` juga jadi tabel) |
-| tempel tabel dari Word/Excel | otomatis jadi `[tabel]` |
+| tempel tabel dari Word/Excel | otomatis jadi `[tabel]`. Teks biasa yang memakai tab (mis. `Menetapkan⇥:⇥1.`) ditempel dengan spasi, bukan tabel |
 | `[tabel: judul \| bingkai: luar \| garis: tebal \| lebar: 10,45,45]` | tabel dengan bingkai dan lebar kolom (%) |
 | `[gambar: ket \| id \| bingkai: ganda]` | gambar berbingkai |
 | `Menimbang : a. ...` lalu baris `b. ...` | konsideran dengan butir sejajar |

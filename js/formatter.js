@@ -77,7 +77,7 @@ const Formatter = (() => {
     String(o || '').split(';').forEach(p => {
       const m = p.match(/^\s*(huruf|ukuran|warna)\s*=\s*(.+?)\s*$/i); if (!m) return;
       const k = m[1].toLowerCase(), v = m[2].replace(/&amp;/g, '&');
-      if (k === 'huruf' && FONT_STACK[v]) r.font = v;
+      // jenis huruf tidak lagi diatur di isi surat (selalu huruf baku); tanda huruf=... lama diabaikan
       if (k === 'ukuran' && Number(v) >= 6 && Number(v) <= 72) r.size = Number(v);
       if (k === 'warna' && /^#[0-9a-f]{6}$/i.test(v)) r.color = v;
     });
@@ -85,7 +85,6 @@ const Formatter = (() => {
   }
   function spanStyle(o) {
     const g = gayaOpts(o), st = [];
-    if (g.font) st.push(`font-family:${FONT_STACK[g.font].replace(/"/g, "'")}`);
     if (g.size) st.push(`font-size:${g.size}pt`);
     if (g.color) st.push(`color:${g.color}`);
     return st.join(';');
@@ -94,7 +93,6 @@ const Formatter = (() => {
   function scopeStyle(g, isi) {
     if (!g) return '';
     const st = [];
-    if (FONT_STACK[g.font]) st.push(`font-family:${FONT_STACK[g.font].replace(/"/g, "'")}`);
     if (Number(g.size) >= 6 && Number(g.size) <= 72) st.push(`font-size:${Number(g.size)}pt`);
     if (/^#[0-9a-f]{6}$/i.test(g.color || '') && g.color.toLowerCase() !== '#000000') st.push(`color:${g.color}`);
     if (Number(g.line) >= 0.8 && Number(g.line) <= 4) st.push(`line-height:${Number(g.line)}`);
@@ -112,9 +110,10 @@ const Formatter = (() => {
 
   // ---------- Baris bergaya (kop, pihak berwenang): huruf, ukuran, warna per baris ----------
   const COLOR_OK = /^#[0-9a-f]{6}$/i;
-  function rowStyle(r) {
+  // jenis huruf per baris hanya untuk kop surat; bagian lain memakai huruf baku (BODY_FONT)
+  function rowStyle(r, kop) {
     const st = [];
-    if (r.font && FONT_STACK[r.font]) st.push(`font-family:${FONT_STACK[r.font].replace(/"/g, "'")}`);
+    if (kop && r.font && FONT_STACK[r.font]) st.push(`font-family:${FONT_STACK[r.font].replace(/"/g, "'")}`);
     if (Number(r.size) > 0) st.push(`font-size:${Math.min(40, Number(r.size))}pt`);
     if (COLOR_OK.test(r.color || '') && r.color.toLowerCase() !== '#000000') st.push(`color:${r.color}`);
     st.push(`font-weight:${r.bold === false ? 'normal' : 'bold'}`);
@@ -122,8 +121,8 @@ const Formatter = (() => {
     st.push(`text-decoration:${r.underline ? 'underline' : 'none'}`);
     return st.join(';');
   }
-  const rowsHtml = (rows, cls) => (rows || []).filter(r => r && String(r.text || '').trim())
-    .map(r => `<p class="${cls}" style="${rowStyle(r)}">${escapeHtml(r.text)}</p>`).join('');
+  const rowsHtml = (rows, cls, kop) => (rows || []).filter(r => r && String(r.text || '').trim())
+    .map(r => `<p class="${cls}" style="${rowStyle(r, kop)}">${escapeHtml(r.text)}</p>`).join('');
   // pengaturan kop versi lama (teks per baris) -> baris bergaya
   function kopRows(k) {
     if (Array.isArray(k.rows)) return k.rows;
@@ -160,9 +159,10 @@ const Formatter = (() => {
   }
 
   // Isi surat: paragraf, daftar, rincian sejajar (termasuk konsideran a., b.), tabel, gambar, kutipan
-  // baris tabel: diawali | atau berisi tab (hasil tempel dari Word/Excel)
-  const isRow = raw => raw.trim().startsWith('|') || /\S\t|\t\S/.test(raw);
-  const rowCells = raw => raw.trim().startsWith('|') ? raw.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim()) : raw.replace(/^\s+$/, '').split('\t').map(c => c.trim());
+  // baris tabel: diawali tanda |. Tab di baris biasa (mis. tempelan dari Word) dibaca sebagai spasi, bukan tabel.
+  const isRow = raw => raw.trim().startsWith('|');
+  const rowCells = raw => raw.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+  const ALIGN_CSS = { kiri: 'left', tengah: 'center', rata: 'justify', kanan: 'right' };
   function renderBody(body, images = {}, opts = {}) {
     const out = [];
     const src = String(body || '').replace(/\r/g, '').split('\n');
@@ -197,7 +197,7 @@ const Formatter = (() => {
     const flush = () => { flushPara(); flushList(); flushDetail(); };
 
     for (let i = 0; i < src.length; i++) {
-      const line = src[i].trim();
+      const line = src[i].replace(/\t+/g, ' ').trim();
       let m;
       if (!line) { flush(); continue; }
       const last = detail[detail.length - 1];
@@ -207,7 +207,8 @@ const Formatter = (() => {
         last.items.push({ m: line.slice(0, line.indexOf(m[2])).trim(), t: m[2] });
       } else if ((m = line.match(/^#{1,3}\s+(.+)/))) {
         flush();
-        out.push(`<p class="f-h2">${inline(m[1])}</p>`);
+        const am = m[1].match(ALIGN_TAG);
+        out.push(`<p class="f-h2${am ? ' ' + ALIGN_CLASS[am[1].toLowerCase()] : ''}">${inline(am ? m[1].slice(am[0].length) : m[1])}</p>`);
       } else if ((m = line.match(/^\[gambar\s*:?\s*([^\]]*)\]/i))) {
         flush();
         const parts = m[1].split('|').map(x => x.trim());
@@ -244,7 +245,11 @@ const Formatter = (() => {
         t += `<table class="f-table" data-line="${tagLine}" data-cols="${C}">${cols}`;
         rows.forEach((r, ri) => {
           const tag = ri === 0 ? 'th' : 'td';
-          t += '<tr>' + r.map((c, ci) => `<${tag} style="${cellBorder(mode, o.garis, ri, ci, rows.length, r.length)}">${inline(c)}</${tag}>`).join('') + '</tr>';
+          // perataan per sel: | [tengah] isi |
+          t += '<tr>' + r.map((c, ci) => {
+            const am = c.match(ALIGN_TAG);
+            return `<${tag} style="${cellBorder(mode, o.garis, ri, ci, rows.length, r.length)}${am ? ';text-align:' + ALIGN_CSS[am[1].toLowerCase()] : ''}">${inline(am ? c.slice(am[0].length) : c)}</${tag}>`;
+          }).join('') + '</tr>';
         });
         if (!rows.length) t += '<tr><td>(isi tabel dengan baris diawali tanda | )</td></tr>';
         out.push(t + '</table>');
@@ -288,6 +293,30 @@ const Formatter = (() => {
     return html.join('\n');
   }
 
+  // Jenis tiap baris isi, sama seperti cara renderBody membacanya: p (paragraf), h (judul bagian), detail, list,
+  // quote, img, tabletag, row (baris tabel), blank. Dipakai toolbar untuk menentukan apa yang diratakan.
+  function lineKinds(body) {
+    const kinds = [];
+    let items = false;
+    String(body || '').replace(/\r/g, '').split('\n').forEach(raw => {
+      const line = raw.replace(/\t+/g, ' ').trim();
+      let k, m;
+      if (!line) k = 'blank';
+      else if (items && MARKER.test(line)) k = 'detail';
+      else if (/^#{1,3}\s+\S/.test(line)) k = 'h';
+      else if (/^\[gambar/i.test(line)) k = 'img';
+      else if (/^>/.test(line)) k = 'quote';
+      else if (/^\[tabel/i.test(line)) k = 'tabletag';
+      else if (line.startsWith('|')) k = 'row';
+      else if (/^[-*•]\s+\S/.test(line) || /^\d+[.)]\s+\S/.test(line)) k = 'list';
+      else if ((m = detailMatch(line)) && m[1].trim().split(/\s+/).length <= 4) { k = 'detail'; items = MARKER.test(m[2] || ''); }
+      else k = 'p';
+      if (k !== 'detail') items = false;
+      kinds.push(k);
+    });
+    return kinds;
+  }
+
   // ---------- Kop surat: baris bergaya + logo kiri/kanan yang bisa digeser dan diubah ukurannya ----------
   const LOGO_OK = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/;
   const WRAP = ['inline', 'square', 'tight', 'through', 'topBottom', 'behind', 'front'];
@@ -329,7 +358,7 @@ const Formatter = (() => {
     const rows = kopRows(k);
     const L = logoOf(k, 'left'), R = logoOf(k, 'right');
     if (!rows.some(r => String(r.text || '').trim()) && !L && !R) return '';
-    const text = rowsHtml(rows, 'l-kop-l')
+    const text = rowsHtml(rows, 'l-kop-l', true)
       + lines(k.alamat).concat(lines(k.kontak)).map(l => `<p class="l-kop-addr">${inline(l)}</p>`).join('');
     const logos = [[L, 'left'], [R, 'right']].filter(x => x[0]);
     if (word) {
@@ -397,7 +426,7 @@ const Formatter = (() => {
     const d = parseDate(doc.tanggal);
     if (!f || !d) return { rs, place: full, mode: 'inline', start: rs };
     const kel = (doc.style || {}).kel || {};
-    const font = FONT_STACK[kel.font] ? kel.font : f.font, size = Number(kel.size) >= 6 ? Number(kel.size) : f.size;
+    const font = BODY_FONT, size = Number(kel.size) >= 6 ? Number(kel.size) : f.size;
     const N = S.numbering || {}, h = N.showHijri === false ? null : hijri(doc.tanggal, N.hijriOffset);
     const w = t => textCm(t, font, size);
     const pt = v => v * 0.03528;
@@ -484,12 +513,29 @@ const Formatter = (() => {
   // Halaman lampiran: kepala satu baris (Lampiran : judul, nomor, tentang) rata kiri-kanan, lalu isi lampiran
   function lampHeadText(doc, plain, no) {
     const judul = doc.layout === 'naskah' ? lines(doc.judul || doc.typeLabel).join(' ') : (doc.typeLabel || 'Surat');
-    const per = doc.perihal ? inline(lines(doc.perihal).join(' ')) : ph(doc.useTentang ? 'Tentang' : 'Perihal', plain);
-    const val = { judul: escapeHtml(judul), nomor: no, tentang: per, perihal: per, tanggal: escapeHtml(tanggal(doc.tanggal)) || ph('Tanggal', plain), jenis: escapeHtml(doc.typeLabel || 'Surat') };
+    const per = doc.perihal ? inline(titleCase(lines(doc.perihal).join(' '))) : ph(doc.useTentang ? 'Tentang' : 'Perihal', plain);
+    const val = { judul: escapeHtml(titleCase(judul)), nomor: no, tentang: per, perihal: per, tanggal: escapeHtml(tanggal(doc.tanggal)) || ph('Tanggal', plain), jenis: escapeHtml(titleCase(doc.typeLabel || 'Surat')) };
     const keys = Object.keys(val);
     let t = lampHeadPattern(doc);
     keys.forEach((k, i) => { t = t.split(`{${k}}`).join(`\u0003${i}\u0003`); });
     return inline(t).replace(/\u0003(\d+)\u0003/g, (m, i) => val[keys[i]]);
+  }
+  // Kapital Tiap Kata untuk kepala lampiran: "SURAT KEPUTUSAN PENGURUS" -> "Surat Keputusan Pengurus".
+  // Singkatan tetap huruf besar: angka Romawi (II), isi kurung (MOT), (LK II), dan kata 2-3 huruf yang bukan kata umum (HMI).
+  const KATA_UMUM = new Set(('DAN DI KE YA ITU INI TIM ADA SAH BAB NO DUA IBU KAB KEC KEL JL GG AIR API JAM LAB ' +
+    'BIS BUS GAS OF THE AND FOR TO IN ON AT BY AN A').split(' '));
+  function titleCase(text) {
+    const src = String(text || ''), mixed = /[a-z]/.test(src.replace(/\*\*|__/g, ''));
+    let depth = 0;
+    return src.replace(/[()]|[A-Za-zÀ-ÖØ-öø-ÿ']+/g, w => {
+      if (w === '(') { depth++; return w; }
+      if (w === ')') { depth = Math.max(0, depth - 1); return w; }
+      const up = w === w.toUpperCase();
+      if (up && (/^[IVX]+$/.test(w) || depth > 0)) return w;
+      if (mixed) return w.charAt(0).toUpperCase() + w.slice(1);
+      if (w.length <= 3 && !KATA_UMUM.has(w)) return w;
+      return w.charAt(0) + w.slice(1).toLowerCase();
+    });
   }
   function lampiranPage(doc, S, plain, tpl, ka, is, no, kopHtml) {
     const left = numOr(doc.lampiranKiri, 0);
@@ -524,16 +570,16 @@ const Formatter = (() => {
         let label;
         if (row) {
           const before = raw.slice(0, off);
-          col = before.trim().startsWith('|') || raw.trim().startsWith('|') ? (before.match(/\|/g) || []).length - 1 : (before.match(/\t/g) || []).length;
+          col = (before.match(/\|/g) || []).length - 1;
           const head = header && header !== cells ? header[col] : '';
           const first = cells[0] && !/\.{3,}|…/.test(cells[0]) ? cells[0] : String(rowNo || 1);
           label = header === cells ? `Judul kolom ${col + 1}` : `${head || 'Kolom ' + (col + 1)} · baris ${first}`;
         } else if (dm) label = dm[1].trim();
         else label = (raw.slice(Math.max(0, off - 40), off).trim() + ' [....] ' + raw.slice(off + m0.length, off + m0.length + 25).trim()).trim();
-        labels.push(label.replace(/\*\*|__|\[\/?gaya[^\]]*\]/g, ''));
+        labels.push(label.replace(/\*\*|__|\[\/?gaya[^\]]*\]|\[(kiri|tengah|rata|kanan)\]\s*/gi, ''));
         pos = off;
         const v = String(fills[i] == null ? '' : fills[i]).replace(/[\r\n]+/g, ' ').trim();
-        const val = v ? (row ? v.replace(/\|/g, '/').replace(/\t/g, ' ') : v) : m0;
+        const val = v ? (row ? v.replace(/\|/g, '/') : v) : m0;
         return mark ? `\u0001${i}${v ? 'f' : ''}\u0002${val}\u0004` : val;
       });
       out.push(line);
@@ -562,7 +608,7 @@ const Formatter = (() => {
   function detailKeyW(body, doc) {
     if (typeof Store === 'undefined' || !Store.formatOf || typeof document === 'undefined') return 0;
     const f = Store.formatOf(doc), isi = (doc.style || {}).isi || {};
-    const font = FONT_STACK[isi.font] ? isi.font : f.font, size = Number(isi.size) >= 6 ? Number(isi.size) : f.size;
+    const font = BODY_FONT, size = Number(isi.size) >= 6 ? Number(isi.size) : f.size;
     let w = 0;
     String(body || '').split('\n').forEach(l => {
       const m = detailMatch(l.trim());
@@ -720,13 +766,15 @@ const Formatter = (() => {
     'Old English Text MT': '"Old English Text MT", "UnifrakturMaguntia", serif',
   };
 
+  // huruf baku seluruh surat (kecuali kop surat, yang hurufnya diatur per baris oleh admin)
+  const BODY_FONT = 'Tahoma';
   const PAPER_DEF = { A4: { w: 21, h: 29.7 }, F4: { w: 21, h: 33 }, Legal: { w: 22, h: 36 } };
   const paperOf = f => (typeof Store !== 'undefined' && Store.PAPERS && Store.PAPERS[f.paper]) || PAPER_DEF[f.paper] || PAPER_DEF.A4;
   function cssVars(f) {
     const pp = paperOf(f);
     return {
       '--f-pw': pp.w + 'cm', '--f-ph': pp.h + 'cm',
-      '--f-font': FONT_STACK[f.font] || `"${f.font}", serif`,
+      '--f-font': FONT_STACK[BODY_FONT],
       '--f-size': f.size + 'pt', '--f-line': f.line, '--f-chsize': f.chapterSize + 'pt',
       '--f-mt': f.top + 'cm', '--f-mr': f.right + 'cm', '--f-mb': f.bottom + 'cm', '--f-ml': f.left + 'cm',
       '--f-indent': f.indent + 'cm', '--f-gap': f.gap + 'pt', '--f-align': f.align,
@@ -741,7 +789,7 @@ const Formatter = (() => {
 
   // CSS untuk berkas Word
   function wordCss(f) {
-    const font = FONT_STACK[f.font] || `"${f.font}", serif`;
+    const font = FONT_STACK[BODY_FONT];
     const lh = Math.round(f.line * 100) + '%';
     return `
       @page Section1 { size: 21cm 29.7cm; margin: ${f.top}cm ${f.right}cm ${f.bottom}cm ${f.left}cm; }
@@ -806,13 +854,13 @@ const Formatter = (() => {
   }
   const num = v => String(v).replace('.', ',');
   function describe(f) {
-    return `${f.paper && f.paper !== 'A4' ? f.paper + ' · ' : ''}${f.font} ${num(f.size)} pt · spasi ${num(f.line)} · margin ${num(f.top)}-${num(f.right)}-${num(f.bottom)}-${num(f.left)} cm`;
+    return `${f.paper && f.paper !== 'A4' ? f.paper + ' · ' : ''}${BODY_FONT} ${num(f.size)} pt · spasi ${num(f.line)} · margin ${num(f.top)}-${num(f.right)}-${num(f.bottom)}-${num(f.left)} cm`;
   }
   function sample(el, f) {
-    el.style.cssText = `font-family:${FONT_STACK[f.font]};font-size:${f.size}pt;line-height:${f.line}`;
+    el.style.cssText = `font-family:${FONT_STACK[BODY_FONT]};font-size:${f.size}pt;line-height:${f.line}`;
     el.innerHTML = `<b style="font-size:${f.chapterSize}pt;text-decoration:underline">SURAT KETERANGAN</b>
       <p style="margin:6px 0 0;text-align:${f.align};text-indent:${f.indent}cm">Contoh paragraf: ${escapeHtml(describe(f))} (atas-kanan-bawah-kiri).</p>`;
   }
 
-  return { render, renderBody, plainText, lampSlots, lampHeadPattern, SPACING_DEF, SIGN_DEF, MARK_DEF, markOf, layoutOf, kop, kopRows, rowStyle, gayaOpts, scopeStyle, WRAP, tanggal, tanggalH, hijri, hariTanggal, todayIso, nomor, ROMAN, BULAN, BULAN_H, BINGKAI, FONT_STACK, cssVars, paperOf, printCss, wordCss, fillForm, readForm, describe, sample };
+  return { render, renderBody, lineKinds, titleCase, BODY_FONT, plainText, lampSlots, lampHeadPattern, SPACING_DEF, SIGN_DEF, MARK_DEF, markOf, layoutOf, kop, kopRows, rowStyle, gayaOpts, scopeStyle, WRAP, tanggal, tanggalH, hijri, hariTanggal, todayIso, nomor, ROMAN, BULAN, BULAN_H, BINGKAI, FONT_STACK, cssVars, paperOf, printCss, wordCss, fillForm, readForm, describe, sample };
 })();

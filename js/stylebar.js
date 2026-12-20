@@ -1,8 +1,8 @@
-// Tombol ikon gaya teks: huruf, warna huruf, ukuran huruf, spasi baris dan paragraf.
+// Tombol ikon gaya teks: warna huruf, ukuran huruf, spasi baris dan paragraf.
+// Jenis huruf tidak diatur di sini: semua surat memakai Tahoma (kecuali kop surat).
 // Dipakai di toolbar isi surat (bisa untuk teks terpilih) dan di panel Kelengkapan Surat.
 const StyleBar = (() => {
   const ICON = {
-    font: '<path d="M4 19 9.5 5h1L16 19M6.3 14h7.4"/><path d="M17 19v-6.5a2.5 2.5 0 0 1 5 0V19M17 15.5h5" opacity=".7"/>',
     color: '<path d="M6 16 11.5 3h1L18 16M8 11.5h8"/><rect x="3" y="18.5" width="18" height="3" rx="1" fill="var(--sb-color, #c00000)" stroke="none"/>',
     size: '<path d="M3 19 8 6h1l5 13M4.8 14.5h7.4"/><path d="M17 8l2.5-3L22 8M17 16l2.5 3 2.5-3" />',
     spacing: '<path d="M10 6h11M10 10h11M10 14h11M10 18h11"/><path d="M3.5 8 5.5 5.5 7.5 8M3.5 16l2 2.5 2-2.5M5.5 6v12"/>',
@@ -51,7 +51,6 @@ const StyleBar = (() => {
       if (m) { opts = Formatter.gayaOpts(m[1]); text = m[2]; }
       Object.entries(patch).forEach(([k, val]) => { if (val === '' || val == null) delete opts[k]; else opts[k] = val; });
       const parts = [];
-      if (opts.font) parts.push(`huruf=${opts.font}`);
       if (opts.size) parts.push(`ukuran=${opts.size}`);
       if (opts.color) parts.push(`warna=${opts.color}`);
       const out = parts.length ? `[gaya ${parts.join('; ')}]${text}[/gaya]` : text;
@@ -78,11 +77,6 @@ const StyleBar = (() => {
     }
     function body(kind) {
       const c = current(kind);
-      if (kind === 'font') {
-        const fonts = Object.keys(Formatter.FONT_STACK);
-        return `<div class="sb-list">${['', ...fonts].map(f => `<button type="button" class="sb-opt${(c.font || '') === f ? ' on' : ''}" data-set="font" data-v="${escapeHtml(f)}"
-          ${f ? `style="font-family:${escapeHtml(Formatter.FONT_STACK[f])}"` : ''}>${f ? escapeHtml(f) : 'Ikuti format surat'}</button>`).join('')}</div>`;
-      }
       if (kind === 'size') {
         return `<div class="sb-grid">${SIZES.map(n => `<button type="button" class="sb-opt${Number(c.size) === n ? ' on' : ''}" data-set="size" data-v="${n}">${n}</button>`).join('')}</div>
           <label class="sb-row">Ukuran lain (pt)<input type="number" min="6" max="72" step="0.5" data-input="size" value="${c.size || ''}"></label>
@@ -135,7 +129,7 @@ const StyleBar = (() => {
       const set = e.target.closest('[data-set]');
       if (set) {
         const k = set.dataset.set, v = set.dataset.v;
-        apply({ [k]: v === '' ? '' : (k === 'color' || k === 'font' ? v : Number(v)) });
+        apply({ [k]: v === '' ? '' : (k === 'color' ? v : Number(v)) });
       }
     });
     pop.addEventListener('change', e => {
