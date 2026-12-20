@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin · Ruang Tulis</title>
 <meta name="claude:search" content="Halaman admin aplikasi surat menyurat: mengatur pedoman format surat (huruf, spasi, margin), jenis surat dan isi bakunya, kop surat dengan logo, daftar pejabat penanda tangan, serta pola dan penghitung nomor surat otomatis. Ada pengelolaan pengguna, ekspor dan impor pengaturan.">
-<link rel="stylesheet" href="css/style.css?v=15">
-<link rel="stylesheet" href="css/admin.css?v=15">
+<link rel="stylesheet" href="css/style.css?v=16">
+<link rel="stylesheet" href="css/admin.css?v=16">
 </head>
 <body>
 <div class="app">
@@ -396,7 +396,7 @@
       <section class="tab" data-tab="pengguna" hidden>
         <div class="card">
           <div class="section-title"><span>Pengguna <small class="muted" id="userCount"></small></span>
-            <span class="btn-row" style="margin:0"><input id="userSearch" class="search" type="search" placeholder="Cari nama, NIP…" aria-label="Cari pengguna">
+            <span class="btn-row" style="margin:0"><input id="userSearch" class="search" type="search" placeholder="Cari nama, unit kerja…" aria-label="Cari pengguna">
             <button class="btn btn-sm btn-primary" id="btnNewUser">+ Tambah pengguna</button></span></div>
           <div id="userList"><p class="muted">Memuat…</p></div>
         </div>
@@ -458,14 +458,13 @@
 <div class="modal-back" id="userModal">
   <form class="modal" id="userForm">
     <h2 id="userModalTitle">Tambah pengguna</h2>
-    <p class="sub">Nama, NIP, dan unit kerja untuk mengenali pemilik surat.</p>
+    <p class="sub">Nama dan unit kerja untuk mengenali pemilik surat.</p>
     <div class="row">
       <div class="field"><label for="uUser">Nama pengguna</label><input id="uUser" name="username" required autocapitalize="none" pattern="[a-z0-9._\-]{3,32}" title="3–32 karakter: huruf kecil, angka, titik, garis bawah, atau strip"></div>
       <div class="field"><label for="uRole">Peran</label><select id="uRole" name="role"><option value="mahasiswa">Staf</option><option value="admin">Admin</option></select></div>
     </div>
-    <div class="field"><label for="uName">Nama lengkap</label><input id="uName" name="name"></div>
     <div class="row">
-      <div class="field"><label for="uNim">NIP</label><input id="uNim" name="nim"></div>
+      <div class="field"><label for="uName">Nama lengkap</label><input id="uName" name="name"></div>
       <div class="field"><label for="uProdi">Unit kerja</label><input id="uProdi" name="prodi"></div>
     </div>
     <div class="field"><label for="uPass" id="userPassLabel">Kata sandi</label><input id="uPass" name="password" type="password" autocomplete="new-password" minlength="6"></div>
@@ -528,11 +527,11 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/store.js?v=15"></script>
-<script src="js/formatter.js?v=15"></script>
-<script src="js/toolbar.js?v=15"></script>
-<script src="js/stylebar.js?v=15"></script>
-<script src="js/admin.js?v=15"></script>
+<script src="js/store.js?v=16"></script>
+<script src="js/formatter.js?v=16"></script>
+<script src="js/toolbar.js?v=16"></script>
+<script src="js/stylebar.js?v=16"></script>
+<script src="js/admin.js?v=16"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

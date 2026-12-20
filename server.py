@@ -89,6 +89,8 @@ def init_db():
             );
             """
         )
+        # NIP pengguna tidak dipakai lagi: kolom dibiarkan agar database lama tetap terbaca, isinya dikosongkan
+        conn.execute("UPDATE users SET nim = '' WHERE nim != ''")
 
 
 def hash_password(password, salt=None):
@@ -106,7 +108,7 @@ def token_hash(token):
 
 
 def public_user(row):
-    return {k: row[k] for k in ("id", "username", "name", "nim", "prodi", "role")} if row else None
+    return {k: row[k] for k in ("id", "username", "name", "prodi", "role")} if row else None
 
 
 KODE_RE = re.compile(r"^[A-Za-z0-9.\-]{1,16}$")
@@ -326,8 +328,8 @@ class Handler(BaseHTTPRequestHandler):
 
             if path == "me" and method == "PUT":
                 data = self.read_json()
-                conn.execute("UPDATE users SET name=?, nim=?, prodi=? WHERE id=?",
-                             (str(data.get("name", ""))[:100], str(data.get("nim", ""))[:40], str(data.get("prodi", ""))[:100], user["id"]))
+                conn.execute("UPDATE users SET name=?, prodi=? WHERE id=?",
+                             (str(data.get("name", ""))[:100], str(data.get("prodi", ""))[:100], user["id"]))
                 return self.send_json(200, {"user": public_user(conn.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone())})
 
             if path == "password" and method == "POST":
@@ -421,8 +423,8 @@ class Handler(BaseHTTPRequestHandler):
                             raise ApiError(400, "Peran tidak valid")
                         if target["role"] == "admin" and role != "admin" and admins <= 1:
                             raise ApiError(400, "Harus ada minimal satu admin")
-                        conn.execute("UPDATE users SET name=?, nim=?, prodi=?, role=? WHERE id=?", (
-                            str(data.get("name", target["name"]))[:100], str(data.get("nim", target["nim"]))[:40],
+                        conn.execute("UPDATE users SET name=?, prodi=?, role=? WHERE id=?", (
+                            str(data.get("name", target["name"]))[:100],
                             str(data.get("prodi", target["prodi"]))[:100], role, target["id"]))
                         if data.get("password"):
                             if len(str(data["password"])) < 6:
@@ -475,8 +477,8 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(409, "Nama pengguna sudah dipakai")
         salt, h = hash_password(password)
         cur = conn.execute(
-            "INSERT INTO users (username, name, nim, prodi, role, pw_salt, pw_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (username, str(data.get("name", ""))[:100].strip(), str(data.get("nim", ""))[:40].strip(),
+            "INSERT INTO users (username, name, prodi, role, pw_salt, pw_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (username, str(data.get("name", ""))[:100].strip(),
              str(data.get("prodi", ""))[:100].strip(), role, salt, h, int(time.time() * 1000)))
         return cur.lastrowid
 

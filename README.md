@@ -130,12 +130,13 @@ Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun be
   - **Stempel instansi**: gambar stempel yang bisa dibubuhkan pengguna di workspace.
   - **Lafaz Bismillah** di bawah garis kop: kaligrafi bawaan (font Amiri, lisensi OFL, di `fonts/`) dengan
     ukuran yang bisa diatur, atau gambar unggahan sendiri.
-- **Penanda Tangan**: daftar pejabat (Nama Lengkap, Jabatan, gambar tanda tangan). Tanpa NIP/NBM/NIDN: baris itu tidak dicetak di surat mana pun. yang bisa dipilih pengguna.
+- **Penanda Tangan**: daftar pejabat (Nama Lengkap, Jabatan, gambar tanda tangan) yang bisa dipilih pengguna.
+  Tidak ada NIP/NBM/NIDN di penanda tangan, akun pengguna, maupun hasil cetak.
 - **Penomoran**: pola nomor dengan token `{urut}` `{kode}` `{instansi}` (A internal / B eksternal) `{unit}`
   `{bulan}` (bulan Hijriah, Romawi) `{tahun}` (tahun Hijriah, mis. 1448) `{bulanM}` (bulan Masehi, Romawi)
   `{tahunM}` (tahun Masehi) `{blnH}` `{bln}`, jumlah digit, reset tahunan (bawaan: tahun Hijriah),
   koreksi tanggal Hijriah (±hari), dan nomor terakhir per kode.
-- **Pengguna** (dengan server): tambah, ubah, reset kata sandi, ubah peran, atau hapus akun.
+- **Pengguna** (dengan server): nama, unit kerja, dan peran; tambah, ubah, reset kata sandi, ubah peran, atau hapus akun.
 - **Keamanan & Data**: ganti kata sandi, buka/tutup pendaftaran mandiri, ekspor/impor pengaturan (.json).
 
 Dokumen skripsi dari versi sebelumnya tetap bisa dibuka (tampil sebagai *Dokumen lama*).

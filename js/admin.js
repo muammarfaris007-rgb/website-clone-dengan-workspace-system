@@ -827,14 +827,13 @@ Store.ready(() => {
   }
   function renderUsers() {
     const q = ($('#userSearch').value || '').toLowerCase();
-    const list = users.filter(u => !q || [u.name, u.username, u.nim, u.prodi].join(' ').toLowerCase().includes(q));
+    const list = users.filter(u => !q || [u.name, u.username, u.prodi].join(' ').toLowerCase().includes(q));
     $('#userCount').textContent = `${users.filter(u => u.role === 'mahasiswa').length} staf · ${users.filter(u => u.role === 'admin').length} admin`;
     $('#userList').innerHTML = list.length ? `<div class="scroll"><table class="user-table"><thead><tr>
-        <th>Nama</th><th>Nama pengguna</th><th>NIP</th><th>Peran</th><th>Surat</th><th>Terakhir menulis</th><th></th></tr></thead><tbody>
+        <th>Nama</th><th>Nama pengguna</th><th>Peran</th><th>Surat</th><th>Terakhir menulis</th><th></th></tr></thead><tbody>
       ${list.map(u => `<tr>
         <td><b>${escapeHtml(u.name || '-')}</b>${u.prodi ? `<small>${escapeHtml(u.prodi)}</small>` : ''}</td>
         <td>@${escapeHtml(u.username)}${u.id === Store.user.id ? ' <span class="badge">Anda</span>' : ''}</td>
-        <td>${escapeHtml(u.nim || '-')}</td>
         <td><span class="role ${u.role}">${u.role === 'admin' ? 'Admin' : 'Staf'}</span></td>
         <td>${u.docs}</td>
         <td>${u.lastEdit ? escapeHtml(timeAgo(u.lastEdit)) : '-'}</td>
@@ -849,7 +848,6 @@ Store.ready(() => {
     f.elements.username.value = u ? u.username : '';
     f.elements.username.disabled = !!u;
     f.elements.name.value = u ? u.name : '';
-    f.elements.nim.value = u ? u.nim : '';
     f.elements.prodi.value = u ? u.prodi : '';
     f.elements.role.value = u ? u.role : 'mahasiswa';
     f.elements.password.required = !u;
