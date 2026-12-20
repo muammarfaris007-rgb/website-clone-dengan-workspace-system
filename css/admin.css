@@ -232,6 +232,17 @@ body.logo-resizing, body.logo-resizing * { cursor: nwse-resize !important; user-
 .check-row .fmt-check[hidden] { display: none; }
 
 /* ---------- Toolbar teks di kolom admin ---------- */
+.quick-bar { border: 1px solid #d9e3f7; background: #f5f8ff; border-radius: 12px; padding: 8px 10px; margin: 0 0 12px; }
+@media (max-width: 1280px) { .qb-grid { grid-template-columns: 1fr 26px 58px 26px; } }
+.qb-title { display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #2f5fc4; margin-bottom: 6px; }
+.qb-grid { display: grid; grid-template-columns: minmax(60px, 1fr) 26px 58px 26px minmax(60px, 1fr) 26px 58px 26px; align-items: center; gap: 4px 5px; }
+.qb-label { font-size: 12.5px; font-weight: 600; line-height: 1.2; }
+.qb-grid button { width: 26px; height: 26px; border: 1px solid #c9d5ee; border-radius: 8px; background: #fff; font-size: 16px; line-height: 1; cursor: pointer; }
+.qb-grid button:hover { background: #eaf0fd; }
+.qb-grid output { text-align: center; font-variant-numeric: tabular-nums; font-size: 12.5px; white-space: nowrap; background: #fff; border: 1px solid #e1e7f3; border-radius: 8px; padding: 4px 0; }
+.qb-hint { margin: 8px 0 0; font-size: 12px; color: #55607a; }
+.qb-save { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12.5px; color: #7a4b00; }
+.qb-save[hidden] { display: none; }
 .rs-note { margin: 4px 0 6px; padding: 6px 10px; border-radius: 8px; background: #fff7e6; color: #7a4b00; font-size: 12.5px; }
 .nudge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 6px; font-size: 13px; }
 .nudge-row > span:first-child { font-weight: 600; margin-right: 4px; }

@@ -375,24 +375,28 @@ const Formatter = (() => {
     measureCtx.font = `${bold ? 'bold ' : ''}${sizePt}pt ${FONT_STACK[font] || `"${font}", serif`}`;
     return measureCtx.measureText(txt).width / 37.795;
   }
-  // Blok kanan surat bersalam (Kepada Yth., tanggal, pihak berwenang, penanda tangan kanan) dimulai di rightStart,
-  // tetapi tidak lebih ke kanan dari yang muat untuk baris tanggal (yang tidak boleh terlipat), supaya semuanya tetap lurus.
-  function salamStart(doc, S, tpl) {
+  // Blok kanan surat bersalam (Kepada Yth., tanggal, pihak berwenang, penanda tangan kanan) selalu dimulai tepat di
+  // posisi yang diatur admin. Baris tanggal disesuaikan: "Kota, tanggal" bila muat; bila tidak, nama kota di baris
+  // sendiri; bila tetap tidak muat, tanggal melewati margin kanan (admin diberi tahu).
+  function salamFit(doc, S, tpl) {
     const L = layoutOf(tpl, 'signLayout', SIGN_DEF);
+    const rs = Math.max(3, Math.min(14, L.rightStart));
     const f = typeof Store !== 'undefined' && Store.formatOf ? Store.formatOf(doc) : null;
     const d = parseDate(doc.tanggal);
-    if (!f || !d) return { want: L.rightStart, eff: L.rightStart };
+    if (!f || !d) return { rs, mode: 'inline', over: 0 };
     const kel = (doc.style || {}).kel || {};
     const font = FONT_STACK[kel.font] ? kel.font : f.font, size = Number(kel.size) >= 6 ? Number(kel.size) : f.size;
     const N = S.numbering || {}, h = N.showHijri === false ? null : hijri(doc.tanggal, N.hijriOffset);
     const place = doc.tempat ? doc.tempat + ',' : '';
     const w = t => textCm(t, font, size);
-    const pad = 13 * 0.03528; // jarak antarkolom tanggal (pt -> cm)
-    const need = h ? w(place) + pad + Math.max(w(`${h.day} ${h.monthName}`) + w(`${h.year} H`), w(`${d.getDate()} ${BULAN[d.getMonth()]}`) + w(`${d.getFullYear()} M`)) + 0.15
-      : w(`${place} ${tanggal(doc.tanggal)}`) + 0.15;
-    const content = paperOf(f).w - f.left - f.right;
-    const eff = Math.max(3, Math.min(L.rightStart, Math.floor((content - need) * 10) / 10));
-    return { want: L.rightStart, eff };
+    const pt = v => v * 0.03528;
+    const dates = h ? Math.max(w(`${h.day} ${h.monthName}`) + w(`${h.year} H`), w(`${d.getDate()} ${BULAN[d.getMonth()]}`) + w(`${d.getFullYear()} M`)) + pt(9)
+      : w(tanggal(doc.tanggal));
+    const avail = paperOf(f).w - f.left - f.right - rs;
+    const inline = (place ? w(place) + pt(4) : 0) + dates + 0.1;
+    if (inline <= avail) return { rs, mode: 'inline', over: 0 };
+    const stacked = Math.max(place ? w(place) : 0, dates) + 0.1;
+    return { rs, mode: 'stacked', over: Math.max(0, Math.round((stacked - avail) * 10) / 10) };
   }
   const MARK_DEF = { sig1: { x: 0.3, y: 0, w: 4 }, sig2: { x: 0.3, y: 0, w: 4 }, stamp: { x: -1.6, y: 0, w: 3.4 } };
   const numOr = (v, d) => (v === '' || v == null || !Number.isFinite(Number(v))) ? d : Number(v);
@@ -429,9 +433,12 @@ const Formatter = (() => {
     const N = S.numbering || {}, d = parseDate(doc.tanggal);
     const h = d && N.showHijri !== false ? hijri(doc.tanggal, N.hijriOffset) : null;
     const pl = doc.tempat ? escapeHtml(doc.tempat) + ',' : '';
+    const fit = salam ? salamFit(doc, S, tpl) : null;
+    const stack = fit && fit.mode === 'stacked' && pl;
     const sDate = !salam ? '' : h
-      ? `<table class="l-penetapan l-sdate-t"><tr><td class="l-pk">${pl}</td><td class="l-pd l-pu">${h.day} ${h.monthName}</td><td class="l-py l-pu">${h.year} H</td></tr>
-          <tr><td></td><td class="l-pd">${d.getDate()} ${BULAN[d.getMonth()]}</td><td class="l-py">${d.getFullYear()} M</td></tr></table>`
+      ? `${stack ? `<p class="l-sdate">${pl}</p>` : ''}<table class="l-penetapan l-sdate-t"><tr>${stack ? '' : `<td class="l-pk">${pl}</td>`}<td class="l-pd l-pu">${h.day} ${h.monthName}</td><td class="l-py l-pu">${h.year} H</td></tr>
+          <tr>${stack ? '' : '<td></td>'}<td class="l-pd">${d.getDate()} ${BULAN[d.getMonth()]}</td><td class="l-py">${d.getFullYear()} M</td></tr></table>`
+      : stack ? `<p class="l-sdate">${pl}</p><p class="l-sdate">${escapeHtml(date)}</p>`
       : `<p class="l-sdate">${pl}${pl && date ? ' ' : ''}${date ? escapeHtml(date) : ph('Tanggal', plain)}</p>`;
     const pen = naskah ? penetapan(doc, S, plain) : sDate;
     const signers = two ? [doc.ttd || {}, doc.ttd2 || {}] : [doc.ttd || {}];
@@ -447,14 +454,14 @@ const Formatter = (() => {
     };
     // satu penanda tangan pada surat dinas: blok kanan, rata tengah seperti biasa
     const center = !two && !naskah && !salam;
-    const rs = salam ? salamStart(doc, S, tpl).eff : L.rightStart;
+    const rs = salam ? fit.rs : L.rightStart;
     const li = L.leftIndent + (salam ? SALAM_K : 0);
     const ind = c => li ? `<div style="padding-left:${cm(li)}">${c}</div>` : c;
     const rows = [];
     if (pen) rows.push(['', pen]);
     if (auth) rows.push(['', `<div class="l-auth-wrap">${auth}</div>`]);
     rowsOf(f => two ? [ind(f(signers[0], 0)), f(signers[1], 1)] : ['', f(signers[0], 0)]).forEach(c => rows.push(c));
-    return `<table class="l-close${center ? ' l-close-center' : ''}${salam ? ' l-close-salam' : ''}"${salam ? ` data-rs="${L.rightStart}" data-rs-eff="${rs}"` : ''}><colgroup><col style="width:${cm(rs)}"><col></colgroup>${rows.map(([a, b]) =>
+    return `<table class="l-close${center ? ' l-close-center' : ''}${salam ? ' l-close-salam' : ''}"${salam ? ` data-rs="${rs}" data-fit="${fit.mode}" data-over="${fit.over}"` : ''}><colgroup><col style="width:${cm(rs)}"><col></colgroup>${rows.map(([a, b]) =>
       `<tr><td class="l-cl">${a}</td><td class="l-cr">${b}</td></tr>`).join('')}</table>`;
   }
 
@@ -525,7 +532,7 @@ const Formatter = (() => {
     } else if (doc.salam) {
       // Nomor/Lamp/Perihal rata margin kiri dengan titik dua sejajar; "Kepada Yth." di kanan, sebaris dengan Perihal,
       // huruf depannya pada posisi blok kanan (sama dengan tanggal dan pihak berwenang di bawah)
-      const vw = Math.max(2, Math.min(salamStart(doc, S, tpl).eff, 14) - SALAM_K - SALAM_C);
+      const vw = Math.max(2, salamFit(doc, S, tpl).rs - SALAM_K - SALAM_C);
       const row = (k, v, right = '') => `<tr><td class="l-mk">${k}</td><td class="l-mc">:</td><td class="l-mv">${v}</td><td class="l-mto">${right}</td></tr>`;
       const to = lines(doc.kepada).map(l => l.replace(/^(kepada\s*)?yth\.?\s*/i, '')).filter(Boolean);
       // nama/jabatan tujuan tebal, "di" biasa, "Tempat" tebal bergaris bawah

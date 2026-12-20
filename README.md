@@ -119,8 +119,11 @@ Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun be
     Bismillah, nomor 6 pt dari judul, TENTANG 8 pt dari nomor, garis 6 pt dari Tentang, isi surat 6 pt dari garis.
   - **Letak blok kanan dan tanda tangan** (cm): posisi blok kanan (Kepada Yth. pada surat bersalam, tanggal, pihak
     berwenang, penanda tangan kanan), jorok penanda tangan kiri, tinggi ruang tanda tangan. Geser dengan tombol
-    ← 1 cm / ← 0,5 / 0,5 → / 1 cm → atau seret blok kanan langsung di pratinjau. Pada surat bersalam blok kanan
-    tidak melewati batas yang muat untuk baris tanggal; admin diberi tahu bila posisinya dibatasi.
+    ← 1 cm / ← 0,5 / 0,5 → / 1 cm → atau seret blok kanan langsung di pratinjau. Blok kanan selalu tepat di posisi
+    yang diatur; bila "Kota, tanggal" tidak muat sebaris, nama kota ditulis di baris sendiri, dan admin diberi tahu
+    bila tanggal sampai melewati margin kanan.
+  - **Atur langsung** di atas pratinjau Jenis Surat: tombol − / + untuk blok kanan, spasi baris, serta jarak sebelum dan
+    sesudah paragraf, dengan tombol Simpan yang muncul saat ada perubahan.
   - **Spasi isi surat** per jenis: spasi baris, sebelum dan sesudah paragraf (kosong = ikut Pedoman Format).
   - **Kelengkapan surat**: jumlah dan pilihan penanda tangan, letak jabatan, sifat, kop ya/tidak, bubuhkan tanda tangan
     dan/atau stempel, tembusan.

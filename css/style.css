@@ -375,6 +375,9 @@ input, select, textarea { font: inherit; color: inherit; }
 .l-salam-buka { margin-bottom: var(--f-gap, 6pt); }
 .l-salam-tutup { margin-top: var(--f-gap, 6pt); }
 .l-sdate { margin: 0 0 2pt; text-align: left; }
+/* surat bersalam: kolom kiri blok tanda tangan tidak menyusut, jadi blok kanan selalu di posisi yang diatur admin */
+.l-close.l-close-salam { table-layout: fixed; }
+.l-close-salam .l-sdate-t { width: 100%; }
 /* surat bersalam: rincian (Hari/Tanggal, Waktu, ...) sejajar Assalamu'alaikum, tanpa jorok */
 .l-body-salam .f-detail { margin-left: 0; }
 .l-to-place { padding-left: 1cm; display: inline-block; }
