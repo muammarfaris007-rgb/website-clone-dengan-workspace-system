@@ -246,7 +246,7 @@ body.logo-resizing, body.logo-resizing * { cursor: nwse-resize !important; user-
 .rs-note { margin: 4px 0 6px; padding: 6px 10px; border-radius: 8px; background: #fff7e6; color: #7a4b00; font-size: 12.5px; }
 .nudge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 6px; font-size: 13px; }
 .nudge-row > span:first-child { font-weight: 600; margin-right: 4px; }
-#tplPreview .l-mto, #tplPreview .l-cr, #tplPreview .l-lamp-head { cursor: ew-resize; }
+#tplPreview .l-mto, #tplPreview .l-cr { cursor: ew-resize; }
 #tplPreview .l-mto:hover, #tplPreview .l-cr:hover { outline: 1px dashed #2f6fed; outline-offset: 2px; }
 #tplPreview.dragging, #tplPreview.dragging * { cursor: ew-resize !important; user-select: none; }
 .tb-host { position: relative; display: flex; flex-direction: column; gap: 0; }
@@ -275,3 +275,12 @@ body.logo-resizing, body.logo-resizing * { cursor: nwse-resize !important; user-
 .sec-badge[hidden], .tpl-sec[hidden], #lampFields[hidden] { display: none; }
 .lbl-note { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 4px; }
 .lbl-note::before { content: "· "; }
+
+/* pola nomor khusus per jenis surat */
+.pola-list { display: grid; gap: 6px; }
+.pola-row { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(0, 1.6fr); gap: 2px 10px; align-items: center; font-size: 13px; }
+.pola-row > span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pola-row > span b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pola-row input { font: 13px ui-monospace, monospace; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; }
+.pola-row input.bad { border-color: var(--danger); background: #fff5f5; }
+.pola-row small { grid-column: 2; color: var(--muted); font: 12px ui-monospace, monospace; }

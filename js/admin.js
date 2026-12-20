@@ -88,9 +88,9 @@ Store.ready(() => {
     ttd: { jabatan: 'Dekan', nama: 'Nama Pejabat, S.T., M.T.' },
     body: 'Dengan hormat,\n\nSehubungan dengan berakhirnya semester ganjil, kami mengundang Bapak/Ibu untuk hadir pada rapat koordinasi yang akan dilaksanakan pada:\n\nHari/Tanggal : Senin, 4 Januari 2027\nWaktu : 09.00 WIB s.d. selesai\nTempat : Ruang Rapat Lantai 2\nAcara : Evaluasi kegiatan akademik\n\nMengingat pentingnya acara tersebut, kami mengharapkan kehadiran Bapak/Ibu tepat pada waktunya. Atas perhatian dan kehadirannya, kami ucapkan terima kasih.',
   };
-  function sampleNomor(kode, urut, tujuan) {
+  function sampleNomor(kode, urut, tujuan, pola) {
     const N = S.numbering;
-    return Formatter.nomor(N.pattern, { urut, kode, instansi: tujuan === 'internal' ? N.internal : N.external, unit: S.kop.unit,
+    return Formatter.nomor(pola || N.pattern, { urut, kode, instansi: tujuan === 'internal' ? N.internal : N.external, unit: S.kop.unit,
       iso: Formatter.todayIso(), digits: Number(N.digits) || 3, hijriOffset: N.hijriOffset });
   }
   function sampleDoc(extra) {
@@ -296,7 +296,10 @@ Store.ready(() => {
       sifat: e.sifat.value, showKop: e.showKop.value !== '0', tembusan: e.tembusan.value.trim(),
       signerId: e.signerId.value, signer2Id: e.signer2Id.value,
       marks: { sig1: e.mk_sig1.checked, sig2: e.mk_sig2.checked, stamp: e.mk_stamp.checked },
-      lampiranOn: e.lampiranOn.checked, lampiranText: lRows.map(r => r.text.trim()).join('\n'), lampiranStyle: Store.cleanStyles(lRows), lampiranIsi: e.lampiranIsi.value, lampiranJudul: e.lampiranJudul.value.trim(),
+      lampiranOn: e.lampiranOn.checked, lampiranText: lRows.map(r => r.text.trim()).join('\n'), lampiranStyle: Store.cleanStyles(lRows), lampiranIsi: e.lampiranIsi.value, lampiranJudul: e.lampiranJudul.value.replace(/\s*\n\s*/g, ' ').trim(),
+      lampiranTebal: e.lampiranTebal.checked, lampiranKiri: Number(String(e.lampiranKiri.value).replace(',', '.')) || 0,
+      rincianRata: e.rincianRata.checked, tanggalGaya: e.tanggalGaya.value, salamGap: e.salamGap.value === '' ? 1 : Math.max(0, Math.min(20, Math.round(+e.salamGap.value) || 0)),
+      nomorPola: (S.templates.find(x => x.key === selTpl && !editingNewTpl) || {}).nomorPola || '',
       images: { ...tplHolder.images }, style: JSON.parse(JSON.stringify(tplHolder.style || {})) };
   }
   // pilihan penanda tangan dari daftar di tab Penanda Tangan
@@ -384,7 +387,10 @@ Store.ready(() => {
     e.salamBuka.value = t.salamBuka == null ? "Assalamu'alaikum Wr. Wb." : t.salamBuka;
     e.salamTutup.value = t.salamTutup == null ? "Billahittaufiq Wal Hidayah\nWassalamu'alaikum Wr. Wb." : t.salamTutup;
     e.lampiranIsi.value = t.lampiranIsi || '';
-    e.lampiranJudul.value = t.lampiranJudul || '';
+    e.lampiranJudul.value = Formatter.lampHeadPattern({ lampiranJudul: t.lampiranJudul, useTentang: t.useTentang });
+    e.lampiranTebal.checked = t.lampiranTebal !== false; e.lampiranKiri.value = t.lampiranKiri || 0;
+    e.rincianRata.checked = !!t.rincianRata; e.tanggalGaya.value = t.tanggalGaya === 'kota' ? 'kota' : 'penetapan';
+    e.salamGap.value = t.salamGap == null ? 1 : t.salamGap;
     fillSignerPicks(t); syncSignerFields();
     tplHolder.images = JSON.parse(JSON.stringify(t.images || {}));
     tplHolder.style = JSON.parse(JSON.stringify(t.style || {}));
@@ -400,12 +406,13 @@ Store.ready(() => {
     const lampOn = t.lampiranOn;
     const doc = sampleDoc({ type: '__draft', layout: t.layout, typeLabel: t.label, judul: t.judul || t.label, perihal: t.perihal, kepada: t.kepada, body: t.body,
       signCount: t.signers, jabatanPos: t.jabatanPos, useTentang: t.useTentang, authority: t.authority, tujuan: t.tujuan,
-      nomor: sampleNomor(t.kode || 'UM', 1, t.tujuan),
+      nomor: sampleNomor(t.kode || 'UM', 1, t.tujuan, t.nomorPola),
       sifat: t.sifat, showKop: t.showKop, tembusan: t.tembusan, salam: t.salam, salamBuka: t.salamBuka, salamTutup: t.salamTutup,
       ...(sg(t.signerId) ? { ttd: sg(t.signerId) } : {}), ...(sg(t.signer2Id) ? { ttd2: sg(t.signer2Id) } : {}),
       stampImg: (S.kop && S.kop.stempel) || '',
       marks: { sig1: { on: t.marks.sig1 }, sig2: { on: t.marks.sig2 }, stamp: { on: t.marks.stamp } },
-      lampiranOn: lampOn, lampiranIsi: t.lampiranIsi, lampiranJudul: t.lampiranJudul || t.label, images: t.images, style: t.style,
+      lampiranOn: lampOn, lampiranIsi: t.lampiranIsi, lampiranJudul: t.lampiranJudul, lampiranTebal: t.lampiranTebal, lampiranKiri: t.lampiranKiri,
+      rincianRata: t.rincianRata, tanggalGaya: t.layout === 'naskah' ? t.tanggalGaya : 'penetapan', salamGap: t.salamGap, images: t.images, style: t.style,
       lampiran: lampOn ? (t.lampiranText || '1 (satu) berkas') : '-' });
     const settings = { ...S, templates: [{ key: '__draft', judulStyle: t.judulStyle, tentangStyle: t.tentangStyle, lampiranStyle: t.lampiranStyle, spacing: t.spacing, signLayout: t.signLayout }] };
     renderPage('#tplPreview', Formatter.render(doc, { settings }), Store.defaultFormat());
@@ -443,10 +450,10 @@ Store.ready(() => {
       S.templates.push({ key, ...data }); selTpl = key; editingNewTpl = false;
     } else {
       const i = S.templates.findIndex(t => t.key === selTpl);
-      S.templates[i] = { key: selTpl, ...data };
+      S.templates[i] = { ...S.templates[i], key: selTpl, ...data };
     }
     save('Jenis surat disimpan. Kelengkapan surat ikut berubah saat surat dibuka.');
-    renderTpls(); loadTplForm();
+    renderTpls(); loadTplForm(); loadNum();
   };
   $('#btnDelTpl').onclick = async () => {
     if (S.templates.length === 1) return toast('Minimal harus ada satu jenis surat');
@@ -756,6 +763,8 @@ Store.ready(() => {
     e.internal.value = N.internal || 'A'; e.external.value = N.external || 'B';
     e.resetYear.value = N.resetYear || 'hijriah'; e.hijriOffset.value = String(N.hijriOffset || 0);
     e.showHijri.checked = N.showHijri !== false;
+    $('#polaList').innerHTML = S.templates.map(t => `<label class="pola-row"><span><b>${escapeHtml(t.label)}</b> <span class="code-chip">${escapeHtml(t.kode)}</span></span>
+      <input name="pola_${escapeHtml(t.key)}" data-pola="${escapeHtml(t.key)}" value="${escapeHtml(t.nomorPola || '')}" placeholder="ikut pola umum" spellcheck="false"><small data-pola-sample="${escapeHtml(t.key)}"></small></label>`).join('');
     renderNumSample();
   }
   function numDraft() {
@@ -767,6 +776,12 @@ Store.ready(() => {
     const N = numDraft(), t = S.templates[0] || { kode: 'UND' }, iso = Formatter.todayIso();
     const one = ins => Formatter.nomor(N.pattern, { urut: 7, kode: t.kode, instansi: ins, unit: S.kop.unit, iso, digits: N.digits, hijriOffset: N.hijriOffset });
     $('#numSample').innerHTML = `${escapeHtml(one(N.internal))} <small>(internal)</small><br>${escapeHtml(one(N.external))} <small>(eksternal)</small>`;
+    document.querySelectorAll('#polaList [data-pola]').forEach(inp => {
+      const t2 = S.templates.find(x => x.key === inp.dataset.pola) || {}, pola = inp.value.trim();
+      const out = document.querySelector(`[data-pola-sample="${CSS.escape(inp.dataset.pola)}"]`);
+      inp.classList.toggle('bad', !!pola && !pola.includes('{urut}'));
+      out.textContent = '→ ' + Formatter.nomor(pola.includes('{urut}') ? pola : N.pattern, { urut: 7, kode: t2.kode || 'UM', instansi: t2.tujuan === 'internal' ? N.internal : N.external, unit: S.kop.unit, iso, digits: N.digits, hijriOffset: N.hijriOffset });
+    });
     $('#hijriToday').textContent = `Hari ini: ${Formatter.tanggal(iso)} = ${Formatter.tanggalH(iso, N.hijriOffset) || '(kalender Hijriah tidak didukung browser ini)'}`;
   }
   nForm.addEventListener('input', renderNumSample);
@@ -776,6 +791,10 @@ Store.ready(() => {
     const N = numDraft();
     if (!N.pattern.includes('{urut}')) return toast('Pola harus memuat {urut}');
     if (![N.internal, N.external].every(x => /^[A-Za-z0-9.\-]{1,8}$/.test(x))) return toast('Kode internal/eksternal: huruf atau angka, maks. 8');
+    const polas = [...document.querySelectorAll('#polaList [data-pola]')].map(inp => [inp.dataset.pola, inp.value.trim()]);
+    const bad = polas.find(([, v]) => v && !v.includes('{urut}'));
+    if (bad) return toast(`Pola khusus ${(S.templates.find(t => t.key === bad[0]) || {}).label || ''} harus memuat {urut} (atau kosongkan)`);
+    polas.forEach(([k, v]) => { const t = S.templates.find(x => x.key === k); if (t) t.nomorPola = v; });
     const yearChanged = N.resetYear !== S.numbering.resetYear;
     S.numbering = N;
     save('Pengaturan nomor disimpan');
@@ -1034,7 +1053,7 @@ Store.ready(() => {
     const box = $('#tplPreview');
     let drag = null;
     box.addEventListener('pointerdown', e => {
-      if (!e.isPrimary || e.button !== 0 || !e.target.closest('.l-mto, .l-cr, .l-lamp-head')) return;
+      if (!e.isPrimary || e.button !== 0 || !e.target.closest('.l-mto, .l-cr')) return;
       const pg = box.querySelector('.f-page'); if (!pg) return;
       drag = { x: e.clientX, v0: rsVal(), k: pg.getBoundingClientRect().width / pg.offsetWidth * 37.795, moved: false };
       box.setPointerCapture(e.pointerId); box.classList.add('dragging'); e.preventDefault();

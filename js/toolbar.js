@@ -428,7 +428,14 @@ const Toolbar = (() => {
     // tempel atau seret gambar langsung ke editor
     editor.addEventListener('paste', e => {
       const file = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/'));
-      if (file) { e.preventDefault(); addImage(file, ''); }
+      if (file) { e.preventDefault(); addImage(file, ''); return; }
+      // tabel yang disalin dari Word/Excel (sel dipisah tab) ditempel sebagai [tabel]
+      const txt = (e.clipboardData?.getData('text/plain') || '').replace(/\r/g, '').replace(/\n+$/, '');
+      const rows = txt.split('\n');
+      if (!txt.includes('\t') || !rows.every(r => r.includes('\t'))) return;
+      e.preventDefault();
+      insertBlock('[tabel]\n' + rows.map(r => '| ' + r.split('\t').map(c => c.trim().replace(/\|/g, '/')).join(' | ') + ' |').join('\n'));
+      toast('Tabel dari Word/Excel ditempel sebagai tabel');
     });
     editor.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items || [])].some(i => i.type.startsWith('image/'))) e.preventDefault(); });
     editor.addEventListener('drop', e => {

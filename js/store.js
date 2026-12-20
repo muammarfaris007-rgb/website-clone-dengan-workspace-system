@@ -89,10 +89,14 @@ const Store = (() => {
   function hasUnsaved() { return pending.size > 0 || inflight > 0; }
 
   // Jenis surat bawaan. layout 'surat' = surat dinas (nomor, perihal, kepada); 'naskah' = berjudul (keterangan, tugas, berita acara)
+  const num = (v, a, b, d) => Math.min(b, Math.max(a, Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d));
+  // pola nomor: Surat Keputusan memakai kode jenis dahulu, jenis lain kode instansi dahulu
+  const NOMOR_SK = '{urut}/{kode}/{instansi}/{bulan}/{tahun}', NOMOR_UMUM = '{urut}/{instansi}/{kode}/{bulan}/{tahun}';
+  const TUGAS_BODY_V12 = 'Yang bertanda tangan di bawah ini menugaskan kepada:\n\nNama : ...\nJabatan : ...\n\nUntuk ... yang dilaksanakan pada:\n\nHari/Tanggal : ...\nTempat : ...\n\nDemikian surat tugas ini dibuat untuk dilaksanakan dengan penuh tanggung jawab.';
   const TEMPLATES = {
     undangan: {
       label: 'Surat Undangan', desc: 'Rapat, acara, kegiatan', kode: 'UND', layout: 'surat', salam: true,
-      perihal: 'Undangan Rapat', kepada: 'Bapak/Ibu ...\ndi\nTempat',
+      perihal: 'Undangan Rapat', kepada: 'Bapak/Ibu ...\ndi\nTempat', salamGap: 5,
       authority: [{ text: 'PIMPINAN ...', font: '', size: 12, color: '#000000', bold: true }],
       signLayout: { rightStart: 11.8 },
       body: 'Sehubungan dengan ..., kami mengundang Bapak/Ibu untuk hadir pada:\n\nHari/Tanggal : Senin, 4 Januari 2027\nWaktu : 09.00 WIB s.d. selesai\nTempat : Ruang Rapat\nAcara : ...\n\nMengingat pentingnya acara tersebut, kami mengharapkan kehadiran Bapak/Ibu tepat pada waktunya. Atas perhatian dan kehadirannya, kami ucapkan terima kasih.',
@@ -108,14 +112,19 @@ const Store = (() => {
       body: 'Dengan hormat,\n\nBersama surat ini kami beritahukan bahwa ...\n\nDemikian pemberitahuan ini kami sampaikan. Atas perhatiannya, kami ucapkan terima kasih.',
     },
     keterangan: {
-      label: 'Surat Keterangan', desc: 'Aktif kuliah, bekerja, dll.', kode: 'KET', layout: 'naskah', judul: 'SURAT KETERANGAN',
+      label: 'Surat Keterangan', desc: 'Aktif kuliah, bekerja, dll.', kode: 'KET', layout: 'naskah', judul: 'SURAT KETERANGAN', rincianRata: true, tanggalGaya: 'kota', signLayout: { rightStart: 11.8 },
       perihal: 'Keterangan ...',
       body: 'Yang bertanda tangan di bawah ini:\n\nNama : ...\nJabatan : ...\n\nmenerangkan dengan sebenarnya bahwa:\n\nNama : ...\nNIM : ...\nProgram Studi : ...\n\nadalah benar ...\n\nDemikian surat keterangan ini dibuat untuk dipergunakan sebagaimana mestinya.',
     },
     tugas: {
-      label: 'Surat Tugas', desc: 'Penugasan pegawai/dosen', kode: 'ST', layout: 'naskah', judul: 'SURAT TUGAS',
+      label: 'Surat Tugas', desc: 'Penugasan pegawai/dosen', kode: 'ST', layout: 'naskah', judul: 'SURAT TUGAS', rincianRata: true, tanggalGaya: 'kota', signLayout: { rightStart: 11.8 },
       perihal: 'Penugasan ...',
-      body: 'Yang bertanda tangan di bawah ini menugaskan kepada:\n\nNama : ...\nJabatan : ...\n\nUntuk ... yang dilaksanakan pada:\n\nHari/Tanggal : ...\nTempat : ...\n\nDemikian surat tugas ini dibuat untuk dilaksanakan dengan penuh tanggung jawab.',
+      body: 'Yang bertanda tangan di bawah ini menugaskan kepada:\n\nNama : ...\nJabatan : ...\nKeperluan : ...\n\nDemikian surat tugas ini dibuat untuk dilaksanakan dengan penuh tanggung jawab.',
+    },
+    mandat: {
+      label: 'Surat Mandat', desc: 'Pemberian mandat/kuasa', kode: 'SM', layout: 'naskah', judul: 'SURAT MANDAT', rincianRata: true, tanggalGaya: 'kota', signLayout: { rightStart: 11.8 },
+      perihal: 'Mandat ...',
+      body: 'Yang bertanda tangan di bawah ini memberikan mandat kepada:\n\nNama : ...\nJabatan : ...\n\nuntuk ...\n\nDemikian surat mandat ini dibuat untuk dipergunakan sebagaimana mestinya.',
     },
     pengumuman: {
       label: 'Pengumuman', desc: 'Informasi untuk umum', kode: 'PENG', layout: 'naskah', judul: 'PENGUMUMAN',
@@ -128,7 +137,7 @@ const Store = (() => {
       body: 'Pada hari ini ..., tanggal ..., bertempat di ..., telah dilaksanakan ... dengan rincian sebagai berikut:\n\n## Peserta\n\n1. ...\n2. ...\n\n## Hasil\n\n1. ...\n2. ...\n\nDemikian berita acara ini dibuat dengan sebenarnya untuk dipergunakan sebagaimana mestinya.',
     },
     keputusan: {
-      label: 'Surat Keputusan', desc: 'SK dengan konsideran', kode: 'SK', layout: 'naskah', useTentang: true, signers: 2, jabatanPos: 'bawah', tujuan: 'internal',
+      label: 'Surat Keputusan', desc: 'SK dengan konsideran', kode: 'SK', layout: 'naskah', useTentang: true, signers: 2, jabatanPos: 'bawah', tujuan: 'internal', nomorPola: NOMOR_SK,
       judul: 'KEPUTUSAN PIMPINAN ...', perihal: 'PENETAPAN ...',
       authority: [{ text: 'PIMPINAN ...', font: '', size: 12, color: '#000000', bold: true }],
       body: 'PIMPINAN ..., setelah:\n\nMenimbang : a. bahwa ...;\nb. bahwa ...;\nMengingat : 1. Anggaran Dasar dan Anggaran Rumah Tangga ...;\n2. ...;\nMemperhatikan : ...\n\n[tengah] **MEMUTUSKAN**\n\nMenetapkan : ...\nKESATU : ...\nKEDUA : ...\nKETIGA : Keputusan ini berlaku sejak tanggal ditetapkan, dengan ketentuan apabila di kemudian hari terdapat kekeliruan akan diadakan perbaikan sebagaimana mestinya.',
@@ -136,7 +145,7 @@ const Store = (() => {
     kosong: { label: 'Surat Kosong', desc: 'Mulai dari nol', kode: 'UM', layout: 'surat', perihal: '', kepada: '', body: 'Dengan hormat,\n\n' },
   };
   const TPL_FIELDS = ['label', 'desc', 'kode', 'layout', 'judul', 'perihal', 'kepada', 'body', 'signers', 'jabatanPos', 'useTentang', 'authority', 'tujuan', 'judulStyle', 'tentangStyle', 'spacing', 'signLayout',
-    'sifat', 'lampiranText', 'lampiranStyle', 'salam', 'salamBuka', 'salamTutup', 'tembusan', 'showKop', 'signerId', 'signer2Id', 'marks', 'lampiranOn', 'lampiranIsi', 'lampiranJudul', 'images', 'style'];
+    'sifat', 'lampiranText', 'lampiranStyle', 'salam', 'salamBuka', 'salamTutup', 'tembusan', 'showKop', 'signerId', 'signer2Id', 'marks', 'lampiranOn', 'lampiranIsi', 'lampiranJudul', 'lampiranTebal', 'lampiranKiri', 'rincianRata', 'tanggalGaya', 'salamGap', 'nomorPola', 'images', 'style'];
   // baris bergaya: kop surat dan pihak berwenang
   const cleanRow = r => ({ text: String((r && r.text) || ''), font: String((r && r.font) || ''), size: Math.min(40, Math.max(6, Number(r && r.size) || 12)),
     color: /^#[0-9a-f]{6}$/i.test((r && r.color) || '') ? r.color : '#000000', bold: !(r && r.bold === false), italic: !!(r && r.italic), underline: !!(r && r.underline) });
@@ -189,6 +198,13 @@ const Store = (() => {
       marks: { sig1: !!(t.marks && t.marks.sig1), sig2: !!(t.marks && t.marks.sig2), stamp: !!(t.marks && t.marks.stamp) },
       // halaman lampiran dibakukan admin: ada/tidak, judul kepala, dan isinya (tidak diubah di workspace)
       lampiranOn: !!t.lampiranOn, lampiranIsi: String(t.lampiranIsi || ''), lampiranJudul: String(t.lampiranJudul || ''),
+      lampiranTebal: t.lampiranTebal !== false, lampiranKiri: num(t.lampiranKiri, 0, 12, 0),
+      // rincian "Label : isi" tanpa jorok (sejajar kalimat pembuka); tempat & tanggal naskah: "Ditetapkan di" atau gaya Surat Undangan
+      rincianRata: !!t.rincianRata, tanggalGaya: naskah && t.tanggalGaya === 'kota' ? 'kota' : 'penetapan',
+      // surat bersalam: baris kosong antara "Kepada Yth." dan salam pembuka
+      salamGap: num(t.salamGap, 0, 20, 1),
+      // pola nomor khusus jenis ini (kosong = pola umum)
+      nomorPola: String(t.nomorPola || '').includes('{urut}') ? String(t.nomorPola).trim() : '',
       // gambar di isi baku / lampiran baku, dan gaya seluruh isi (huruf, warna, ukuran, spasi) dari toolbar admin
       images: cleanImages(t.images, String(t.body || '') + '\n' + String(t.lampiranIsi || '')),
       style: t.style && typeof t.style === 'object' && t.style.isi && typeof t.style.isi === 'object' ? { isi: { ...t.style.isi } } : {},
@@ -233,7 +249,6 @@ const Store = (() => {
   // Picture Format logo: tata letak teks (wrap), ukuran (lebar/tinggi), pangkas (crop, % tiap sisi), posisi
   const WRAPS = ['inline', 'square', 'tight', 'through', 'topBottom', 'behind', 'front'];
   const BISMILLAH = { show: true, size: 20, data: '', w: 6 };
-  const num = (v, a, b, d) => Math.min(b, Math.max(a, Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d));
   function cleanLogo(l) {
     if (!l || !LOGO_RE.test(l.data || '')) return null;
     const c = l.crop || {};
@@ -264,7 +279,7 @@ const Store = (() => {
   const OLD_BUILTINS = ['undangan', 'permohonan', 'pemberitahuan', 'keterangan', 'tugas', 'pengumuman', 'beritaacara', 'kosong'];
   function defaultSettings(inst) {
     return {
-      version: SETTINGS_VERSION, signV: 2, nipV: 1, salamV: 1, posV: 1,
+      version: SETTINGS_VERSION, signV: 2, nipV: 1, salamV: 1, posV: 1, r13V: 1,
       formats: [
         { id: 'dinas', name: 'Surat Dinas', ...DEFAULT_FORMAT },
         { id: 'spasi1', name: 'Spasi 1', ...DEFAULT_FORMAT, line: 1 },
@@ -274,7 +289,7 @@ const Store = (() => {
       defaultFormatId: 'dinas', lockFormat: false,
       kop: defaultKop(inst),
       signers: [{ id: 'ttd1', jabatan: 'Kepala ...', nama: 'Nama Pejabat, S.T., M.T.' }],
-      numbering: { pattern: '{urut}/{kode}/{instansi}/{bulan}/{tahun}', digits: 3, internal: 'A', external: 'B', resetYear: 'hijriah', hijriOffset: 0, showHijri: true, v: 3 },
+      numbering: { pattern: NOMOR_UMUM, digits: 3, internal: 'A', external: 'B', resetYear: 'hijriah', hijriOffset: 0, showHijri: true, v: 3 },
       templates: builtinTemplates(),
       builtinKeys: builtinTemplates().map(t => t.key),
       pinHash: hashPin('admin'),
@@ -324,6 +339,24 @@ const Store = (() => {
     }
     // putaran 6: penanda tangan kiri kembali rata margin kiri (jorok 1 cm bawaan lama dihapus sekali)
     if (!(saved.signV >= 2)) { s.templates.forEach(t => { if (t.signLayout && t.signLayout.leftIndent === 1) t.signLayout.leftIndent = 0; }); s.signV = 2; }
+    // putaran 13: dua pola nomor (SK: kode dahulu; lainnya: instansi dahulu), rincian sejajar kalimat pembuka dan
+    // tanggal gaya Surat Undangan untuk Surat Tugas/Keterangan/Mandat, 5 baris kosong sebelum salam Surat Undangan
+    if (!(saved.r13V >= 1)) {
+      const oldPat = !saved.numbering || !saved.numbering.pattern || saved.numbering.pattern === NOMOR_SK;
+      if (oldPat) s.numbering.pattern = NOMOR_UMUM;
+      s.templates.forEach(t => {
+        if ((t.key === 'keputusan' || t.useTentang) && !t.nomorPola) t.nomorPola = NOMOR_SK;
+        if (['keterangan', 'tugas', 'mandat'].includes(t.key) && t.layout === 'naskah') {
+          t.rincianRata = true; t.tanggalGaya = 'kota';
+          // posisi kota/tanggal, pihak berwenang, dan tanda tangan sama dengan Surat Undangan
+          const und = s.templates.find(x => x.key === 'undangan');
+          if (und && t.signLayout.rightStart === SIGN_LAYOUT.rightStart) t.signLayout.rightStart = und.signLayout.rightStart;
+          if (t.key === 'tugas' && t.body === TUGAS_BODY_V12) t.body = TEMPLATES.tugas.body;
+        }
+        if (t.key === 'undangan' && t.salam && t.salamGap === 1) t.salamGap = 5;
+      });
+      s.r13V = 1;
+    }
     if (!s.templates.length) s.templates = base.templates;
     // jenis bawaan yang baru ditambahkan pada versi aplikasi berikutnya ikut muncul di pengaturan lama
     const known = Array.isArray(saved.builtinKeys) ? saved.builtinKeys : OLD_BUILTINS;
@@ -397,7 +430,8 @@ const Store = (() => {
   function formatNomor(doc, urut) {
     const S = getSettings();
     const N = S.numbering;
-    return Formatter.nomor(N.pattern, { urut, kode: doc.kode, instansi: doc.tujuan === 'internal' ? N.internal : N.external, unit: S.kop.unit,
+    const tpl = (S.templates || []).find(t => t.key === doc.type);
+    return Formatter.nomor((tpl && tpl.nomorPola) || N.pattern, { urut, kode: doc.kode, instansi: doc.tujuan === 'internal' ? N.internal : N.external, unit: S.kop.unit,
       iso: doc.tanggal, digits: Number(N.digits) || 3, hijriOffset: N.hijriOffset });
   }
 
@@ -457,7 +491,9 @@ const Store = (() => {
     doc.typeLabel = tpl.label; doc.layout = tpl.layout; doc.kode = tpl.kode;
     doc.sifat = tpl.sifat;
     // lampiran sepenuhnya dari admin
-    doc.lampiranOn = tpl.lampiranOn; doc.lampiranIsi = tpl.lampiranIsi; doc.lampiranJudul = tpl.lampiranJudul || tpl.label;
+    doc.lampiranOn = tpl.lampiranOn; doc.lampiranIsi = tpl.lampiranIsi; doc.lampiranJudul = tpl.lampiranJudul;
+    doc.lampiranTebal = tpl.lampiranTebal; doc.lampiranKiri = tpl.lampiranKiri;
+    doc.rincianRata = tpl.rincianRata; doc.tanggalGaya = tpl.tanggalGaya; doc.salamGap = tpl.salamGap;
     if (tpl.lampiranOn) doc.images = { ...(doc.images || {}), ...(tpl.images || {}) };
     const lt = tpl.lampiranText.split('\n').map(x => x.trim()).filter(Boolean).join('\n');
     doc.lampiran = doc.lampiranOn ? (lt && lt !== '-' ? lt : '1 (satu) berkas') : '-';

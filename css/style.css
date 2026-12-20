@@ -405,10 +405,17 @@ input, select, textarea { font: inherit; color: inherit; }
 .l-lamp-head { border-collapse: collapse; margin-bottom: 18pt; text-align: left; }
 .l-lamp-head td { padding: 0; vertical-align: top; }
 .l-lk { white-space: nowrap; padding-right: 4pt !important; } .l-lc { padding-right: 6pt !important; }
+.l-lamp-head .l-lv { width: 100%; text-align: justify; }
+/* bagian "..." lampiran yang belum diisi penulis (hanya di layar) */
+.l-slot { background: #fff4dc; box-shadow: 0 0 0 1px #f0c36d inset; border-radius: 2px; cursor: pointer; }
+.l-slot-ok { background: none; box-shadow: none; border-bottom: 1px dotted #c9a24a; }
+/* rincian "Label : isi" sejajar kalimat pembuka (tanpa jorok) */
+.l-body-rata .f-detail:not(.f-kons) { margin-left: 0; }
 .l-cc { margin-top: 18pt; }
 .l-cc ol { margin: 0; padding-left: .7cm; }
 @media print {
   .l-ph { background: none; color: inherit; font-style: normal; }
+  .l-slot { background: none; box-shadow: none; border: 0; }
 }
 .doc-status { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
 .doc-status.final { background: #e3f4ec; color: var(--ok); }
@@ -594,7 +601,14 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 /* ---------- Isi surat / lampiran, tanda tangan & stempel (putaran 4) ---------- */
 .src-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .src-tabs { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-.lamp-note { margin-left: auto; font-size: 12px; color: var(--muted); background: #f1f3f7; border-radius: 999px; padding: 4px 11px; white-space: nowrap; }
+.lamp-note { margin-left: auto; font: 600 12px var(--sans); color: var(--brand); background: var(--brand-2); border: 1px solid #c9d5ee; border-radius: 999px; padding: 4px 11px; white-space: nowrap; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.lamp-note:hover:not(:disabled) { border-color: var(--brand); }
+.lamp-note:disabled { cursor: default; color: var(--muted); background: #f1f3f7; border-color: transparent; font-weight: 500; }
+.lamp-note[hidden] { display: none; }
+.lamp-modal { max-width: 560px; }
+.lamp-fields { display: grid; gap: 8px; max-height: 60vh; overflow: auto; padding: 2px; margin: 8px 0 4px; }
+.lamp-slot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 10px; align-items: center; font-size: 13px; color: #3f4757; }
+.lamp-slot input { font-size: 14px; }
 .src-tabs [data-src] { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 3px 11px; font-size: 12px; color: var(--muted); }
 .src-tabs [data-src].on { background: var(--brand); border-color: var(--brand); color: #fff; }
 .src-tabs [data-src]:not(.on):hover { border-color: var(--brand); color: var(--brand); }

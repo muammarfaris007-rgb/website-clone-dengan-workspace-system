@@ -135,7 +135,8 @@ const Formatter = (() => {
   const ALIGN_CLASS = { kiri: 'f-left', tengah: 'f-center', rata: 'f-justify', kanan: 'f-right' };
   const IMG_DATA = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
   // "Hari/Tanggal : Senin" -> rincian yang titik duanya sejajar
-  const DETAIL = /^([^:|\[>#\s][^:]{0,31}?)\s+:\s*(.*)$/;
+  const DETAIL_RE = /^([^:|\[>#\s][^:]{0,31}?)(?:\s+:\s*(.*)|:\s+(\S.*))$/;
+  const detailMatch = line => { const m = line.match(DETAIL_RE); return m ? [m[0], m[1], m[2] != null ? m[2] : m[3]] : null; };
   const MARKER = /^([a-z]|\d{1,2})[.)]\s+(.*)$/;
   const KONS = /^(menimbang|mengingat|memperhatikan|membaca|mendengar|menetapkan|kesatu|kedua|ketiga|keempat|kelima|keenam|ketujuh|kedelapan|kesembilan|kesepuluh|pertama)\b/i;
 
@@ -159,9 +160,13 @@ const Formatter = (() => {
   }
 
   // Isi surat: paragraf, daftar, rincian sejajar (termasuk konsideran a., b.), tabel, gambar, kutipan
-  function renderBody(body, images = {}) {
+  // baris tabel: diawali | atau berisi tab (hasil tempel dari Word/Excel)
+  const isRow = raw => raw.trim().startsWith('|') || /\S\t|\t\S/.test(raw);
+  const rowCells = raw => raw.trim().startsWith('|') ? raw.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim()) : raw.replace(/^\s+$/, '').split('\t').map(c => c.trim());
+  function renderBody(body, images = {}, opts = {}) {
     const out = [];
     const src = String(body || '').replace(/\r/g, '').split('\n');
+    const dkStyle = opts.dkW ? ` style="min-width:${cm(opts.dkW)}"` : '';
     let para = [], list = null, quote = [], detail = [];
 
     const flushPara = () => {
@@ -185,7 +190,7 @@ const Formatter = (() => {
     const flushDetail = () => {
       // konsideran/diktum SK: rata margin kiri-kanan
       const kons = detail.some(d => d.items || KONS.test(d.k));
-      const rows = detail.map(d => `<tr><td class="f-dk">${inline(d.k)}</td><td class="f-dc">:</td><td class="f-dv">${valueHtml(d)}</td></tr>`).join('');
+      const rows = detail.map(d => `<tr><td class="f-dk"${kons ? '' : dkStyle}>${inline(d.k)}</td><td class="f-dc">:</td><td class="f-dv">${valueHtml(d)}</td></tr>`).join('');
       if (detail.length) out.push(kons ? { kons: rows } : `<table class="f-detail">${rows}</table>`);
       detail = [];
     };
@@ -218,15 +223,16 @@ const Formatter = (() => {
         flushList(); flushDetail();
         if (para.length) { const q = quote; quote = []; flushPara(); quote = q; }
         quote.push(m[1]);
-      } else if ((m = line.match(/^\[tabel\s*:?\s*([^\]]*)\]/i))) {
+      } else if ((m = line.match(/^\[tabel\s*:?\s*([^\]]*)\]/i)) || isRow(src[i])) {
         flush();
         const tagLine = i;
-        const { o, rest } = parseOpts(m[1].split('|').map(x => x.trim()));
+        const { o, rest } = parseOpts(m ? m[1].split('|').map(x => x.trim()) : []);
         const cap = rest.join(' | ').trim();
         const rows = [];
-        while (i + 1 < src.length && src[i + 1].trim().startsWith('|')) {
+        if (!m) i--;
+        while (i + 1 < src.length && isRow(src[i + 1])) {
           i++;
-          const cells = src[i].trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+          const cells = rowCells(src[i]);
           if (cells.every(c => /^:?-{2,}:?$/.test(c))) continue;
           rows.push(cells);
         }
@@ -250,7 +256,7 @@ const Formatter = (() => {
         flushPara(); flushDetail();
         if (!list || list.tag !== 'ol') { flushList(); list = { tag: 'ol', items: [] }; }
         list.items.push(m[1]);
-      } else if ((m = line.match(DETAIL)) && m[1].trim().split(/\s+/).length <= 4) {
+      } else if ((m = detailMatch(line)) && m[1].trim().split(/\s+/).length <= 4) {
         flushList(); flushPara();
         const v = m[2], mk = v.match(MARKER);
         detail.push(mk ? { k: m[1].trim(), items: [{ m: v.slice(0, v.indexOf(mk[2])).trim(), t: mk[2] }] } : { k: m[1].trim(), v });
@@ -434,19 +440,21 @@ const Formatter = (() => {
     const name = t => `<b><u>${t.nama ? escapeHtml(t.nama) : ph('Nama Lengkap', plain)}</u></b>`;
     const auth = rowsHtml(doc.authority, 'l-auth');
     const salam = !naskah && !!doc.salam;
-    // surat bersalam: tempat dan tanggal di atas pihak berwenang, huruf depannya sejajar "Kepada Yth."
+    // tempat dan tanggal gaya Surat Undangan (kota, tanggal Hijriah di atas Masehi) di atas pihak berwenang:
+    // surat bersalam, atau naskah (Surat Tugas, Keterangan, Mandat) yang diatur admin begitu
+    const kota = salam || (naskah && doc.tanggalGaya === 'kota');
     const date = tanggal(doc.tanggal);
     // tanggal Hijriah (bergaris bawah) di atas Masehi; H dan M rata ke margin kanan, seperti "Pada Tanggal" SK
     const N = S.numbering || {}, d = parseDate(doc.tanggal);
     const h = d && N.showHijri !== false ? hijri(doc.tanggal, N.hijriOffset) : null;
     const pl = doc.tempat ? escapeHtml(doc.tempat) + ',' : '';
-    const fit = salam ? salamFit(doc, S, tpl) : null;
+    const fit = kota ? salamFit(doc, S, tpl) : null;
     const spl = fit && fit.place ? escapeHtml(fit.place) + ',' : pl;
-    const sDate = !salam ? '' : h
+    const sDate = !kota ? '' : h
       ? `<table class="l-penetapan l-sdate-t"><tr><td class="l-pk">${spl}</td><td class="l-pd l-pu">${h.day} ${h.monthName}</td><td class="l-py l-pu">${h.year} H</td></tr>
           <tr><td></td><td class="l-pd">${d.getDate()} ${BULAN[d.getMonth()]}</td><td class="l-py">${d.getFullYear()} M</td></tr></table>`
       : `<p class="l-sdate">${spl}${spl && date ? ' ' : ''}${date ? escapeHtml(date) : ph('Tanggal', plain)}</p>`;
-    const pen = naskah ? penetapan(doc, S, plain) : sDate;
+    const pen = naskah && !kota ? penetapan(doc, S, plain) : sDate;
     const signers = two ? [doc.ttd || {}, doc.ttd2 || {}] : [doc.ttd || {}];
     // stempel menempel pada penanda tangan kanan (pimpinan)
     const gap = i => `<div class="l-sign-gap" style="height:${cm(L.gap)}">${markImg(doc, i ? 'sig2' : 'sig1')}${i === signers.length - 1 ? markImg(doc, 'stamp') : ''}</div>`;
@@ -460,7 +468,7 @@ const Formatter = (() => {
     };
     // satu penanda tangan pada surat dinas: blok kanan, rata tengah seperti biasa
     const center = !two && !naskah && !salam;
-    const rs = salam ? fit.rs : L.rightStart;
+    const rs = kota ? fit.rs : L.rightStart;
     const li = L.leftIndent + (salam ? SALAM_K : 0);
     const ind = c => li ? `<div style="padding-left:${cm(li)}">${c}</div>` : c;
     const rows = [];
@@ -469,24 +477,75 @@ const Formatter = (() => {
     else if (pen) rows.push(['', pen]);
     if (auth) rows.push(['', `<div class="l-auth-wrap">${auth}</div>`]);
     rowsOf(f => two ? [ind(f(signers[0], 0)), f(signers[1], 1)] : ['', f(signers[0], 0)]).forEach(c => rows.push(c));
-    return `<table class="l-close${center ? ' l-close-center' : ''}${salam ? ' l-close-salam' : ''}"${salam ? ` data-rs="${rs}" data-fit="${fit.mode}" data-start="${fit.start}" data-place="${escapeHtml(fit.place)}"` : ''}><colgroup><col style="width:${cm(rs)}"><col></colgroup>${rows.map(([a, b]) => a === null
+    return `<table class="l-close${center ? ' l-close-center' : ''}${kota ? ' l-close-salam' : ''}"${kota ? ` data-rs="${rs}" data-fit="${fit.mode}" data-start="${fit.start}" data-place="${escapeHtml(fit.place)}"` : ''}><colgroup><col style="width:${cm(rs)}"><col></colgroup>${rows.map(([a, b]) => a === null
       ? `<tr><td class="l-cr l-cspan" colspan="2">${b}</td></tr>` : `<tr><td class="l-cl">${a}</td><td class="l-cr">${b}</td></tr>`).join('')}</table>`;
   }
 
-  // Halaman lampiran: kepala di kanan (Lampiran/Nomor/Tanggal/Perihal), lalu isi lampiran
+  // Halaman lampiran: kepala satu baris (Lampiran : judul, nomor, tentang) rata kiri-kanan, lalu isi lampiran
+  function lampHeadText(doc, plain, no) {
+    const judul = doc.layout === 'naskah' ? lines(doc.judul || doc.typeLabel).join(' ') : (doc.typeLabel || 'Surat');
+    const per = doc.perihal ? inline(lines(doc.perihal).join(' ')) : ph(doc.useTentang ? 'Tentang' : 'Perihal', plain);
+    const val = { judul: escapeHtml(judul), nomor: no, tentang: per, perihal: per, tanggal: escapeHtml(tanggal(doc.tanggal)) || ph('Tanggal', plain), jenis: escapeHtml(doc.typeLabel || 'Surat') };
+    const keys = Object.keys(val);
+    let t = lampHeadPattern(doc);
+    keys.forEach((k, i) => { t = t.split(`{${k}}`).join(`\u0003${i}\u0003`); });
+    return inline(t).replace(/\u0003(\d+)\u0003/g, (m, i) => val[keys[i]]);
+  }
   function lampiranPage(doc, S, plain, tpl, ka, is, no, kopHtml) {
-    const L = layoutOf(tpl, 'signLayout', SIGN_DEF);
-    const row = (k, v, nw) => `<tr><td class="l-lk">${k}</td><td class="l-lc">:</td><td class="l-lv"${nw ? ' style="white-space:nowrap"' : ''}>${v}</td></tr>`;
-    const head = `<table class="l-lamp-head"${ka} style="margin-left:${cm(Math.min(L.rightStart, 12))}">
-      ${row('Lampiran', escapeHtml(doc.lampiranJudul || ((doc.typeLabel || 'Surat').replace(/^surat\b/i, 'Surat'))))}
-      ${row('Nomor', no, 1)}
-      ${row('Tanggal', escapeHtml(tanggal(doc.tanggal)) || ph('Tanggal', plain), 1)}
-      ${row(doc.useTentang ? 'Tentang' : 'Perihal', doc.perihal ? inline(lines(doc.perihal).join(' ')) : ph('Perihal', plain))}
-    </table>`;
-    const body = String(doc.lampiranIsi || '').trim() ? renderBody(doc.lampiranIsi, doc.images || {}) : `<p class="f-p">${ph('Isi lampiran belum diisi: Admin → Jenis Surat → Lampiran', plain)}</p>`;
+    const left = numOr(doc.lampiranKiri, 0);
+    const bold = doc.lampiranTebal !== false ? 'font-weight:bold;' : '';
+    const kst = (ka.match(/style="([^"]*)"/) || [])[1] || '';
+    const head = `<table class="l-lamp-head" style="${kst}${kst ? ';' : ''}${bold}margin-left:${cm(left)};width:calc(100% - ${cm(left)})"><tr><td class="l-lk">Lampiran</td><td class="l-lc">:</td><td class="l-lv">${lampHeadText(doc, plain, no)}</td></tr></table>`;
+    const filled = lampSlots(doc.lampiranIsi, doc.lampiranFill || [], !plain).text;
+    let body = String(doc.lampiranIsi || '').trim() ? renderBody(filled, doc.images || {}) : `<p class="f-p">${ph('Isi lampiran belum diisi: Admin → Jenis Surat → Lampiran', plain)}</p>`;
+    body = body.replace(/\u0001(\d+)(f?)\u0002([^\u0004]*)\u0004/g, (m, i, f, t) => `<span class="l-slot${f ? ' l-slot-ok' : ''}" data-slot="${i}">${t}</span>`);
     // halaman lampiran juga memakai kop (tanpa Bismillah); di pratinjau tampil sebagai salinan
     const ghost = kopHtml ? `<div class="l-kop-block l-kop-ghost" aria-hidden="true">${kopHtml.replace('<p class="l-kop-line">', '<p class="l-kop-line" style="margin-bottom:0">').replace(/ data-logo="(left|right)"/g, '')}</div>` : '';
-    return `<section class="f-page f-letter f-lamp" data-src="lampiran">${ghost}${head}<div class="l-body" data-src="lampiran"${is ? ` style="${is}"` : ''}>${body}</div></section>`;
+    return `<section class="f-page f-letter f-lamp" data-src="lampiran">${ghost}${head}<div class="l-body${doc.rincianRata ? ' l-body-rata' : ''}" data-src="lampiran"${is ? ` style="${is}"` : ''}>${body}</div></section>`;
+  }
+
+  // ---------- Isian lampiran: bagian "..." pada lampiran baku diisi penulis di workspace ----------
+  const SLOT = /\.{3,}|…+/g;
+  // Menelusuri setiap "..." pada lampiran baku: label (untuk formulir isian) dan teks setelah diisi.
+  function lampSlots(isi, fills = [], mark = false) {
+    const labels = [], out = [];
+    let n = 0, header = null, rowNo = 0, inTable = false;
+    String(isi || '').replace(/\r/g, '').split('\n').forEach(raw => {
+      const t = raw.trim();
+      if (/^\[(tabel|gambar)/i.test(t)) { header = null; rowNo = 0; inTable = /^\[tabel/i.test(t); out.push(raw); return; }
+      const row = isRow(raw);
+      if (!row) { inTable = false; header = null; rowNo = 0; }
+      let cells = null;
+      if (row) { cells = rowCells(raw); if (cells.every(c => /^:?-{2,}:?$/.test(c))) { out.push(raw); return; } if (!header) { header = cells; } else rowNo++; }
+      const dm = !row && detailMatch(t);
+      let col = 0, pos = 0;
+      const line = raw.replace(SLOT, (m0, off) => {
+        const i = n++;
+        let label;
+        if (row) {
+          const before = raw.slice(0, off);
+          col = before.trim().startsWith('|') || raw.trim().startsWith('|') ? (before.match(/\|/g) || []).length - 1 : (before.match(/\t/g) || []).length;
+          const head = header && header !== cells ? header[col] : '';
+          const first = cells[0] && !/\.{3,}|…/.test(cells[0]) ? cells[0] : String(rowNo || 1);
+          label = header === cells ? `Judul kolom ${col + 1}` : `${head || 'Kolom ' + (col + 1)} · baris ${first}`;
+        } else if (dm) label = dm[1].trim();
+        else label = (raw.slice(Math.max(0, off - 40), off).trim() + ' [....] ' + raw.slice(off + m0.length, off + m0.length + 25).trim()).trim();
+        labels.push(label.replace(/\*\*|__|\[\/?gaya[^\]]*\]/g, ''));
+        pos = off;
+        const v = String(fills[i] == null ? '' : fills[i]).replace(/[\r\n]+/g, ' ').trim();
+        const val = v ? (row ? v.replace(/\|/g, '/').replace(/\t/g, ' ') : v) : m0;
+        return mark ? `\u0001${i}${v ? 'f' : ''}\u0002${val}\u0004` : val;
+      });
+      out.push(line);
+    });
+    return { labels, text: out.join('\n') };
+  }
+  // Kepala halaman lampiran, satu baris: "Lampiran : {judul} Nomor: {nomor} Tentang {tentang}"
+  function lampHeadPattern(doc) {
+    const tail = doc.useTentang ? 'Tentang {tentang}' : 'Perihal {perihal}';
+    const p = String(doc.lampiranJudul || '').trim();
+    if (!p) return `{judul} Nomor: {nomor} ${tail}`;
+    return p.includes('{') ? p : `${p} Nomor: {nomor} ${tail}`;
   }
 
   // isi baris "Lampiran": satu baris satu isian, gaya per baris dari admin (seperti TENTANG)
@@ -498,6 +557,22 @@ const Formatter = (() => {
   }
   // gaya kelengkapan surat (ka = ' style="..."') ditambah jorok kiri (cm)
   const sty2 = (ka, left) => ` style="${[(ka.match(/style="([^"]*)"/) || [])[1], `margin-left:${cm(left)}`].filter(Boolean).join(';')}"`;
+
+  // Lebar kolom label rincian (cm) yang sama untuk semua blok rincian dalam isi surat, supaya titik dua sejajar
+  function detailKeyW(body, doc) {
+    if (typeof Store === 'undefined' || !Store.formatOf || typeof document === 'undefined') return 0;
+    const f = Store.formatOf(doc), isi = (doc.style || {}).isi || {};
+    const font = FONT_STACK[isi.font] ? isi.font : f.font, size = Number(isi.size) >= 6 ? Number(isi.size) : f.size;
+    let w = 0;
+    String(body || '').split('\n').forEach(l => {
+      const m = detailMatch(l.trim());
+      if (!m || m[1].trim().split(/\s+/).length > 4 || KONS.test(m[1]) || MARKER.test(m[2] || '')) return;
+      const k = m[1].trim().replace(/\*\*|__|\[\/?gaya[^\]]*\]/g, '');
+      w = Math.max(w, textCm(k, font, size, /\*\*/.test(m[1])));
+    });
+    // + padding kanan sel (6 pt): min-width memakai border-box
+    return w ? Math.round((w + 0.212 + 0.03) * 100) / 100 : 0;
+  }
 
   // Surat lengkap. settings: pengaturan admin (kop). plain: tanpa penanda isian kosong (untuk Word)
   function render(doc, { settings = null, plain = false, word = false } = {}) {
@@ -545,7 +620,11 @@ const Formatter = (() => {
       const to = lines(doc.kepada).map(l => l.replace(/^(kepada\s*)?yth\.?\s*/i, '')).filter(Boolean);
       // nama/jabatan tujuan tebal, "di" biasa, "Tempat" tebal bergaris bawah
       const toHtml = to.map(l => /^tempat\.?$/i.test(l) ? `<span class="l-to-place"><b><u>${inline(l)}</u></b></span>` : /^di$/i.test(l) ? inline(l) : `<b>${inline(l)}</b>`).join('<br>');
-      parts.push(`<table class="l-meta l-meta-salam"${ka}><colgroup><col style="width:${cm(SALAM_K)}"><col style="width:${cm(SALAM_C)}"><col style="width:${cm(vw)}"><col></colgroup>
+      const fl = typeof Store !== 'undefined' && Store.formatOf ? Number(Store.formatOf(doc).line) || 1.15 : 1.15;
+      const kl = Number(((doc.style || {}).kel || {}).line) || fl;
+      const gapLines = numOr(doc.salamGap, 1);
+      const mst = [(ka.match(/style="([^"]*)"/) || [])[1], `margin-bottom:${Math.round(gapLines * kl * 1000) / 1000}em`].filter(Boolean).join(';');
+      parts.push(`<table class="l-meta l-meta-salam" style="${mst}"><colgroup><col style="width:${cm(SALAM_K)}"><col style="width:${cm(SALAM_C)}"><col style="width:${cm(vw)}"><col></colgroup>
         ${row('Nomor', no)}
         ${row('Lamp', lampVal(doc, tpl))}
         ${row('Perihal', `<b>${doc.perihal ? inline(doc.perihal) : ph('Perihal surat', plain)}</b>`, `<p>Kepada Yth.<br>${to.length ? toHtml : ph('Nama/jabatan penerima', plain)}</p>`)}
@@ -567,7 +646,8 @@ const Formatter = (() => {
 
     const salam = !naskah && !!doc.salam;
     const bs = [is, salam ? `margin-left:${cm(SALAM_K)}` : ''].filter(Boolean).join(';');
-    parts.push(`<div class="l-body${salam ? ' l-body-salam' : ''}" data-src="body"${bs ? ` style="${bs}"` : ''}>${renderBody(doc.body, doc.images || {})}</div>`);
+    const rata = salam || !!doc.rincianRata;
+    parts.push(`<div class="l-body${salam ? ' l-body-salam' : ''}${rata ? ' l-body-rata' : ''}" data-src="body"${bs ? ` style="${bs}"` : ''}>${renderBody(doc.body, doc.images || {}, { dkW: detailKeyW(doc.body, doc) })}</div>`);
     if (salam) {
       const st = lines(doc.salamTutup);
       if (st.length) parts.push(`<div class="l-salam l-salam-tutup"${sty2(ka, SALAM_K)}>${st.map(l => `<p>${inline(l)}</p>`).join('')}</div>`);
@@ -600,11 +680,11 @@ const Formatter = (() => {
         ...lines(doc.kepada).map(l => l.replace(/^(kepada\s*)?yth\.?\s*/i, '')).filter(Boolean), '');
     }
     out.push(String(doc.body || '').replace(/\[(kiri|tengah|rata|kanan)\]\s*/gi, '').replace(/\[gambar[^\]]*\]/gi, '[gambar]').replace(/\[tabel[^\]]*\]/gi, '').replace(/\[gaya [^\]]*\]|\[\/gaya\]/gi, ''), '');
-    if (doc.layout !== 'naskah' && doc.salam) {
+    if (doc.layout !== 'naskah' && doc.salam || doc.layout === 'naskah' && doc.tanggalGaya === 'kota') {
       const N = S.numbering || {};
-      out.push(...lines(doc.salamTutup), '', `${doc.tempat ? doc.tempat + ', ' : ''}${N.showHijri === false ? '' : tanggalH(doc.tanggal, N.hijriOffset) + ' / '}${tanggal(doc.tanggal)}${N.showHijri === false ? '' : ' M'}`, '');
+      out.push(...(doc.layout !== 'naskah' ? lines(doc.salamTutup) : []), '', `${doc.tempat ? doc.tempat + ', ' : ''}${N.showHijri === false ? '' : tanggalH(doc.tanggal, N.hijriOffset) + ' / '}${tanggal(doc.tanggal)}${N.showHijri === false ? '' : ' M'}`, '');
     }
-    if (doc.layout === 'naskah') {
+    if (doc.layout === 'naskah' && doc.tanggalGaya !== 'kota') {
       const N = S.numbering || {};
       out.push(`Ditetapkan di : ${doc.tempat || ''}`, `Pada Tanggal  : ${N.showHijri === false ? '' : tanggalH(doc.tanggal, N.hijriOffset) + ' / '}${tanggal(doc.tanggal)} M`, '');
     }
@@ -618,7 +698,10 @@ const Formatter = (() => {
     });
     const cc = lines(doc.tembusan);
     if (cc.length) out.push('Tembusan:', ...cc.map((c, i) => `${i + 1}. ${c.replace(/^\d+[.)]\s*/, '')}`));
-    if (doc.lampiranOn) out.push('', '-'.repeat(60), `Lampiran ${doc.lampiranJudul || doc.typeLabel || 'Surat'}`, `Nomor   : ${doc.nomor || '....'}`, `Tanggal : ${tanggal(doc.tanggal)}`, '', String(doc.lampiranIsi || '').replace(/\[gaya [^\]]*\]|\[\/gaya\]/gi, ''));
+    if (doc.lampiranOn) {
+      const tmp = document.createElement('div'); tmp.innerHTML = lampHeadText(doc, true, escapeHtml(doc.nomor || '....'));
+      out.push('', '-'.repeat(60), `Lampiran : ${tmp.textContent}`, '', lampSlots(doc.lampiranIsi, doc.lampiranFill || []).text.replace(/\[gaya [^\]]*\]|\[\/gaya\]/gi, ''));
+    }
     return out.join('\n');
   }
 
@@ -731,5 +814,5 @@ const Formatter = (() => {
       <p style="margin:6px 0 0;text-align:${f.align};text-indent:${f.indent}cm">Contoh paragraf: ${escapeHtml(describe(f))} (atas-kanan-bawah-kiri).</p>`;
   }
 
-  return { render, renderBody, plainText, SPACING_DEF, SIGN_DEF, MARK_DEF, markOf, layoutOf, kop, kopRows, rowStyle, gayaOpts, scopeStyle, WRAP, tanggal, tanggalH, hijri, hariTanggal, todayIso, nomor, ROMAN, BULAN, BULAN_H, BINGKAI, FONT_STACK, cssVars, paperOf, printCss, wordCss, fillForm, readForm, describe, sample };
+  return { render, renderBody, plainText, lampSlots, lampHeadPattern, SPACING_DEF, SIGN_DEF, MARK_DEF, markOf, layoutOf, kop, kopRows, rowStyle, gayaOpts, scopeStyle, WRAP, tanggal, tanggalH, hijri, hariTanggal, todayIso, nomor, ROMAN, BULAN, BULAN_H, BINGKAI, FONT_STACK, cssVars, paperOf, printCss, wordCss, fillForm, readForm, describe, sample };
 })();

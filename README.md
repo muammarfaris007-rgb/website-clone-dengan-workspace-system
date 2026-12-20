@@ -53,14 +53,18 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
   - **Unduh agenda** (.csv untuk Excel) mengikuti saringan yang aktif, lengkap dengan tanggal Hijriah.
   - *Nomor terakhir* per kode untuk tahun penomoran berjalan dan *Surat per bulan*; klik barisnya untuk menyaring.
   - *Buat cepat*: tiga jenis surat yang paling sering dipakai. Pintasan: `/` cari, `N` surat baru.
-- **Surat baru** dari jenis: Undangan, Permohonan, Pemberitahuan, Keterangan, Tugas, Pengumuman,
+- **Surat baru** dari jenis: Undangan, Permohonan, Pemberitahuan, Keterangan, Tugas, **Mandat**, Pengumuman,
   Berita Acara, **Surat Keputusan**, atau Kosong. Kalimat pembuka dan penutup sudah disiapkan.
 - **Surat dinas bersalam** (bawaan Surat Undangan; bisa dipilih untuk jenis lain di Admin → Jenis Surat → Bentuk):
   Nomor, Lamp, dan Perihal rata margin kiri dengan titik dua sejajar (tanpa Sifat); *Kepada Yth.* di kanan, sebaris
   dengan Perihal. Di bawahnya *Assalamu'alaikum Wr. Wb.*, isi surat, *Billahittaufiq Wal Hidayah*, dan
   *Wassalamu'alaikum Wr. Wb.*, semuanya mulai sejajar titik dua (salam dicetak tebal miring dan bisa diubah admin).
   Nama/jabatan tujuan tebal, *Tempat* tebal bergaris bawah; rincian (Hari/Tanggal, Waktu, ...) sejajar salam.
+  Antara *Kepada Yth.* dan salam pembuka ada baris kosong sebanyak yang diatur admin (bawaan Surat Undangan: 5 baris).
   Lalu tempat dan tanggal surat (Hijriah bergaris bawah di atas Masehi, H dan M rata margin kanan), pihak berwenang, dan tanda tangan, dengan huruf depan sejajar *Kepada Yth.*
+- **Surat Tugas, Surat Keterangan, dan Surat Mandat**: rincian `Nama : ...`, `Jabatan : ...`, `Keperluan : ...` mulai
+  sejajar kalimat pembuka (tanpa jorok) dengan titik dua lurus, juga antarblok rincian. Tempat dan tanggal surat seperti
+  Surat Undangan (kota sebaris tanggal Hijriah, Masehi di bawahnya), bukan *Ditetapkan di / Pada Tanggal*.
 - **Surat Keputusan (SK)**: judul, nomor, *TENTANG* (pokok keputusan), garis pembatas, lalu konsideran
   (Menimbang, Mengingat, Memperhatikan) dan diktum (KESATU, KEDUA, ...). Titik dua *Menetapkan* dan diktum
   sejajar dengan titik dua konsideran di atasnya, meski diselingi baris *MEMUTUSKAN* (juga di file Word).
@@ -73,16 +77,18 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
 - **Tanda tangan dan stempel**: admin memilih per jenis surat apakah dibubuhkan (gambar dari tab Penanda Tangan
   dan Kop Surat). Di pratinjau workspace, seret untuk memindahkan dan tarik sudut kanan bawah untuk mengubah ukuran.
   Latar putih hasil pindai dibuat transparan otomatis.
-- **Lampiran baku**: halaman lampiran dan isinya diatur admin per jenis surat (Admin → Jenis Surat → Lampiran),
-  bukan di workspace. Workspace hanya menandai *+ halaman lampiran baku* di atas kotak tulis; halaman lampiran dicetak
-  di halaman baru dengan kepala Lampiran (judul dari admin), Nomor, Tanggal, Perihal/Tentang yang terisi otomatis.
+- **Lampiran baku**: format halaman lampiran diatur admin per jenis surat (Admin → Jenis Surat → Lampiran).
+  Di workspace hanya bagian bertanda `....` yang diisi, lewat tombol **Isi lampiran** di atas kotak tulis (angka merah =
+  bagian yang belum diisi) atau dengan mengeklik bagian berwarna kuning di pratinjau. Bagian yang dikosongkan tetap
+  dicetak titik-titik. Kepala lampiran satu baris, rata kiri-kanan dan tebal:
+  `Lampiran : {judul naskah} Nomor: {nomor surat} Tentang {Tentang}`.
 - **Workspace** (`workspace.html`):
   - Hanya kotak tulis dan pratinjau. Tombol **Data Surat** (Ctrl+Shift+D) membuka isian yang berbeda tiap surat:
     nomor, kode instansi, tempat, tanggal, perihal, Kepada Yth., judul naskah, dan daftar periksa sebelum cetak.
     Angka merah pada tombol = bagian yang belum lengkap.
   - Sifat, baris Lampiran, tembusan, kop, penanda tangan, tanda tangan, dan stempel diatur admin per jenis surat
     dan dipasang ulang setiap kali surat dibuka, jadi selalu mengikuti pengaturan admin terbaru.
-  - Tombol **Ambil nomor**: nomor urut berikutnya sesuai pola admin, misalnya `007/UND/A/VII/1448`
+  - Tombol **Ambil nomor**: nomor urut berikutnya sesuai pola admin, misalnya `007/B/UND/VII/1448` (SK: `007/SK/A/VII/1448`)
     (`A` internal, `B` eksternal, `VII` = bulan Hijriah Rajab, `1448` = tahun Hijriah).
   - **Ikon huruf, warna, ukuran, dan spasi** (spasi baris, sebelum dan sesudah paragraf) di toolbar isi surat
     dan di jendela Data Surat (untuk kelengkapan surat). Blok teks dulu untuk mengubah teks terpilih saja
@@ -137,10 +143,13 @@ Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun be
     gaya isi surat dan gambar yang disisipkan ikut tersimpan di jenis surat dan terbawa ke surat baru.
     Kolom satu baris (perihal, Kepada Yth., tembusan, alamat dan kontak kop, jabatan) memunculkan toolbar kecil
     (B I U, huruf, warna, ukuran, spasi) saat diklik.
-  - **Lampiran (baku)**: centang *Jenis surat ini memakai halaman lampiran*, lalu isi **judul kepala lampiran**
-    (kosong = nama jenis surat), tulisan baris *Lampiran* per baris dengan huruf, ukuran, warna, dan
-    tebal/miring/garis bawah tiap baris (mis. `1 (satu) berkas`), dan **isi lampiran** (boleh berisi tabel dan
-    rincian). Isinya dipakai semua surat jenis itu, termasuk yang sudah dibuat, dan tidak diubah di workspace.
+  - **Lampiran (baku)**: centang *Jenis surat ini memakai halaman lampiran*, lalu atur **kalimat kepala lampiran**
+    (bawaan `{judul} Nomor: {nomor} Tentang {tentang}`; kode lain: `{tanggal}`), tebal atau tidak, jorok dari margin
+    kiri, tulisan baris *Lampiran* per baris (mis. `1 (satu) berkas`), dan **isi lampiran** (boleh berisi tabel dan
+    rincian). Tulis `....` di bagian yang boleh diisi penulis; bagian lain tidak bisa diubah di workspace.
+  - **Isi surat → Rincian sejajar kalimat pembuka** dan **Tata letak → Tempat dan tanggal surat** (*Ditetapkan di /
+    Pada Tanggal* atau *Kota, tanggal Hijriah/Masehi* seperti Surat Undangan), serta **Baris kosong antara Kepada Yth.
+    dan salam pembuka** untuk surat bersalam.
 - Panel **Pratinjau** di setiap halaman admin ikut terlihat saat halaman digulir, bisa digulir sendiri,
   dan tombol **Perbesar** membukanya dalam ukuran besar.
 - Tampilan admin: satu baris menu bagian berikon, judul dan keterangan tiap bagian, daftar pedoman/jenis surat
@@ -159,7 +168,8 @@ Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun be
 - **Penomoran**: pola nomor dengan token `{urut}` `{kode}` `{instansi}` (A internal / B eksternal) `{unit}`
   `{bulan}` (bulan Hijriah, Romawi) `{tahun}` (tahun Hijriah, mis. 1448) `{bulanM}` (bulan Masehi, Romawi)
   `{tahunM}` (tahun Masehi) `{blnH}` `{bln}`, jumlah digit, reset tahunan (bawaan: tahun Hijriah),
-  koreksi tanggal Hijriah (±hari), dan nomor terakhir per kode.
+  koreksi tanggal Hijriah (±hari), dan nomor terakhir per kode. **Pola umum** `{urut}/{instansi}/{kode}/{bulan}/{tahun}`
+  dipakai semua jenis, kecuali yang diberi **pola khusus**: bawaannya Surat Keputusan `{urut}/{kode}/{instansi}/{bulan}/{tahun}`.
 - **Pengguna** (dengan server): nama, unit kerja, dan peran; tambah, ubah, reset kata sandi, ubah peran, atau hapus akun.
 - **Keamanan & Data**: ganti kata sandi, buka/tutup pendaftaran mandiri, ekspor/impor pengaturan (.json).
 
@@ -174,7 +184,7 @@ Semua markup bisa diketik sendiri atau dibuat lewat **toolbar** di atas editor
 | Ketik | Hasil |
 |---|---|
 | baris kosong | paragraf baru |
-| `Nama : Budi` (spasi sebelum titik dua) | rincian, titik dua otomatis sejajar |
+| `Nama : Budi` atau `Nama: Budi` | rincian, titik dua otomatis sejajar (juga antarblok) |
 | `- butir` / `1. butir` | daftar |
 | `## Peserta` | judul bagian (tebal) |
 | `**tebal**` / `*miring*` / `__garis bawah__` | huruf tebal / miring / bergaris bawah |
@@ -182,7 +192,8 @@ Semua markup bisa diketik sendiri atau dibuat lewat **toolbar** di atas editor
 | `> kutipan` | kutipan menjorok |
 | `[tengah]` / `[kiri]` / `[rata]` / `[kanan]` di awal paragraf | perataan paragraf |
 | `[gambar: keterangan \| id]` | gambar (dibuat lewat tombol gambar / tempel / seret) |
-| `[tabel]` diikuti baris `\| a \| b \|` | tabel, baris pertama jadi judul kolom |
+| `[tabel]` diikuti baris `\| a \| b \|` | tabel, baris pertama jadi judul kolom (baris `\|` tanpa `[tabel]` juga jadi tabel) |
+| tempel tabel dari Word/Excel | otomatis jadi `[tabel]` |
 | `[tabel: judul \| bingkai: luar \| garis: tebal \| lebar: 10,45,45]` | tabel dengan bingkai dan lebar kolom (%) |
 | `[gambar: ket \| id \| bingkai: ganda]` | gambar berbingkai |
 | `Menimbang : a. ...` lalu baris `b. ...` | konsideran dengan butir sejajar |
