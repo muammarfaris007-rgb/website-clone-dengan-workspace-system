@@ -375,28 +375,35 @@ const Formatter = (() => {
     measureCtx.font = `${bold ? 'bold ' : ''}${sizePt}pt ${FONT_STACK[font] || `"${font}", serif`}`;
     return measureCtx.measureText(txt).width / 37.795;
   }
+  // Singkatan nama daerah untuk baris tanggal yang sempit
+  const PLACE_ABBR = [[/^kabupaten\s+/i, 'Kab. '], [/^kota administrasi\s+/i, 'Kota Adm. '], [/^provinsi\s+/i, 'Prov. '],
+    [/^kecamatan\s+/i, 'Kec. '], [/^kelurahan\s+/i, 'Kel. '], [/^daerah istimewa\s+/i, 'D.I. ']];
+  const abbrPlace = p => PLACE_ABBR.reduce((t, [re, to]) => t.replace(re, to), String(p || ''));
   // Blok kanan surat bersalam (Kepada Yth., tanggal, pihak berwenang, penanda tangan kanan) selalu dimulai tepat di
-  // posisi yang diatur admin. Baris tanggal disesuaikan: "Kota, tanggal" bila muat; bila tidak, nama kota di baris
-  // sendiri; bila tetap tidak muat, tanggal melewati margin kanan (admin diberi tahu).
+  // posisi yang diatur admin. Nama kota selalu sebaris dengan tanggal Hijriah; skemanya menyesuaikan panjang teks:
+  //   1. nama kota lengkap, bila muat;  2. nama kota disingkat (Kabupaten -> Kab.), bila muat;
+  //   3. bila tetap tidak muat, hanya baris tanggal yang mulai lebih kiri secukupnya (berakhir di margin kanan).
   function salamFit(doc, S, tpl) {
     const L = layoutOf(tpl, 'signLayout', SIGN_DEF);
     const rs = Math.max(3, Math.min(14, L.rightStart));
+    const full = doc.tempat || '';
     const f = typeof Store !== 'undefined' && Store.formatOf ? Store.formatOf(doc) : null;
     const d = parseDate(doc.tanggal);
-    if (!f || !d) return { rs, mode: 'inline', over: 0 };
+    if (!f || !d) return { rs, place: full, mode: 'inline', start: rs };
     const kel = (doc.style || {}).kel || {};
     const font = FONT_STACK[kel.font] ? kel.font : f.font, size = Number(kel.size) >= 6 ? Number(kel.size) : f.size;
     const N = S.numbering || {}, h = N.showHijri === false ? null : hijri(doc.tanggal, N.hijriOffset);
-    const place = doc.tempat ? doc.tempat + ',' : '';
     const w = t => textCm(t, font, size);
     const pt = v => v * 0.03528;
     const dates = h ? Math.max(w(`${h.day} ${h.monthName}`) + w(`${h.year} H`), w(`${d.getDate()} ${BULAN[d.getMonth()]}`) + w(`${d.getFullYear()} M`)) + pt(9)
       : w(tanggal(doc.tanggal));
-    const avail = paperOf(f).w - f.left - f.right - rs;
-    const inline = (place ? w(place) + pt(4) : 0) + dates + 0.1;
-    if (inline <= avail) return { rs, mode: 'inline', over: 0 };
-    const stacked = Math.max(place ? w(place) : 0, dates) + 0.1;
-    return { rs, mode: 'stacked', over: Math.max(0, Math.round((stacked - avail) * 10) / 10) };
+    const content = paperOf(f).w - f.left - f.right;
+    const need = place => (place ? w(place + ',') + pt(4) : 0) + dates + 0.1;
+    const short = abbrPlace(full);
+    if (need(full) <= content - rs) return { rs, place: full, mode: 'inline', start: rs };
+    if (short !== full && need(short) <= content - rs) return { rs, place: short, mode: 'abbr', start: rs };
+    const start = Math.max(0, Math.floor((content - need(short)) * 10) / 10);
+    return { rs, place: short, mode: 'shift', start };
   }
   const MARK_DEF = { sig1: { x: 0.3, y: 0, w: 4 }, sig2: { x: 0.3, y: 0, w: 4 }, stamp: { x: -1.6, y: 0, w: 3.4 } };
   const numOr = (v, d) => (v === '' || v == null || !Number.isFinite(Number(v))) ? d : Number(v);
@@ -434,12 +441,11 @@ const Formatter = (() => {
     const h = d && N.showHijri !== false ? hijri(doc.tanggal, N.hijriOffset) : null;
     const pl = doc.tempat ? escapeHtml(doc.tempat) + ',' : '';
     const fit = salam ? salamFit(doc, S, tpl) : null;
-    const stack = fit && fit.mode === 'stacked' && pl;
+    const spl = fit && fit.place ? escapeHtml(fit.place) + ',' : pl;
     const sDate = !salam ? '' : h
-      ? `${stack ? `<p class="l-sdate">${pl}</p>` : ''}<table class="l-penetapan l-sdate-t"><tr>${stack ? '' : `<td class="l-pk">${pl}</td>`}<td class="l-pd l-pu">${h.day} ${h.monthName}</td><td class="l-py l-pu">${h.year} H</td></tr>
-          <tr>${stack ? '' : '<td></td>'}<td class="l-pd">${d.getDate()} ${BULAN[d.getMonth()]}</td><td class="l-py">${d.getFullYear()} M</td></tr></table>`
-      : stack ? `<p class="l-sdate">${pl}</p><p class="l-sdate">${escapeHtml(date)}</p>`
-      : `<p class="l-sdate">${pl}${pl && date ? ' ' : ''}${date ? escapeHtml(date) : ph('Tanggal', plain)}</p>`;
+      ? `<table class="l-penetapan l-sdate-t"><tr><td class="l-pk">${spl}</td><td class="l-pd l-pu">${h.day} ${h.monthName}</td><td class="l-py l-pu">${h.year} H</td></tr>
+          <tr><td></td><td class="l-pd">${d.getDate()} ${BULAN[d.getMonth()]}</td><td class="l-py">${d.getFullYear()} M</td></tr></table>`
+      : `<p class="l-sdate">${spl}${spl && date ? ' ' : ''}${date ? escapeHtml(date) : ph('Tanggal', plain)}</p>`;
     const pen = naskah ? penetapan(doc, S, plain) : sDate;
     const signers = two ? [doc.ttd || {}, doc.ttd2 || {}] : [doc.ttd || {}];
     // stempel menempel pada penanda tangan kanan (pimpinan)
@@ -458,11 +464,13 @@ const Formatter = (() => {
     const li = L.leftIndent + (salam ? SALAM_K : 0);
     const ind = c => li ? `<div style="padding-left:${cm(li)}">${c}</div>` : c;
     const rows = [];
-    if (pen) rows.push(['', pen]);
+    // baris tanggal surat bersalam yang tidak muat: mulai lebih kiri secukupnya, berakhir di margin kanan
+    if (pen && fit && fit.mode === 'shift') rows.push([null, `<div class="l-sdate-shift" style="margin-left:${cm(fit.start)}">${pen}</div>`]);
+    else if (pen) rows.push(['', pen]);
     if (auth) rows.push(['', `<div class="l-auth-wrap">${auth}</div>`]);
     rowsOf(f => two ? [ind(f(signers[0], 0)), f(signers[1], 1)] : ['', f(signers[0], 0)]).forEach(c => rows.push(c));
-    return `<table class="l-close${center ? ' l-close-center' : ''}${salam ? ' l-close-salam' : ''}"${salam ? ` data-rs="${rs}" data-fit="${fit.mode}" data-over="${fit.over}"` : ''}><colgroup><col style="width:${cm(rs)}"><col></colgroup>${rows.map(([a, b]) =>
-      `<tr><td class="l-cl">${a}</td><td class="l-cr">${b}</td></tr>`).join('')}</table>`;
+    return `<table class="l-close${center ? ' l-close-center' : ''}${salam ? ' l-close-salam' : ''}"${salam ? ` data-rs="${rs}" data-fit="${fit.mode}" data-start="${fit.start}" data-place="${escapeHtml(fit.place)}"` : ''}><colgroup><col style="width:${cm(rs)}"><col></colgroup>${rows.map(([a, b]) => a === null
+      ? `<tr><td class="l-cr l-cspan" colspan="2">${b}</td></tr>` : `<tr><td class="l-cl">${a}</td><td class="l-cr">${b}</td></tr>`).join('')}</table>`;
   }
 
   // Halaman lampiran: kepala di kanan (Lampiran/Nomor/Tanggal/Perihal), lalu isi lampiran

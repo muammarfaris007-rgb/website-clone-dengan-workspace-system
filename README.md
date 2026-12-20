@@ -120,8 +120,10 @@ Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun be
   - **Letak blok kanan dan tanda tangan** (cm): posisi blok kanan (Kepada Yth. pada surat bersalam, tanggal, pihak
     berwenang, penanda tangan kanan), jorok penanda tangan kiri, tinggi ruang tanda tangan. Geser dengan tombol
     ← 1 cm / ← 0,5 / 0,5 → / 1 cm → atau seret blok kanan langsung di pratinjau. Blok kanan selalu tepat di posisi
-    yang diatur; bila "Kota, tanggal" tidak muat sebaris, nama kota ditulis di baris sendiri, dan admin diberi tahu
-    bila tanggal sampai melewati margin kanan.
+    yang diatur. Nama kota selalu sebaris dengan tanggal Hijriah, dengan skema yang menyesuaikan panjang teks:
+    (1) nama kota lengkap bila muat, (2) disingkat (Kabupaten → Kab., Kecamatan → Kec., Provinsi → Prov., ...) bila
+    muat, (3) bila tetap tidak muat, hanya baris tanggal yang mulai lebih kiri secukupnya (H dan M tetap di margin
+    kanan). Panel Atur langsung memberi tahu skema yang sedang dipakai.
   - **Atur langsung** di atas pratinjau Jenis Surat: tombol − / + untuk blok kanan, spasi baris, serta jarak sebelum dan
     sesudah paragraf, dengan tombol Simpan yang muncul saat ada perubahan.
   - **Spasi isi surat** per jenis: spasi baris, sebelum dan sesudah paragraf (kosong = ikut Pedoman Format).

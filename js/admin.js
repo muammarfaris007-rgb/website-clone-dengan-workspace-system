@@ -984,11 +984,10 @@ Store.ready(() => {
     $('#qBefore').value = fmtNum(numField('sx_before') ?? 0, ' pt');
     $('#qAfter').value = fmtNum(numField('sx_after') ?? f.gap, ' pt');
     const cl = $('#tplPreview .l-close-salam'), note = $('#qNote');
-    const over = cl ? Number(cl.dataset.over) : 0, fit = cl && cl.dataset.fit;
-    note.hidden = !(over > 0 || fit === 'stacked');
-    note.textContent = over > 0
-      ? `Baris tanggal melewati margin kanan sekitar ${fmtNum(over, ' cm')}. Geser blok kanan ke kiri, atau perkecil margin kanan/ukuran huruf di Pedoman Format.`
-      : 'Nama kota ditulis di baris sendiri di atas tanggal karena "Kota, tanggal" tidak muat dalam satu baris pada posisi ini.';
+    const mode = cl && cl.dataset.fit;
+    note.hidden = !(mode === 'abbr' || mode === 'shift');
+    if (mode === 'abbr') note.textContent = `Nama kota disingkat menjadi "${cl.dataset.place}" agar sebaris dengan tanggal Hijriah.`;
+    if (mode === 'shift') note.textContent = `Baris tanggal tidak muat di posisi blok kanan, jadi baris tanggal saja yang mulai di ${fmtNum(Number(cl.dataset.start), ' cm')}${cl.dataset.place ? ` (kota ditulis "${cl.dataset.place}")` : ''}. Kepada Yth., pihak berwenang, dan tanda tangan tetap di ${fmtNum(Number(cl.dataset.rs), ' cm')}. Supaya semuanya lurus, geser blok kanan ke ${fmtNum(Number(cl.dataset.start), ' cm')}.`;
   }
   $('#tplQuick').addEventListener('click', e => {
     const b = e.target.closest('[data-q]'); if (!b) return;
