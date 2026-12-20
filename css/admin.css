@@ -230,3 +230,19 @@ body.logo-resizing, body.logo-resizing * { cursor: nwse-resize !important; user-
 .check-row { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .check-row .fmt-check { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-weight: 500; color: var(--ink); font-size: 13.5px; }
 .check-row .fmt-check[hidden] { display: none; }
+
+/* ---------- Toolbar teks di kolom admin ---------- */
+.tb-host { position: relative; display: flex; flex-direction: column; gap: 0; }
+.tb-host > textarea, .tb-host > input { width: 100%; }
+.adm-tb.toolbar { max-width: none; width: auto; margin: 0 0 6px; padding: 0; gap: 4px 6px; justify-content: flex-start; }
+.adm-tb .tb-row { display: flex; align-items: center; flex-wrap: wrap; gap: 1px; background: #f6f7f9; border: 1px solid #e6e9ef; border-radius: 10px; padding: 3px 4px; }
+.adm-tb button, .adm-tb .sb-wrap > button { width: 30px; height: 30px; }
+.adm-tb button svg, .adm-tb .sb-wrap > button svg { width: 17px; height: 17px; }
+.adm-tb button.tb-text { width: auto; padding: 0 8px; font-size: 12.5px; }
+.adm-tb select { width: auto; flex: none; height: 30px; min-width: 112px; padding-top: 0; padding-bottom: 0; font-size: 13px; background-color: #fff; }
+.adm-tb .tb-sep { width: 1px; height: 18px; margin: 0 4px; background: #dde1e8; }
+.adm-tb button:hover, .adm-tb .sb-wrap > button:hover { background: #fff; box-shadow: 0 0 0 1px #e1e5ec; }
+/* toolbar kecil: melayang di atas kolom saat kolom aktif, tidak menggeser isi halaman */
+.tb-host-mini > .adm-tb { position: absolute; bottom: 100%; right: 0; z-index: 6; margin: 0 0 4px; display: none; box-shadow: 0 6px 18px rgba(20,30,50,.12); border-radius: 10px; }
+.tb-host-mini:focus-within > .adm-tb { display: flex; }
+.tb-host-mini > .adm-tb .tb-row { background: #fff; }

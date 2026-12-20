@@ -185,8 +185,8 @@ const Formatter = (() => {
     const flushDetail = () => {
       // konsideran/diktum SK: rata margin kiri-kanan
       const kons = detail.some(d => d.items || KONS.test(d.k));
-      if (detail.length) out.push(`<table class="f-detail${kons ? ' f-kons' : ''}">${detail.map(d =>
-        `<tr><td class="f-dk">${inline(d.k)}</td><td class="f-dc">:</td><td class="f-dv">${valueHtml(d)}</td></tr>`).join('')}</table>`);
+      const rows = detail.map(d => `<tr><td class="f-dk">${inline(d.k)}</td><td class="f-dc">:</td><td class="f-dv">${valueHtml(d)}</td></tr>`).join('');
+      if (detail.length) out.push(kons ? { kons: rows } : `<table class="f-detail">${rows}</table>`);
       detail = [];
     };
     const flush = () => { flushPara(); flushList(); flushDetail(); };
@@ -261,7 +261,25 @@ const Formatter = (() => {
       }
     }
     flush();
-    return out.join('\n');
+    // Konsideran dan diktum (Menimbang ... Memperhatikan, MEMUTUSKAN, Menetapkan, KESATU ...) dijadikan satu tabel,
+    // supaya titik dua semuanya sejajar. Paragraf pendek di antaranya (mis. MEMUTUSKAN) jadi baris selebar tabel.
+    const html = [];
+    for (let i = 0; i < out.length; i++) {
+      const o = out[i];
+      if (typeof o === 'string') { html.push(o); continue; }
+      let rows = o.kons;
+      for (;;) {
+        let j = i + 1;
+        const mid = [];
+        while (j < out.length && typeof out[j] === 'string' && /^<p class="f-(p|h2)\b/.test(out[j]) && mid.length < 3) mid.push(out[j++]);
+        if (j < out.length && typeof out[j] !== 'string') {
+          rows += mid.map(m => `<tr class="f-kons-mid"><td colspan="3">${m}</td></tr>`).join('') + out[j].kons;
+          i = j;
+        } else break;
+      }
+      html.push(`<table class="f-detail f-kons">${rows}</table>`);
+    }
+    return html.join('\n');
   }
 
   // ---------- Kop surat: baris bergaya + logo kiri/kanan yang bisa digeser dan diubah ukurannya ----------
@@ -306,7 +324,7 @@ const Formatter = (() => {
     const L = logoOf(k, 'left'), R = logoOf(k, 'right');
     if (!rows.some(r => String(r.text || '').trim()) && !L && !R) return '';
     const text = rowsHtml(rows, 'l-kop-l')
-      + lines(k.alamat).concat(lines(k.kontak)).map(l => `<p class="l-kop-addr">${escapeHtml(l)}</p>`).join('');
+      + lines(k.alamat).concat(lines(k.kontak)).map(l => `<p class="l-kop-addr">${inline(l)}</p>`).join('');
     const logos = [[L, 'left'], [R, 'right']].filter(x => x[0]);
     if (word) {
       // Word tidak mengenal posisi bebas di HTML: logo di sel kiri/kanan, teks tetap di tengah
@@ -374,7 +392,6 @@ const Formatter = (() => {
     const naskah = doc.layout === 'naskah';
     const jab = (t, comma) => t.jabatan ? lines(t.jabatan).map(inline).join('<br>') + (comma ? ',' : '') : ph('Jabatan', plain);
     const name = t => `<b><u>${t.nama ? escapeHtml(t.nama) : ph('Nama Lengkap', plain)}</u></b>`;
-    const nip = t => { const n = (t.nip || '').trim(); return n ? (/^(NIP|NIK|NIDN|NIY|NBM|NIA)\b/i.test(n) ? '' : 'NIP. ') + escapeHtml(n) : ''; };
     const auth = rowsHtml(doc.authority, 'l-auth');
     const pen = naskah ? penetapan(doc, S, plain) : '';
     const signers = two ? [doc.ttd || {}, doc.ttd2 || {}] : [doc.ttd || {}];
@@ -386,7 +403,6 @@ const Formatter = (() => {
       r.push(cellsFor((t, i) => gap(i)));
       r.push(cellsFor(name));
       if (pos === 'bawah') r.push(cellsFor(t => jab(t, false)));
-      if (signers.some(t => nip(t))) r.push(cellsFor(nip));
       return r;
     };
     // satu penanda tangan pada surat dinas: blok kanan, rata tengah seperti biasa
@@ -502,7 +518,6 @@ const Formatter = (() => {
       if (doc.jabatanPos !== 'bawah') out.push(`${t.jabatan || ''},`);
       out.push('', '', t.nama || '');
       if (doc.jabatanPos === 'bawah') out.push(t.jabatan || '');
-      if (t.nip) out.push(`NIP. ${t.nip}`);
       out.push('');
     });
     const cc = lines(doc.tembusan);

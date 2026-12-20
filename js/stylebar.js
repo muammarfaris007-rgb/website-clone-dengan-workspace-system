@@ -20,7 +20,7 @@ const StyleBar = (() => {
   }
 
   // root: wadah tombol. scopes: ['sel','isi'] atau ['kel']. editor/insertText untuk teks terpilih.
-  function attach({ root, scopes, getDoc, onChange, editor, insertText, toast }) {
+  function attach({ root, scopes, getDoc, onChange, editor, insertText, toast, ignoreLock }) {
     root.insertAdjacentHTML('beforeend', buttons());
     const pop = document.createElement('div');
     pop.className = 'tb-pop sb-pop'; pop.hidden = true;
@@ -29,7 +29,7 @@ const StyleBar = (() => {
 
     const hasSel = () => editor && editor.selectionEnd > editor.selectionStart;
     const styleOf = sc => ((getDoc().style || {})[sc]) || {};
-    const locked = () => Store.isFormatLocked && Store.isFormatLocked();
+    const locked = () => !ignoreLock && Store.isFormatLocked && Store.isFormatLocked();
 
     function close() { pop.hidden = true; pop.innerHTML = ''; delete pop.dataset.for; }
     document.addEventListener('mousedown', e => { if (!pop.hidden && !pop.contains(e.target) && !root.contains(e.target)) close(); });

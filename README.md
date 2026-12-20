@@ -56,7 +56,8 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
 - **Surat baru** dari jenis: Undangan, Permohonan, Pemberitahuan, Keterangan, Tugas, Pengumuman,
   Berita Acara, **Surat Keputusan**, atau Kosong. Kalimat pembuka dan penutup sudah disiapkan.
 - **Surat Keputusan (SK)**: judul, nomor, *TENTANG* (pokok keputusan), garis pembatas, lalu konsideran
-  (Menimbang, Mengingat, Memperhatikan) dan diktum (KESATU, KEDUA, ...).
+  (Menimbang, Mengingat, Memperhatikan) dan diktum (KESATU, KEDUA, ...). Titik dua *Menetapkan* dan diktum
+  sejajar dengan titik dua konsideran di atasnya, meski diselingi baris *MEMUTUSKAN* (juga di file Word).
 - **Blok penetapan** untuk naskah berjudul: *Ditetapkan di* / *Pada Tanggal* dengan titik dua sejajar,
   tanggal Hijriah dan Masehi (huruf H dan M rata ke margin kanan), lalu baris *pihak berwenang* yang
   huruf, ukuran, dan warnanya bisa diatur.
@@ -109,6 +110,11 @@ Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun be
   - **Letak blok tanda tangan** (cm): posisi blok kanan, jorok penanda tangan kiri, tinggi ruang tanda tangan.
   - **Kelengkapan surat**: jumlah dan pilihan penanda tangan, letak jabatan, sifat, kop ya/tidak, bubuhkan tanda tangan
     dan/atau stempel, tembusan.
+  - **Toolbar format seperti di workspace** di setiap kolom teks admin. *Isi baku* dan *isi baku lampiran* punya toolbar
+    lengkap (Paragraf, B I U, huruf/warna/ukuran/spasi, daftar, perataan, tabel, bingkai, gambar, Rincian, Kalimat baku);
+    gaya isi surat dan gambar yang disisipkan ikut tersimpan di jenis surat dan terbawa ke surat baru.
+    Kolom satu baris (perihal, Kepada Yth., tembusan, alamat dan kontak kop, jabatan) memunculkan toolbar kecil
+    (B I U, huruf, warna, ukuran, spasi) saat diklik.
   - **Lampiran**: surat baru langsung berlampiran atau tidak, tulisan baris *Lampiran* (mis. `1 (satu) berkas`),
     dan **isi baku lampiran** (teks awal halaman lampiran, boleh berisi tabel dan rincian).
 - Panel **Pratinjau Saja** di setiap halaman admin ikut terlihat saat halaman digulir, bisa digulir sendiri,
@@ -124,7 +130,7 @@ Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun be
   - **Stempel instansi**: gambar stempel yang bisa dibubuhkan pengguna di workspace.
   - **Lafaz Bismillah** di bawah garis kop: kaligrafi bawaan (font Amiri, lisensi OFL, di `fonts/`) dengan
     ukuran yang bisa diatur, atau gambar unggahan sendiri.
-- **Penanda Tangan**: daftar pejabat (Nama Lengkap, Jabatan, NIP/NBM, gambar tanda tangan) yang bisa dipilih pengguna.
+- **Penanda Tangan**: daftar pejabat (Nama Lengkap, Jabatan, gambar tanda tangan). Tanpa NIP/NBM/NIDN: baris itu tidak dicetak di surat mana pun. yang bisa dipilih pengguna.
 - **Penomoran**: pola nomor dengan token `{urut}` `{kode}` `{instansi}` (A internal / B eksternal) `{unit}`
   `{bulan}` (bulan Hijriah, Romawi) `{tahun}` (tahun Hijriah, mis. 1448) `{bulanM}` (bulan Masehi, Romawi)
   `{tahunM}` (tahun Masehi) `{blnH}` `{bln}`, jumlah digit, reset tahunan (bawaan: tahun Hijriah),

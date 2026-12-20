@@ -672,3 +672,6 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .data-modal .lp-style .sb-panel { margin: 0; border: 0; padding: 0; background: none; }
 .data-modal [hidden] { display: none !important; }
 @media (max-width: 760px) { .data-grid { grid-template-columns: minmax(0, 1fr); } }
+/* baris di antara konsideran dan diktum (mis. MEMUTUSKAN) dalam tabel yang sama */
+.f-kons tr.f-kons-mid > td { padding: var(--f-gap, 6pt) 0 0 0 !important; text-align: left; }
+.f-kons tr.f-kons-mid > td > p:last-child { margin-bottom: var(--f-gap, 6pt); }

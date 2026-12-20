@@ -99,12 +99,12 @@ const Store = (() => {
     keterangan: {
       label: 'Surat Keterangan', desc: 'Aktif kuliah, bekerja, dll.', kode: 'KET', layout: 'naskah', judul: 'SURAT KETERANGAN',
       perihal: 'Keterangan ...',
-      body: 'Yang bertanda tangan di bawah ini:\n\nNama : ...\nNIP : ...\nJabatan : ...\n\nmenerangkan dengan sebenarnya bahwa:\n\nNama : ...\nNIM : ...\nProgram Studi : ...\n\nadalah benar ...\n\nDemikian surat keterangan ini dibuat untuk dipergunakan sebagaimana mestinya.',
+      body: 'Yang bertanda tangan di bawah ini:\n\nNama : ...\nJabatan : ...\n\nmenerangkan dengan sebenarnya bahwa:\n\nNama : ...\nNIM : ...\nProgram Studi : ...\n\nadalah benar ...\n\nDemikian surat keterangan ini dibuat untuk dipergunakan sebagaimana mestinya.',
     },
     tugas: {
       label: 'Surat Tugas', desc: 'Penugasan pegawai/dosen', kode: 'ST', layout: 'naskah', judul: 'SURAT TUGAS',
       perihal: 'Penugasan ...',
-      body: 'Yang bertanda tangan di bawah ini menugaskan kepada:\n\nNama : ...\nNIP : ...\nJabatan : ...\n\nUntuk ... yang dilaksanakan pada:\n\nHari/Tanggal : ...\nTempat : ...\n\nDemikian surat tugas ini dibuat untuk dilaksanakan dengan penuh tanggung jawab.',
+      body: 'Yang bertanda tangan di bawah ini menugaskan kepada:\n\nNama : ...\nJabatan : ...\n\nUntuk ... yang dilaksanakan pada:\n\nHari/Tanggal : ...\nTempat : ...\n\nDemikian surat tugas ini dibuat untuk dilaksanakan dengan penuh tanggung jawab.',
     },
     pengumuman: {
       label: 'Pengumuman', desc: 'Informasi untuk umum', kode: 'PENG', layout: 'naskah', judul: 'PENGUMUMAN',
@@ -125,7 +125,7 @@ const Store = (() => {
     kosong: { label: 'Surat Kosong', desc: 'Mulai dari nol', kode: 'UM', layout: 'surat', perihal: '', kepada: '', body: 'Dengan hormat,\n\n' },
   };
   const TPL_FIELDS = ['label', 'desc', 'kode', 'layout', 'judul', 'perihal', 'kepada', 'body', 'signers', 'jabatanPos', 'useTentang', 'authority', 'tujuan', 'judulStyle', 'tentangStyle', 'spacing', 'signLayout',
-    'sifat', 'lampiranText', 'tembusan', 'showKop', 'signerId', 'signer2Id', 'marks', 'lampiranOn', 'lampiranIsi'];
+    'sifat', 'lampiranText', 'tembusan', 'showKop', 'signerId', 'signer2Id', 'marks', 'lampiranOn', 'lampiranIsi', 'images', 'style'];
   // baris bergaya: kop surat dan pihak berwenang
   const cleanRow = r => ({ text: String((r && r.text) || ''), font: String((r && r.font) || ''), size: Math.min(40, Math.max(6, Number(r && r.size) || 12)),
     color: /^#[0-9a-f]{6}$/i.test((r && r.color) || '') ? r.color : '#000000', bold: !(r && r.bold === false), italic: !!(r && r.italic), underline: !!(r && r.underline) });
@@ -139,6 +139,14 @@ const Store = (() => {
   }));
   const cleanStyles = st => Array.isArray(st) ? st.slice(0, 12).map(r => { const { text, ...rest } = cleanRow(r); return rest; }) : [];
   const SIFAT = ['Biasa', 'Penting', 'Segera', 'Rahasia', '-'];
+  // hanya gambar yang masih dipakai teksnya
+  const cleanImages = (imgs, text) => {
+    const out = {};
+    if (imgs && typeof imgs === 'object') Object.entries(imgs).forEach(([id, im]) => {
+      if (im && /^data:image\/(png|jpe?g|gif|webp);base64,/.test(im.data || '') && text.includes(id)) out[id] = { data: im.data, w: Number(im.w) || 0, h: Number(im.h) || 0 };
+    });
+    return out;
+  };
   const cleanTemplate = t => {
     const naskah = t.layout === 'naskah';
     return {
@@ -161,6 +169,9 @@ const Store = (() => {
       signerId: String(t.signerId || ''), signer2Id: String(t.signer2Id || ''),
       marks: { sig1: !!(t.marks && t.marks.sig1), sig2: !!(t.marks && t.marks.sig2), stamp: !!(t.marks && t.marks.stamp) },
       lampiranOn: !!t.lampiranOn, lampiranIsi: String(t.lampiranIsi || ''),
+      // gambar di isi baku / lampiran baku, dan gaya seluruh isi (huruf, warna, ukuran, spasi) dari toolbar admin
+      images: cleanImages(t.images, String(t.body || '') + '\n' + String(t.lampiranIsi || '')),
+      style: t.style && typeof t.style === 'object' && t.style.isi && typeof t.style.isi === 'object' ? { isi: { ...t.style.isi } } : {},
     };
   };
 
@@ -233,7 +244,7 @@ const Store = (() => {
   const OLD_BUILTINS = ['undangan', 'permohonan', 'pemberitahuan', 'keterangan', 'tugas', 'pengumuman', 'beritaacara', 'kosong'];
   function defaultSettings(inst) {
     return {
-      version: SETTINGS_VERSION, signV: 2,
+      version: SETTINGS_VERSION, signV: 2, nipV: 1,
       formats: [
         { id: 'dinas', name: 'Surat Dinas', ...DEFAULT_FORMAT },
         { id: 'spasi1', name: 'Spasi 1', ...DEFAULT_FORMAT, line: 1 },
@@ -242,7 +253,7 @@ const Store = (() => {
       ],
       defaultFormatId: 'dinas', lockFormat: false,
       kop: defaultKop(inst),
-      signers: [{ id: 'ttd1', jabatan: 'Kepala ...', nama: 'Nama Pejabat, S.T., M.T.', nip: '' }],
+      signers: [{ id: 'ttd1', jabatan: 'Kepala ...', nama: 'Nama Pejabat, S.T., M.T.' }],
       numbering: { pattern: '{urut}/{kode}/{instansi}/{bulan}/{tahun}', digits: 3, internal: 'A', external: 'B', resetYear: 'hijriah', hijriOffset: 0, showHijri: true, v: 3 },
       templates: builtinTemplates(),
       builtinKeys: builtinTemplates().map(t => t.key),
@@ -274,6 +285,8 @@ const Store = (() => {
     if (!s.formats.some(f => f.id === s.defaultFormatId)) s.defaultFormatId = s.formats[0].id;
     if (!Array.isArray(s.templates) || !s.templates.length) s.templates = base.templates;
     s.templates = s.templates.filter(t => t && t.key).map(cleanTemplate);
+    // NIP/NBM/NIDN tidak dipakai lagi: baris "NIP : ..." kosong di isi baku dihapus sekali
+    if (!(saved.nipV >= 1)) { s.templates.forEach(t => { t.body = String(t.body || '').replace(/^(NIP|NBM|NIDN)\s*:\s*\.{3}\s*\n/gim, ''); }); s.nipV = 1; }
     // putaran 6: penanda tangan kiri kembali rata margin kiri (jorok 1 cm bawaan lama dihapus sekali)
     if (!(saved.signV >= 2)) { s.templates.forEach(t => { if (t.signLayout && t.signLayout.leftIndent === 1) t.signLayout.leftIndent = 0; }); s.signV = 2; }
     if (!s.templates.length) s.templates = base.templates;
@@ -282,7 +295,7 @@ const Store = (() => {
     base.templates.forEach(t => { if (!known.includes(t.key) && !s.templates.some(x => x.key === t.key)) s.templates.splice(s.templates.length - (s.templates.some(x => x.key === 'kosong') ? 1 : 0), 0, t); });
     s.builtinKeys = base.templates.map(t => t.key);
     if (!Array.isArray(s.signers)) s.signers = [];
-    s.signers = s.signers.map(x => ({ id: x.id || uid(), jabatan: String(x.jabatan || ''), nama: String(x.nama || ''), nip: String(x.nip || ''), img: LOGO_RE.test(x.img || '') ? x.img : '' }));
+    s.signers = s.signers.map(x => ({ id: x.id || uid(), jabatan: String(x.jabatan || ''), nama: String(x.nama || ''), img: LOGO_RE.test(x.img || '') ? x.img : '' }));
     return s;
   }
   // Mode server: mengembalikan Promise. Mode lokal: true/false.
@@ -358,7 +371,7 @@ const Store = (() => {
     return {
       id: d.id, kind: 'surat', type: 'lama', typeLabel: 'Dokumen lama', layout: 'naskah', kode: 'UM',
       title: d.title || 'Dokumen lama', judul: d.title || '', perihal: d.title || '', nomor: '', sifat: '-', lampiran: '-',
-      tanggal: todayIso(), tempat: '', kepada: '', body, ttd: { jabatan: '', nama: d.author || '', nip: '' }, tembusan: '',
+      tanggal: todayIso(), tempat: '', kepada: '', body, ttd: { jabatan: '', nama: d.author || '' }, tembusan: '',
       showKop: true, images: d.images || {}, format: d.format, createdAt: d.createdAt || Date.now(), updatedAt: d.updatedAt || Date.now(), history: d.history || [],
     };
   }
@@ -387,7 +400,7 @@ const Store = (() => {
     const L = S.signers || [];
     const s1 = L.find(x => x.id === tpl.signerId) || L[0] || {};
     const s2 = L.find(x => x.id === tpl.signer2Id) || L.find(x => x !== s1) || {};
-    const pick = s => ({ jabatan: s.jabatan || '', nama: s.nama || '', nip: s.nip || '', img: s.img || '' });
+    const pick = s => ({ jabatan: s.jabatan || '', nama: s.nama || '', img: s.img || '' });
     return [pick(s1), pick(s2)];
   }
   // Kelengkapan surat dari admin (jenis surat): sifat, lampiran, tembusan, kop, penanda tangan, tanda tangan & stempel.
@@ -421,7 +434,7 @@ const Store = (() => {
       nomor: '', tanggal: tanggal || todayIso(), tempat: S.kop.kota || '',
       kepada: kepada != null && kepada !== '' ? kepada : tpl.kepada, body: tpl.body,
       tujuan: tpl.tujuan, lampiranOn: tpl.lampiranOn, lampiranIsi: tpl.lampiranIsi,
-      images: {}, format: defaultFormat(), createdAt: now, updatedAt: now, history: [],
+      images: JSON.parse(JSON.stringify(tpl.images || {})), style: JSON.parse(JSON.stringify(tpl.style || {})), format: defaultFormat(), createdAt: now, updatedAt: now, history: [],
     };
     return store(applyTemplateMeta(doc));
   }

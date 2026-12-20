@@ -4,7 +4,7 @@ const Toolbar = (() => {
   // Rincian dengan titik dua sejajar (Label : isi)
   const DETAILS = {
     acara: ['Hari/Tanggal', 'Waktu', 'Tempat', 'Acara'],
-    pegawai: ['Nama', 'NIP', 'Jabatan', 'Unit Kerja'],
+    pegawai: ['Nama', 'Jabatan', 'Unit Kerja'],
     mahasiswa: ['Nama', 'NIM', 'Program Studi', 'Semester'],
     pribadi: ['Nama', 'Tempat/Tgl. Lahir', 'Alamat', 'No. HP'],
   };

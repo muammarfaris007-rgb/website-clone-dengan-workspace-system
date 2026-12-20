@@ -85,7 +85,7 @@ Store.ready(() => {
     kind: 'surat', layout: 'surat', typeLabel: 'Surat Undangan', kode: 'UND', nomor: '007/UND/INST/XII/2026',
     tanggal: Formatter.todayIso(), tempat: '', sifat: 'Biasa', lampiran: '-', perihal: 'Undangan Rapat Koordinasi',
     kepada: 'Bapak/Ibu Dosen dan Tenaga Kependidikan\ndi\nTempat', tembusan: 'Arsip', showKop: true,
-    ttd: { jabatan: 'Dekan', nama: 'Nama Pejabat, S.T., M.T.', nip: '198001012005011001' },
+    ttd: { jabatan: 'Dekan', nama: 'Nama Pejabat, S.T., M.T.' },
     body: 'Dengan hormat,\n\nSehubungan dengan berakhirnya semester ganjil, kami mengundang Bapak/Ibu untuk hadir pada rapat koordinasi yang akan dilaksanakan pada:\n\nHari/Tanggal : Senin, 4 Januari 2027\nWaktu : 09.00 WIB s.d. selesai\nTempat : Ruang Rapat Lantai 2\nAcara : Evaluasi kegiatan akademik\n\nMengingat pentingnya acara tersebut, kami mengharapkan kehadiran Bapak/Ibu tepat pada waktunya. Atas perhatian dan kehadirannya, kami ucapkan terima kasih.',
   };
   function sampleNomor(kode, urut, tujuan) {
@@ -95,7 +95,7 @@ Store.ready(() => {
   }
   function sampleDoc(extra) {
     const sig = S.signers[0], sig2 = S.signers[1] || S.signers[0];
-    const t = s => s ? { jabatan: s.jabatan, nama: s.nama, nip: s.nip } : SAMPLE_DOC.ttd;
+    const t = s => s ? { jabatan: s.jabatan, nama: s.nama } : SAMPLE_DOC.ttd;
     return { ...SAMPLE_DOC, tempat: S.kop.kota, ttd: t(sig), ttd2: t(sig2), nomor: sampleNomor('UND', 7, 'eksternal'), ...extra };
   }
   // ---------- Editor baris bergaya (kop dan pihak berwenang) ----------
@@ -248,6 +248,8 @@ Store.ready(() => {
   const tForm = $('#tplForm');
   function slug(s) { return (s || 'jenis').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'jenis'; }
   let tplAuthority = [], tplJudul = [], tplTentang = [];
+  // gambar dan gaya seluruh isi (dari toolbar) untuk isi baku dan lampiran baku jenis surat ini
+  const tplHolder = { images: {}, style: {}, get tanggal() { return Formatter.todayIso(); } };
   // gaya bawaan bila admin belum mengatur: judul 14 pt tebal bergaris bawah (SK tanpa garis bawah), TENTANG 12 pt tebal
   const DEF_J = sk => ({ font: '', size: 14, color: '#000000', bold: true, italic: false, underline: !sk });
   const DEF_T = { font: '', size: 12, color: '#000000', bold: true, italic: false, underline: false };
@@ -274,7 +276,8 @@ Store.ready(() => {
       sifat: e.sifat.value, showKop: e.showKop.value !== '0', tembusan: e.tembusan.value.trim(),
       signerId: e.signerId.value, signer2Id: e.signer2Id.value,
       marks: { sig1: e.mk_sig1.checked, sig2: e.mk_sig2.checked, stamp: e.mk_stamp.checked },
-      lampiranOn: e.lampiranOn.checked, lampiranText: e.lampiranText.value.trim(), lampiranIsi: e.lampiranIsi.value };
+      lampiranOn: e.lampiranOn.checked, lampiranText: e.lampiranText.value.trim(), lampiranIsi: e.lampiranIsi.value,
+      images: { ...tplHolder.images }, style: JSON.parse(JSON.stringify(tplHolder.style || {})) };
   }
   // pilihan penanda tangan dari daftar di tab Penanda Tangan
   function fillSignerPicks(t) {
@@ -346,13 +349,15 @@ Store.ready(() => {
     e.lampiranText.value = t.lampiranText == null ? '1 (satu) berkas' : t.lampiranText;
     e.lampiranIsi.value = t.lampiranIsi || '';
     fillSignerPicks(t); syncSignerFields();
+    tplHolder.images = JSON.parse(JSON.stringify(t.images || {}));
+    tplHolder.style = JSON.parse(JSON.stringify(t.style || {}));
     $('#btnDelTpl').hidden = editingNewTpl;
     syncTplLayout(); renderTplPreview();
   }
   function renderTplPreview() {
     if ($('[data-tab="templat"]').hidden) return;
     const t = tplDraft();
-    const sg = id => { const x = S.signers.find(y => y.id === id); return x ? { jabatan: x.jabatan, nama: x.nama, nip: x.nip, img: x.img || '' } : undefined; };
+    const sg = id => { const x = S.signers.find(y => y.id === id); return x ? { jabatan: x.jabatan, nama: x.nama, img: x.img || '' } : undefined; };
     const lampOn = t.lampiranOn || !!t.lampiranIsi.trim();
     const doc = sampleDoc({ type: '__draft', layout: t.layout, typeLabel: t.label, judul: t.judul || t.label, perihal: t.perihal, kepada: t.kepada, body: t.body,
       signCount: t.signers, jabatanPos: t.jabatanPos, useTentang: t.useTentang, authority: t.authority, tujuan: t.tujuan,
@@ -361,7 +366,7 @@ Store.ready(() => {
       ...(sg(t.signerId) ? { ttd: sg(t.signerId) } : {}), ...(sg(t.signer2Id) ? { ttd2: sg(t.signer2Id) } : {}),
       stampImg: (S.kop && S.kop.stempel) || '',
       marks: { sig1: { on: t.marks.sig1 }, sig2: { on: t.marks.sig2 }, stamp: { on: t.marks.stamp } },
-      lampiranOn: lampOn, lampiranIsi: t.lampiranIsi,
+      lampiranOn: lampOn, lampiranIsi: t.lampiranIsi, images: t.images, style: t.style,
       lampiran: lampOn ? (t.lampiranText || '1 (satu) berkas') : '-' });
     const settings = { ...S, templates: [{ key: '__draft', judulStyle: t.judulStyle, tentangStyle: t.tentangStyle, spacing: t.spacing, signLayout: t.signLayout }] };
     renderPage('#tplPreview', Formatter.render(doc, { settings }), Store.defaultFormat());
@@ -649,7 +654,7 @@ Store.ready(() => {
   function renderSigners() {
     $('#signerList').innerHTML = S.signers.length ? S.signers.map((x, i) => `
       <div class="item ${x.id === selSigner && !editingNewSigner ? 'sel' : ''}" data-sid="${escapeHtml(x.id)}">
-        <div class="grow"><b>${escapeHtml(x.nama || '-')}</b><small>${escapeHtml(x.jabatan.replace(/\n/g, ' '))}${x.nip ? ' · ' + escapeHtml(x.nip) : ''}</small></div>
+        <div class="grow"><b>${escapeHtml(x.nama || '-')}</b><small>${escapeHtml(x.jabatan.replace(/\n/g, ' '))}</small></div>
         <span class="item-actions"><button type="button" class="icon-btn" data-act="up" data-i="${i}" title="Naikkan">↑</button></span>
       </div>`).join('') : '<p class="muted">Belum ada penanda tangan.</p>';
   }
@@ -659,10 +664,10 @@ Store.ready(() => {
     $('#btnSigDel').hidden = !sigImg;
   }
   function loadSignerForm() {
-    const x = editingNewSigner ? { jabatan: '', nama: '', nip: '' } : S.signers.find(y => y.id === selSigner);
+    const x = editingNewSigner ? { jabatan: '', nama: '' } : S.signers.find(y => y.id === selSigner);
     if (!x) { editingNewSigner = true; return loadSignerForm(); }
     $('#signerFormTitle').textContent = editingNewSigner ? 'Penanda tangan baru' : 'Ubah penanda tangan';
-    ['jabatan', 'nama', 'nip'].forEach(k => { sForm.elements[k].value = x[k] || ''; });
+    ['jabatan', 'nama'].forEach(k => { sForm.elements[k].value = x[k] || ''; });
     sigImg = x.img || ''; showSigImg();
     $('#btnDelSigner').hidden = editingNewSigner;
   }
@@ -684,7 +689,7 @@ Store.ready(() => {
   $('#btnCancelSigner').onclick = () => { editingNewSigner = !S.signers.length; renderSigners(); loadSignerForm(); };
   sForm.onsubmit = e => {
     e.preventDefault();
-    const data = { jabatan: sForm.elements.jabatan.value.trim(), nama: sForm.elements.nama.value.trim(), nip: sForm.elements.nip.value.trim(), img: sigImg };
+    const data = { jabatan: sForm.elements.jabatan.value.trim(), nama: sForm.elements.nama.value.trim(), img: sigImg };
     if (editingNewSigner) { const id = Store.uid(); S.signers.push({ id, ...data }); selSigner = id; editingNewSigner = false; }
     else { const i = S.signers.findIndex(y => y.id === selSigner); S.signers[i] = { id: selSigner, ...data }; }
     save('Penanda tangan disimpan'); renderSigners(); loadSignerForm();
@@ -918,6 +923,29 @@ Store.ready(() => {
     route();
   }
   window.addEventListener('resize', () => { renderFormatPreview(); renderCoverPreview(); renderTplPreview(); });
+
+  // ---------- Toolbar teks (seperti di workspace) untuk kolom-kolom admin ----------
+  // full: isi baku & lampiran baku (paragraf, daftar, perataan, tabel, gambar, rincian, kalimat baku, huruf & spasi)
+  // mini: kolom lain yang dicetak (tebal, miring, garis bawah, huruf, warna, ukuran teks terpilih); muncul saat kolom aktif
+  function addToolbar(ta, full) {
+    if (!ta || ta.dataset.tb) return;
+    ta.dataset.tb = '1';
+    const host = document.createElement('div');
+    host.className = 'tb-host' + (full ? '' : ' tb-host-mini');
+    ta.parentNode.insertBefore(host, ta);
+    host.appendChild($(full ? '#tbFull' : '#tbMini').content.firstElementChild.cloneNode(true));
+    host.appendChild(ta);
+    const root = host.querySelector('.adm-tb');
+    const getDoc = full ? () => tplHolder : () => ({ images: {}, style: {}, tanggal: Formatter.todayIso() });
+    const tb = Toolbar.attach({ editor: ta, root, getDoc, toast, defaultAlign: () => 'justify' });
+    StyleBar.attach({ root: root.querySelector('[data-sb-host]'), scopes: full ? ['sel', 'isi'] : ['sel'], getDoc,
+      onChange: st => { tplHolder.style = st; renderTplPreview(); }, editor: ta, insertText: tb.insertText, toast, ignoreLock: true });
+    // gambar baru lewat toolbar: pratinjau ikut diperbarui
+    ta.addEventListener('input', () => { if (full) renderTplPreview(); });
+  }
+  addToolbar($('#tBody'), true);
+  addToolbar($('#tLampIsi'), true);
+  ['#tPerihal', '#tKepada', '#tTembusan', '#iAlamat', '#iKontak', '#sJabatan'].forEach(sel => addToolbar($(sel), false));
 
   // ---------- Pratinjau besar (hanya dilihat) ----------
   const zoom = $('#zoomModal');

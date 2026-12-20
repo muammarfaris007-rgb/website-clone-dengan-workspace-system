@@ -181,7 +181,7 @@ Store.ready(() => {
     doc.lampiranOn = on;
     // lampiran kosong diisi isi baku lampiran dari admin; baris "Lampiran" di surat mengikuti admin
     const tpl = Store.templates().find(t => t.key === doc.type);
-    if (on && !String(doc.lampiranIsi || '').trim() && tpl && tpl.lampiranIsi) doc.lampiranIsi = tpl.lampiranIsi;
+    if (on && !String(doc.lampiranIsi || '').trim() && tpl && tpl.lampiranIsi) { doc.lampiranIsi = tpl.lampiranIsi; doc.images = { ...(tpl.images || {}), ...(doc.images || {}) }; }
     Store.applyTemplateMeta(doc);
     setSource(doc.lampiranOn ? 'lampiran' : 'body');
     toast(doc.lampiranOn ? 'Lampiran aktif: halaman lampiran ditambahkan' : 'Lampiran dinonaktifkan (isinya tetap tersimpan)');
