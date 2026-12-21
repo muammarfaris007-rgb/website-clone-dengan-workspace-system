@@ -622,7 +622,7 @@ const Formatter = (() => {
 
   // Surat lengkap. settings: pengaturan admin (kop). plain: tanpa penanda isian kosong (untuk Word)
   function render(doc, { settings = null, plain = false, word = false } = {}) {
-    const S = settings || (typeof Store !== 'undefined' ? Store.getSettings() : {});
+    const S = settings || (typeof Store !== 'undefined' ? Store.settingsFor(doc) : {});
     const parts = [];
     const tpl = tplOf(doc, S);
     const naskah = doc.layout === 'naskah';
@@ -706,7 +706,7 @@ const Formatter = (() => {
 
   // Versi teks polos (untuk ekspor .txt)
   function plainText(doc, settings) {
-    const S = settings || Store.getSettings();
+    const S = settings || Store.settingsFor(doc);
     const out = [];
     if (doc.showKop !== false && S.kop) out.push(...kopRows(S.kop).map(r => r.text).filter(Boolean), ...lines(S.kop.alamat), ...lines(S.kop.kontak), '='.repeat(60), '');
     const head = `${doc.tempat || ''}${doc.tempat ? ', ' : ''}${tanggal(doc.tanggal)}`;

@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workspace · Ruang Tulis</title>
 <meta name="claude:search" content="Workspace menulis surat resmi tanpa ribet format: isi data surat (nomor, tanggal, perihal, tujuan) lewat tombol Data Surat, tulis isi surat sebagai teks polos, dan lihat pratinjau A4 lengkap dengan kop surat. Nomor surat otomatis, rincian titik dua sejajar, kalimat baku, ekspor Word atau PDF.">
-<link rel="stylesheet" href="css/style.css?v=26">
+<link rel="stylesheet" href="css/style.css?v=27">
 </head>
 <body>
 <div class="ws">
   <header class="ws-top">
     <a class="btn btn-ghost btn-sm" href="index.html" title="Kembali ke Dashboard">← Dashboard</a>
+    <span class="unit-chip" id="unitChip" title="Unit: kop surat, penanda tangan, dan penomoran surat ini"></span>
     <input class="ws-title" id="docTitle" aria-label="Nama surat di daftar" title="Nama surat di daftar Dashboard">
     <span class="save-state" id="saveState"><i></i><span>Tersimpan</span></span>
     <div class="spacer"></div>
@@ -81,7 +82,7 @@ Ketik  Nama : Budi  untuk rincian yang titik duanya sejajar."></textarea>
       <div class="editor-foot">
         <span id="wcDoc">0 kata</span>
         <span id="pageEst"></span>
-        <span class="hint" title="Ctrl+B tebal · Ctrl+I miring · Ctrl+U garis bawah · Ctrl+S simpan · Ctrl+P PDF · Ctrl+Shift+F fokus">Tersimpan otomatis · Ctrl+P PDF · v2.16</span>
+        <span class="hint" title="Ctrl+B tebal · Ctrl+I miring · Ctrl+U garis bawah · Ctrl+S simpan · Ctrl+P PDF · Ctrl+Shift+F fokus">Tersimpan otomatis · Ctrl+P PDF · v2.17</span>
       </div>
     </section>
 
@@ -232,13 +233,13 @@ Ketik  Nama : Budi  untuk rincian yang titik duanya sejajar."></textarea>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/store.js?v=26"></script>
-<script src="js/ui.js?v=26"></script>
-<script src="js/formatter.js?v=26"></script>
-<script src="js/toolbar.js?v=26"></script>
-<script src="js/stylebar.js?v=26"></script>
-<script src="js/docx.js?v=26"></script>
-<script src="js/workspace.js?v=26"></script>
+<script src="js/store.js?v=27"></script>
+<script src="js/ui.js?v=27"></script>
+<script src="js/formatter.js?v=27"></script>
+<script src="js/toolbar.js?v=27"></script>
+<script src="js/stylebar.js?v=27"></script>
+<script src="js/docx.js?v=27"></script>
+<script src="js/workspace.js?v=27"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dashboard · Ruang Tulis</title>
 <meta name="claude:search" content="Dashboard surat keluar: draf yang perlu diselesaikan, buku agenda dengan nomor, tanggal Masehi dan Hijriah, perihal, tujuan, penanda tangan, dan status; saringan jenis, status, dan periode; nomor terakhir per kode; jumlah surat per bulan; unduh agenda .csv.">
-<link rel="stylesheet" href="css/style.css?v=26">
+<link rel="stylesheet" href="css/style.css?v=27">
 </head>
 <body>
 <div class="app">
@@ -20,7 +20,7 @@
     <div class="nav-label">Dokumen terakhir</div>
     <div id="navDocs"></div>
     <div class="user-box" id="userBox" hidden></div>
-    <div class="sidebar-foot" id="sideFoot">Data tersimpan di browser ini.<br>Versi 2.16</div>
+    <div class="sidebar-foot" id="sideFoot">Data tersimpan di browser ini.<br>Versi 2.17</div>
   </aside>
 
   <main class="main dash">
@@ -28,6 +28,7 @@
       <div>
         <h1 id="greet">Surat keluar</h1>
         <p class="dash-date" id="today"></p>
+        <div class="unit-seg" id="unitSeg" role="group" aria-label="Unit: kop surat, penanda tangan, dan penomoran"></div>
       </div>
       <div class="dash-new">
         <div class="quick" role="group" aria-labelledby="quickLbl"><span class="quick-lbl" id="quickLbl">Buat cepat</span><span id="quickTypes"></span></div>
@@ -111,10 +112,10 @@
   </form>
 </div>
 
-<script src="js/store.js?v=26"></script>
-<script src="js/ui.js?v=26"></script>
-<script src="js/formatter.js?v=26"></script>
-<script src="js/dashboard.js?v=26"></script>
+<script src="js/store.js?v=27"></script>
+<script src="js/ui.js?v=27"></script>
+<script src="js/formatter.js?v=27"></script>
+<script src="js/dashboard.js?v=27"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

@@ -45,6 +45,14 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
 
 ## Fitur
 
+- **Tiga unit, masing-masing dengan kop surat dan administrasinya sendiri**: **BPL** (Badan Pengelola Latihan),
+  **Bidang PA**, dan **Komisariat**. Pilih unit di Dashboard (tombol *Unit*). Buku agenda, Nomor terakhir, dan
+  unduhan agenda hanya berisi surat unit itu, dan surat baru memakai kop surat, penanda tangan, serta penomoran
+  (pola, kode internal/eksternal, nomor urut) unit itu. Nomor urut tiap unit terpisah, jadi Surat Tugas BPL dan
+  Surat Tugas Komisariat sama-sama mulai dari 001. Pedoman format dan jenis surat dipakai bersama oleh ketiga
+  unit. Workspace menampilkan nama unit surat di kiri atas. Kop dan penanda tangan Bidang PA serta Komisariat
+  awalnya salinan dari BPL; ubah lewat Admin → Kop Surat / Penanda Tangan / Penomoran setelah memilih unitnya.
+
 - **Dashboard** (`index.html`), langsung ke pekerjaan:
   - *Perlu diselesaikan*: draf yang belum bernomor (dan yang masih berisi titik-titik), tombol *Lanjutkan*.
   - *Buku agenda*: nomor, tanggal Masehi + Hijriah, perihal (jenis dan tujuan), penanda tangan, status.
@@ -174,6 +182,8 @@ Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun be
   dan tombol **Perbesar** membukanya dalam ukuran besar.
 - Tampilan admin: satu baris menu bagian berikon, judul dan keterangan tiap bagian, daftar pedoman/jenis surat
   berupa kartu di atas formulir, dan tombol Simpan yang selalu terlihat di bawah formulir.
+- **Unit** (di tab Kop Surat, Penanda Tangan, dan Penomoran): pilih BPL, Bidang PA, atau Komisariat, lalu atur
+  kop, penanda tangan, dan penomoran unit itu. Nomor terakhir di tab Penomoran juga per unit.
 - **Kop Surat**: nama instansi per baris (huruf, ukuran, warna, tebal/miring/garis bawah tiap baris), alamat,
   kontak, kota, kode unit, dan **logo kiri dan/atau kanan**. Di pratinjau, seret logo untuk memindahkan
   (kursor ✥) atau seret sudut kanan bawahnya untuk mengubah ukuran (kursor ⤡).

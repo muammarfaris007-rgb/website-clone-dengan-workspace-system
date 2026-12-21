@@ -52,10 +52,24 @@ Store.ready(() => {
     sel.value = [...sel.options].some(o => o.value === cur) ? cur : '';
   }
 
+  // unit aktif (BPL / Bidang PA / Komisariat): surat, buku agenda, dan nomor terakhir milik unit itu saja
+  const unitDocs = () => Store.all().filter(d => Store.unitOf(d) === Store.activeUnit());
+  function renderUnits() {
+    const cur = Store.activeUnit();
+    $('#unitSeg').innerHTML = '<span class="unit-lbl">Unit</span>' + Store.UNITS.map(x =>
+      `<button type="button" data-unit="${x.id}" aria-pressed="${x.id === cur}" class="${x.id === cur ? 'on' : ''}" title="${escapeHtml(x.full)}">${escapeHtml(x.name)}</button>`).join('');
+  }
+  $('#unitSeg').onclick = e => {
+    const b = e.target.closest('[data-unit]'); if (!b || b.dataset.unit === Store.activeUnit()) return;
+    Store.setActiveUnit(b.dataset.unit); $('#fType').value = ''; render();
+    alertBox(`Unit ${Store.unitName(b.dataset.unit)}: surat baru memakai kop, penanda tangan, dan penomoran unit ini`);
+  };
   function render() {
-    const docs = Store.all();
+    renderUnits();
+    const docs = unitDocs();
     const u = Store.mode === 'server' && Store.user;
-    $('#greet').textContent = u ? `Surat keluar · ${(u.name || u.username).split(' ')[0]}` : 'Surat keluar';
+    const un = Store.unitName(Store.activeUnit());
+    $('#greet').textContent = u ? `Surat keluar ${un} · ${(u.name || u.username).split(' ')[0]}` : `Surat keluar ${un}`;
     const N = Store.getSettings().numbering;
     $('#today').textContent = `${Formatter.hariTanggal(Store.todayIso())} · ${Formatter.tanggalH(Store.todayIso(), N.hijriOffset)}`;
 
@@ -140,7 +154,7 @@ Store.ready(() => {
   let numToken = 0;
   async function renderNumbers(docs) {
     const t = ++numToken;
-    const N = Store.getSettings().numbering;
+    const N = Store.getSettings(Store.activeUnit()).numbering;
     const year = Store.counterYear({ tanggal: Store.todayIso() });
     $('#numYear').textContent = `· ${year}${N.resetYear === 'hijriah' ? ' H' : ''}`;
     let counters = {};
@@ -148,7 +162,7 @@ Store.ready(() => {
     if (t !== numToken) return;
     const byKode = new Map();
     Store.templates().forEach(tp => { if (!byKode.has(tp.kode)) byKode.set(tp.kode, { kode: tp.kode, label: tp.label, key: tp.key }); });
-    const rows = [...byKode.values()].map(r => ({ ...r, last: Number(counters[`${r.kode}|${year}`]) || 0 }));
+    const rows = [...byKode.values()].map(r => ({ ...r, last: Number(counters[`${Store.counterKode(r.kode, Store.activeUnit())}|${year}`]) || 0 }));
     rows.sort((a, b) => b.last - a.last || a.kode.localeCompare(b.kode));
     $('#numTable').innerHTML = `<thead><tr><th scope="col">Kode</th><th scope="col">Jenis</th><th scope="col" class="num">Terakhir</th></tr></thead><tbody>` +
       rows.map(r => `<tr data-type="${escapeHtml(r.key)}" class="${$('#fType').value === r.key ? 'on' : ''}" tabindex="0">
@@ -204,7 +218,7 @@ Store.ready(() => {
   function syncTpl() {
     const t = Store.template(selectedType);
     $('#nKepadaField').hidden = t.layout === 'naskah';
-    const S = Store.getSettings();
+    const S = Store.getSettings(Store.activeUnit());
     const pick = (id, i) => S.signers.find(x => x.id === id) || S.signers[i] || S.signers[0];
     const names = [pick(t.signerId, 0), t.signers === 2 ? pick(t.signer2Id, 1) : null].filter(Boolean).map(x => x.nama || x.jabatan);
     $('#nSignerInfo').textContent = names.length ? names.join(' dan ') : 'belum diatur admin';
@@ -243,7 +257,7 @@ Store.ready(() => {
   // ---------- Agenda surat keluar (CSV untuk Excel) ----------
   $('#btnAgenda').onclick = () => {
     // mengikuti saringan yang sedang aktif di buku agenda
-    const docs = filtered(Store.all()).filter(Store.isFinal).sort((a, b) => (a.tanggal || '').localeCompare(b.tanggal || '') || (a.nomor || '').localeCompare(b.nomor || '', 'id', { numeric: true }));
+    const docs = filtered(unitDocs()).filter(Store.isFinal).sort((a, b) => (a.tanggal || '').localeCompare(b.tanggal || '') || (a.nomor || '').localeCompare(b.nomor || '', 'id', { numeric: true }));
     if (!docs.length) return alertBox('Belum ada surat bernomor pada saringan ini');
     const cell = v => `"${String(v ?? '').replace(/\r?\n/g, ' ').replace(/"/g, '""')}"`;
     const off = Store.getSettings().numbering.hijriOffset;
@@ -253,7 +267,7 @@ Store.ready(() => {
     const csv = '\ufeff' + rows.map(r => r.map(cell).join(';')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    a.download = `agenda-surat-keluar-${Store.todayIso()}.csv`; a.click();
+    a.download = `agenda-surat-keluar-${Store.activeUnit()}-${Store.todayIso()}.csv`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     alertBox(`${docs.length} surat masuk agenda`);
   };
@@ -267,7 +281,7 @@ Store.ready(() => {
       <div class="user-role">${u.role === 'admin' ? 'Admin' : 'Staf'} · @${escapeHtml(u.username)}</div>
       <button class="btn btn-sm user-logout" id="btnLogout">Keluar</button>`;
     $('#btnLogout').onclick = () => Store.logout();
-    $('#sideFoot').innerHTML = 'Tersimpan di server.<br>Versi 2.16';
+    $('#sideFoot').innerHTML = 'Tersimpan di server.<br>Versi 2.17';
     $('#navAdmin').hidden = u.role !== 'admin';
     $('#adminLinks').hidden = u.role !== 'admin';
 

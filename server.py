@@ -111,7 +111,7 @@ def public_user(row):
     return {k: row[k] for k in ("id", "username", "name", "prodi", "role")} if row else None
 
 
-KODE_RE = re.compile(r"^[A-Za-z0-9.\-]{1,16}$")
+KODE_RE = re.compile(r"^[A-Za-z0-9.\-]{1,24}$")
 
 
 def get_counters(conn):

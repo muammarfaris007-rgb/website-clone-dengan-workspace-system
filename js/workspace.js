@@ -79,11 +79,12 @@ Store.ready(() => {
     e.tujuan.value = doc.tujuan === 'internal' ? 'internal' : 'eksternal';
     document.querySelectorAll('[data-layout]').forEach(g => { g.hidden = g.dataset.layout !== (doc.layout || 'surat'); });
     $('#typeChip').textContent = doc.typeLabel || '';
+    $('#unitChip').textContent = Store.unitName(Store.unitOf(doc));
     $('#babLabel').textContent = 'ISI ' + (doc.typeLabel || 'SURAT').toUpperCase();
     syncPanel(); renderNomorHint();
   }
   function syncPanel() {
-    const N = Store.getSettings().numbering;
+    const N = Store.settingsFor(doc).numbering;
     const sel = mf.elements.tujuan;
     sel.options[0].textContent = `Internal (${N.internal || 'A'})`;
     sel.options[1].textContent = `Eksternal (${N.external || 'B'})`;
@@ -146,7 +147,7 @@ Store.ready(() => {
     const btn = $('#btnNomor');
     btn.disabled = true;
     try {
-      const urut = await Store.nextNumber(doc.kode || 'UM', Store.counterYear(doc));
+      const urut = await Store.nextNumber(Store.counterKode(doc.kode, Store.unitOf(doc)), Store.counterYear(doc));
       doc.nomor = Store.formatNomor(doc, urut);
       mf.elements.nomor.value = doc.nomor;
       saveNow(); renderNomorHint(); renderPreview(); renderChecklist();

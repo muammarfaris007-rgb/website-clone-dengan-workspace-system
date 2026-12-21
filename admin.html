@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin · Ruang Tulis</title>
 <meta name="claude:search" content="Halaman admin aplikasi surat menyurat: mengatur pedoman format surat (huruf, spasi, margin), jenis surat dan isi bakunya, kop surat dengan logo, daftar pejabat penanda tangan, serta pola dan penghitung nomor surat otomatis. Ada pengelolaan pengguna, ekspor dan impor pengaturan.">
-<link rel="stylesheet" href="css/style.css?v=26">
-<link rel="stylesheet" href="css/admin.css?v=26">
+<link rel="stylesheet" href="css/style.css?v=27">
+<link rel="stylesheet" href="css/admin.css?v=27">
 </head>
 <body>
 <div class="app">
@@ -18,7 +18,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Workspace</a>
     <a class="nav-item active" href="admin.html">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Admin</a>
-    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 2.16</div>
+    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 2.17</div>
   </aside>
 
   <main class="main">
@@ -53,6 +53,10 @@
         <a href="#pengguna" data-tab-link="pengguna" class="server-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6 6 0 0 1 3.5 5.5"/></svg>Pengguna</a>
         <a href="#keamanan" data-tab-link="keamanan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6Z"/><path d="m9 12 2 2 4-4"/></svg>Keamanan &amp; Data</a>
       </nav>
+      <div class="unit-bar" id="unitBar" hidden>
+        <div class="unit-seg" id="admUnitSeg" role="group" aria-label="Unit yang diatur"></div>
+        <span class="hint-small">Kop surat, penanda tangan, dan penomoran diatur per unit. Pedoman format dan jenis surat berlaku untuk semua unit.</span>
+      </div>
 
       <div class="banner" id="migrateBanner" hidden>
         <div><b>Ada pengaturan admin di browser ini</b> dari sebelum memakai server (pedoman, jenis surat, kop).</div>
@@ -595,12 +599,12 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/store.js?v=26"></script>
-<script src="js/ui.js?v=26"></script>
-<script src="js/formatter.js?v=26"></script>
-<script src="js/toolbar.js?v=26"></script>
-<script src="js/stylebar.js?v=26"></script>
-<script src="js/admin.js?v=26"></script>
+<script src="js/store.js?v=27"></script>
+<script src="js/ui.js?v=27"></script>
+<script src="js/formatter.js?v=27"></script>
+<script src="js/toolbar.js?v=27"></script>
+<script src="js/stylebar.js?v=27"></script>
+<script src="js/admin.js?v=27"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

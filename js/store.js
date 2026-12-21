@@ -285,6 +285,51 @@ const Store = (() => {
       unit: String(k.unit || ''), logoLeft: cleanLogo(k.logoLeft), logoRight: cleanLogo(k.logoRight), unitMigrated: true,
       bismillah: cleanBismillah(k.bismillah), stempel: LOGO_RE.test(k.stempel || '') ? k.stempel : '' };
   }
+  // Unit (kop surat dan administrasi sendiri): BPL = pengaturan utama (kop, penanda tangan, penomoran di tingkat atas);
+  // Bidang PA dan Komisariat menyimpan kop, penanda tangan, dan kode/pola penomoran sendiri di s.units.
+  const UNITS = [{ id: 'bpl', name: 'BPL', full: 'Badan Pengelola Latihan' }, { id: 'pa', name: 'Bidang PA', full: 'Bidang PA' }, { id: 'kom', name: 'Komisariat', full: 'Komisariat' }];
+  const NUM_UNIT = ['pattern', 'digits', 'internal', 'external']; // bagian penomoran yang terpisah per unit
+  const pickKeys = (o, keys) => Object.fromEntries(keys.filter(k => o && o[k] !== undefined).map(k => [k, o[k]]));
+  const copy = o => JSON.parse(JSON.stringify(o));
+  function cleanSigners(L) {
+    return (Array.isArray(L) ? L : []).filter(x => x && typeof x === 'object')
+      .map(x => ({ id: x.id || uid(), jabatan: String(x.jabatan || ''), nama: String(x.nama || ''), img: LOGO_RE.test(x.img || '') ? x.img : '' }));
+  }
+  // unit lain dimulai dari salinan kop, penanda tangan, dan penomoran BPL
+  function cleanUnits(list, s) {
+    list = Array.isArray(list) ? list : [];
+    return UNITS.map(def => {
+      const u = list.find(x => x && x.id === def.id) || {};
+      if (def.id === 'bpl') return { id: def.id, name: def.name };
+      return { id: def.id, name: def.name,
+        kop: cleanKop(u.kop || copy(s.kop), s.kop),
+        signers: cleanSigners(u.signers || copy(s.signers)),
+        numbering: { ...pickKeys(s.numbering, NUM_UNIT), ...pickKeys(u.numbering, NUM_UNIT) } };
+    });
+  }
+  // tampilan pengaturan untuk satu unit: kop, penanda tangan, dan penomoran milik unit itu; lainnya bersama
+  function unitView(s, id) {
+    const u = id && id !== 'bpl' && (s.units || []).find(x => x.id === id && x.kop);
+    if (!u) return { ...s, unitId: 'bpl' };
+    return { ...s, kop: u.kop, signers: u.signers, numbering: { ...s.numbering, ...u.numbering }, unitId: id,
+      unitBase: { kop: s.kop, signers: s.signers, numbering: s.numbering } };
+  }
+  // kebalikan unitView: kembalikan perubahan unit ke tempatnya sebelum disimpan
+  function packUnit(v) {
+    const { unitId, unitBase, ...s } = v;
+    if (!unitBase) return s;
+    const N = v.numbering || {}, shared = Object.fromEntries(Object.entries(N).filter(([k]) => !NUM_UNIT.includes(k)));
+    return { ...s, kop: unitBase.kop, signers: unitBase.signers, numbering: { ...unitBase.numbering, ...shared },
+      units: (s.units || []).map(u => u.id === unitId ? { ...u, kop: v.kop, signers: v.signers, numbering: pickKeys(N, NUM_UNIT) } : u) };
+  }
+  const UNIT_KEY = 'ruangtulis.unit';
+  function activeUnit() { const v = localStorage.getItem(UNIT_KEY); return UNITS.some(u => u.id === v) ? v : 'bpl'; }
+  function setActiveUnit(id) { if (UNITS.some(u => u.id === id)) localStorage.setItem(UNIT_KEY, id); }
+  const unitOf = doc => (doc && UNITS.some(u => u.id === doc.unit) ? doc.unit : 'bpl');
+  const unitName = id => (UNITS.find(u => u.id === id) || UNITS[0]).name;
+  function settingsFor(doc) { return getSettings(unitOf(doc)); }
+  // nomor urut terpisah per unit: kode penghitung unit lain diberi awalan, mis. "pa.UND"
+  const counterKode = (kode, unit) => (unit && unit !== 'bpl' ? unit + '.' : '') + (kode || 'UM');
   // Pedoman format per kelompok jenis surat
   const PEDOMAN_GRUP = [['f-undangan', 'Format Surat Undangan'], ['f-mandat', 'Format Surat Mandat'], ['f-keputusan', 'Format Surat Keputusan'], ['dinas', 'Format Surat Umum']];
   const PEDOMAN_BAWAAN = { undangan: 'f-undangan', permohonan: 'f-undangan', pemberitahuan: 'f-undangan',
@@ -297,7 +342,7 @@ const Store = (() => {
     return to;
   }
   const OLD_BUILTINS = ['undangan', 'permohonan', 'pemberitahuan', 'keterangan', 'tugas', 'pengumuman', 'beritaacara', 'kosong'];
-  function defaultSettings(inst) {
+  function baseSettings(inst) {
     return {
       version: SETTINGS_VERSION, signV: 2, nipV: 1, salamV: 1, posV: 1, r13V: 1, r14V: 1, r16V: 1,
       formats: [
@@ -312,12 +357,22 @@ const Store = (() => {
       pinHash: hashPin('admin'),
     };
   }
+  function defaultSettings(inst) {
+    const s = baseSettings(inst);
+    s.units = cleanUnits([], s);
+    return s;
+  }
   function hashPin(pin) {
     // bukan pengamanan sungguhan: hanya penghalang agar pengguna tidak asal mengubah
     let h = 5381; for (const c of 'ruangtulis:' + pin) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0;
     return h.toString(36);
   }
-  function getSettings() {
+  // unit: id unit (bpl/pa/kom) untuk tampilan kop, penanda tangan, dan penomoran unit itu
+  function getSettings(unit) {
+    const s = loadSettings();
+    return unit ? unitView(s, unit) : s;
+  }
+  function loadSettings() {
     let saved = null;
     if (mode === 'server') saved = settingsCache;
     else { try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)); } catch {} }
@@ -403,13 +458,13 @@ const Store = (() => {
     const known = Array.isArray(saved.builtinKeys) ? saved.builtinKeys : OLD_BUILTINS;
     base.templates.forEach(t => { if (!known.includes(t.key) && !s.templates.some(x => x.key === t.key)) s.templates.splice(s.templates.length - (s.templates.some(x => x.key === 'kosong') ? 1 : 0), 0, t); });
     s.builtinKeys = base.templates.map(t => t.key);
-    if (!Array.isArray(s.signers)) s.signers = [];
-    s.signers = s.signers.map(x => ({ id: x.id || uid(), jabatan: String(x.jabatan || ''), nama: String(x.nama || ''), img: LOGO_RE.test(x.img || '') ? x.img : '' }));
+    s.signers = cleanSigners(s.signers);
+    s.units = cleanUnits(saved.units, s);
     return s;
   }
   // Mode server: mengembalikan Promise. Mode lokal: true/false.
   function saveSettings(s) {
-    s = { ...s, version: SETTINGS_VERSION };
+    s = { ...packUnit(s), version: SETTINGS_VERSION };
     if (mode === 'server') {
       const { pinHash, ...clean } = s;
       settingsCache = JSON.parse(JSON.stringify(clean));
@@ -479,7 +534,7 @@ const Store = (() => {
     localStorage.setItem(COUNTER_KEY, JSON.stringify(c));
   }
   function formatNomor(doc, urut) {
-    const S = getSettings();
+    const S = settingsFor(doc);
     const N = S.numbering;
     const tpl = (S.templates || []).find(t => t.key === doc.type);
     return Formatter.nomor((tpl && tpl.nomorPola) || N.pattern, { urut, kode: doc.kode, instansi: doc.tujuan === 'internal' ? N.internal : N.external, unit: S.kop.unit,
@@ -537,7 +592,7 @@ const Store = (() => {
   function applyTemplateMeta(doc) {
     const tpl = template(doc.type);
     if (!tpl || tpl.key !== doc.type) return doc;
-    const S = getSettings();
+    const S = settingsFor(doc);
     const [t1, t2] = templateSigners(tpl, S);
     doc.typeLabel = tpl.label; doc.layout = tpl.layout; doc.kode = tpl.kode;
     doc.sifat = tpl.sifat;
@@ -578,13 +633,13 @@ const Store = (() => {
       if (k === 'body') doc.images = { ...(tpl.images || {}), ...(doc.images || {}) };
     });
   }
-  function create({ type, perihal = '', kepada = null, tanggal = '' }) {
+  function create({ type, perihal = '', kepada = null, tanggal = '', unit = activeUnit() }) {
     const tpl = template(type);
-    const S = getSettings();
+    const S = getSettings(unit);
     const now = Date.now();
     const p = perihal || tpl.perihal || tpl.label;
     const doc = {
-      id: uid(), kind: 'surat', type: tpl.key, typeLabel: tpl.label, layout: tpl.layout, kode: tpl.kode,
+      id: uid(), kind: 'surat', unit: unitOf({ unit }), type: tpl.key, typeLabel: tpl.label, layout: tpl.layout, kode: tpl.kode,
       title: p, perihal: p, judul: tpl.judul || tpl.label.toUpperCase(),
       nomor: '', tanggal: tanggal || todayIso(), tempat: S.kop.kota || '',
       kepada: kepada != null && kepada !== '' ? kepada : tpl.kepada, body: tpl.body,
@@ -659,7 +714,7 @@ const Store = (() => {
   }
   function countForFormat(fid) {
     const s = getSettings(), types = typesUsing(fid, s), known = s.templates.map(t => t.key), others = fid === s.defaultFormatId;
-    return all().filter(d => types.includes(d.type) || (others && !known.includes(d.type))).length;
+    return load().filter(d => types.includes(d.type) || (others && !known.includes(d.type))).length;
   }
 
   // Pindahkan dokumen lama dari browser ini ke akun di server
@@ -693,7 +748,7 @@ const Store = (() => {
     get hasServerSettings() { return !!settingsCache; },
     logout: () => api('POST', 'logout', undefined, { allow401: true }).finally(() => location.replace('login.html')),
     TEMPLATES, TPL_FIELDS, SPACING, SIGN_LAYOUT, DEFAULT_FORMAT, FORMAT_FIELDS, PAPERS, pickFormat, builtinTemplates, defaultSettings, getSettings, saveSettings,
-    hashPin, checkPin, templates, template, defaultFormat, isFormatLocked, formatOf, pedomanId, pedomanOf, typesUsing, countForFormat, applyFormatToAll,
+    hashPin, checkPin, templates, template, defaultFormat, isFormatLocked, formatOf, UNITS, unitView, packUnit, activeUnit, setActiveUnit, unitOf, unitName, settingsFor, counterKode, pedomanId, pedomanOf, typesUsing, countForFormat, applyFormatToAll,
     nextNumber, counterYear, getCounters, setCounters, formatNomor, todayIso, cleanRow, cleanRows, cleanStyles, cleanLogo, cleanBismillah, WRAPS, BISMILLAH,
     all, get, create, applyTemplateMeta, reloadSettings, SIFAT, duplicate, update, remove, uid, wordsIn, countWords, checklist, isFinal };
 })();

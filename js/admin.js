@@ -2,7 +2,9 @@ Store.ready(() => {
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
   const SESSION = 'ruangtulis.admin';
-  let S = Store.getSettings();
+  // unit yang sedang diatur: S memuat kop, penanda tangan, dan penomoran unit itu (Store.saveSettings mengembalikannya)
+  let unit = Store.activeUnit();
+  let S = Store.getSettings(unit);
   let selFormat = S.defaultFormatId;
   let selTpl = S.templates[0] && S.templates[0].key;
   let editingNewFormat = false, editingNewTpl = false;
@@ -18,7 +20,7 @@ Store.ready(() => {
       r.then(() => { if (msg) toast(msg); }).catch(e => toast('Gagal menyimpan ke server: ' + e.message));
     } else if (!r) return toast('Gagal menyimpan: penyimpanan browser penuh');
     else if (msg) toast(msg);
-    S = Store.getSettings();
+    S = Store.getSettings(unit);
   }
 
   // ---------- Masuk / keluar ----------
@@ -66,6 +68,24 @@ Store.ready(() => {
     pengguna: ['Pengguna', 'Akun staf dan admin yang memakai aplikasi ini.'],
     keamanan: ['Keamanan & Data', 'PIN atau kata sandi, serta ekspor dan impor pengaturan.'],
   };
+  // ---------- Unit (BPL / Bidang PA / Komisariat) ----------
+  const UNIT_TABS = ['sampul', 'pejabat', 'nomor'];
+  function renderUnitSeg() {
+    $('#admUnitSeg').innerHTML = '<span class="unit-lbl">Unit</span>' + Store.UNITS.map(x =>
+      `<button type="button" data-unit="${x.id}" aria-pressed="${x.id === unit}" class="${x.id === unit ? 'on' : ''}" title="${escapeHtml(x.full)}">${escapeHtml(x.name)}</button>`).join('');
+  }
+  $('#admUnitSeg').addEventListener('click', e => {
+    const b = e.target.closest('[data-unit]'); if (!b || b.dataset.unit === unit) return;
+    unit = b.dataset.unit; Store.setActiveUnit(unit);
+    S = Store.getSettings(unit);
+    loadInst();
+    selSigner = S.signers[0] ? S.signers[0].id : null; editingNewSigner = !S.signers.length;
+    renderSigners(); loadSignerForm();
+    loadNum();
+    route();
+    if (location.hash === '#nomor') loadCounters();
+    toast(`Mengatur unit ${Store.unitName(unit)}`);
+  });
   function route() {
     const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'format';
     const info = TAB_INFO[tab];
@@ -76,6 +96,8 @@ Store.ready(() => {
     if (tab === 'templat') { fillSignerPicks({ signerId: tForm.elements.signerId.value, signer2Id: tForm.elements.signer2Id.value }); fillFormatPicks(tForm.elements.formatId.value); renderTplPreview(); }
     if (tab === 'format') renderFormats();
     if (tab === 'sampul') renderCoverPreview();
+    $('#unitBar').hidden = !UNIT_TABS.includes(tab);
+    if (UNIT_TABS.includes(tab)) renderUnitSeg();
     if (tab === 'nomor') { renderNumSample(); loadCounters(); }
     if (tab === 'pengguna') loadUsers();
   }
@@ -836,16 +858,20 @@ Store.ready(() => {
   async function loadCounters() {
     try { counters = await Store.getCounters(); } catch (e) { $('#counterList').innerHTML = `<p class="muted">Gagal memuat: ${escapeHtml(e.message)}</p>`; return; }
     const year = counterYear();
-    $('#counterYear').textContent = `tahun ${year}${S.numbering.resetYear === 'hijriah' ? ' H' : ''}`;
-    const kodes = [...new Set(S.templates.map(t => t.kode).concat(Object.keys(counters).filter(k => k.endsWith('|' + year)).map(k => k.split('|')[0])))];
+    $('#counterYear').textContent = `${Store.unitName(unit)} · tahun ${year}${S.numbering.resetYear === 'hijriah' ? ' H' : ''}`;
+    // kode penghitung unit lain berawalan "pa." / "kom."; yang ditampilkan kode jenisnya saja
+    const pre = Store.counterKode('', unit).replace(/UM$/, ''), other = /^[a-z0-9]+\./;
+    const own = Object.keys(counters).filter(k => k.endsWith('|' + year)).map(k => k.split('|')[0])
+      .filter(k => pre ? k.startsWith(pre) : !other.test(k)).map(k => k.slice(pre.length));
+    const kodes = [...new Set(S.templates.map(t => t.kode).concat(own))];
     $('#counterList').innerHTML = `<table class="user-table"><thead><tr><th>Kode</th><th>Jenis surat</th><th style="width:120px">Nomor terakhir</th></tr></thead><tbody>
       ${kodes.map(k => `<tr><td><b>${escapeHtml(k)}</b></td><td>${escapeHtml(S.templates.filter(t => t.kode === k).map(t => t.label).join(', ') || '-')}</td>
-        <td><input class="counter-input" type="number" min="0" step="1" data-kode="${escapeHtml(k)}" value="${Number(counters[k + '|' + year]) || 0}"></td></tr>`).join('')}
+        <td><input class="counter-input" type="number" min="0" step="1" data-kode="${escapeHtml(k)}" value="${Number(counters[Store.counterKode(k, unit) + '|' + year]) || 0}"></td></tr>`).join('')}
       </tbody></table>`;
   }
   $('#btnSaveCounters').onclick = async () => {
     const next = { ...counters }, year = counterYear();
-    document.querySelectorAll('.counter-input').forEach(i => { next[i.dataset.kode + '|' + year] = Math.max(0, parseInt(i.value, 10) || 0); });
+    document.querySelectorAll('.counter-input').forEach(i => { next[Store.counterKode(i.dataset.kode, unit) + '|' + year] = Math.max(0, parseInt(i.value, 10) || 0); });
     try { await Store.setCounters(next); counters = next; toast('Nomor terakhir disimpan'); }
     catch (e) { toast('Gagal: ' + e.message); }
   };
@@ -861,7 +887,7 @@ Store.ready(() => {
     e.target.reset();
   };
   function exportable() {
-    const { pinHash, ...rest } = S; // PIN tidak ikut dibagikan
+    const { pinHash, ...rest } = Store.packUnit(S); // PIN tidak ikut dibagikan; semua unit ikut
     return JSON.stringify({ app: 'ruangtulis', version: 1, ...rest }, null, 2);
   }
   $('#btnExportSettings').onclick = () => {
@@ -886,7 +912,8 @@ Store.ready(() => {
     if ((data.version || 1) < 2) return toast('Berkas ini dari versi skripsi (lama) dan tidak cocok untuk surat');
     if (!(await askConfirm('Ganti pengaturan sekarang dengan hasil impor? PIN admin tetap sama.', 'Impor'))) return;
     const keepPin = S.pinHash;
-    const next = { ...S };
+    const next = Store.packUnit(S);
+    if (Array.isArray(data.units)) next.units = data.units; // dibersihkan oleh Store.getSettings
     if (Array.isArray(data.formats)) next.formats = data.formats;
     if (data.defaultFormatId) next.defaultFormatId = String(data.defaultFormatId);
     if (typeof data.lockFormat === 'boolean') next.lockFormat = data.lockFormat;
@@ -896,7 +923,6 @@ Store.ready(() => {
     if (data.numbering && typeof data.numbering === 'object' && String(data.numbering.pattern || '').includes('{urut}')) next.numbering = data.numbering;
     S = { ...next, pinHash: keepPin };
     save('Pengaturan diimpor');
-    S = Store.getSettings();
     selFormat = S.defaultFormatId; selTpl = S.templates[0].key;
     $('#importText').value = ''; $('#importFile').value = '';
     renderAll();
@@ -994,7 +1020,6 @@ Store.ready(() => {
         const { pinHash, ...rest } = old;
         S = { ...Store.getSettings(), ...rest };
         save('Pengaturan dari browser ini dipindahkan ke server');
-        S = Store.getSettings();
         $('#migrateBanner').hidden = true;
         selFormat = S.defaultFormatId; selTpl = S.templates[0].key;
         renderAll();
