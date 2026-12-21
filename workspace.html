@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workspace · Ruang Tulis</title>
 <meta name="claude:search" content="Workspace menulis surat resmi tanpa ribet format: isi data surat (nomor, tanggal, perihal, tujuan) lewat tombol Data Surat, tulis isi surat sebagai teks polos, dan lihat pratinjau A4 lengkap dengan kop surat. Nomor surat otomatis, rincian titik dua sejajar, kalimat baku, ekspor Word atau PDF.">
-<link rel="stylesheet" href="css/style.css?v=24">
+<link rel="stylesheet" href="css/style.css?v=25">
 </head>
 <body>
 <div class="ws">
@@ -17,7 +17,7 @@
     <div class="seg" id="modeSeg">
       <button data-mode="write">Tulis</button>
       <button data-mode="split" class="on">Tulis + Pratinjau</button>
-      <button data-mode="preview">Pratinjau Saja</button>
+      <button data-mode="preview">Pratinjau<span class="seg-x"> Saja</span></button>
     </div>
     <button class="btn btn-sm data-btn" id="btnData" title="Nomor, tanggal, perihal, tujuan (Ctrl+Shift+D)">Data Surat <span class="data-badge" id="dataBadge" hidden></span></button>
     <button class="btn btn-sm" id="btnFocus" title="Ctrl+Shift+F">Mode Fokus</button>
@@ -81,7 +81,7 @@ Ketik  Nama : Budi  untuk rincian yang titik duanya sejajar."></textarea>
       <div class="editor-foot">
         <span id="wcDoc">0 kata</span>
         <span id="pageEst"></span>
-        <span class="hint" title="Ctrl+B tebal · Ctrl+I miring · Ctrl+U garis bawah · Ctrl+S simpan · Ctrl+P PDF · Ctrl+Shift+F fokus">Tersimpan otomatis · Ctrl+P PDF · v2.14</span>
+        <span class="hint" title="Ctrl+B tebal · Ctrl+I miring · Ctrl+U garis bawah · Ctrl+S simpan · Ctrl+P PDF · Ctrl+Shift+F fokus">Tersimpan otomatis · Ctrl+P PDF · v2.15</span>
       </div>
     </section>
 
@@ -231,14 +231,15 @@ Ketik  Nama : Budi  untuk rincian yang titik duanya sejajar."></textarea>
   </form>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/store.js?v=24"></script>
-<script src="js/formatter.js?v=24"></script>
-<script src="js/toolbar.js?v=24"></script>
-<script src="js/stylebar.js?v=24"></script>
-<script src="js/docx.js?v=24"></script>
-<script src="js/workspace.js?v=24"></script>
+<script src="js/store.js?v=25"></script>
+<script src="js/ui.js?v=25"></script>
+<script src="js/formatter.js?v=25"></script>
+<script src="js/toolbar.js?v=25"></script>
+<script src="js/stylebar.js?v=25"></script>
+<script src="js/docx.js?v=25"></script>
+<script src="js/workspace.js?v=25"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

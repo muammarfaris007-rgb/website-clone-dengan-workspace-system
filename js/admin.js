@@ -9,7 +9,7 @@ Store.ready(() => {
 
   function toast(msg) {
     const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2000);
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 3500);
   }
   function save(msg) {
     const r = Store.saveSettings(S);

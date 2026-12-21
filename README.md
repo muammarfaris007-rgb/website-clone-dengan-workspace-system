@@ -83,6 +83,12 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
   dicetak titik-titik. Kepala lampiran satu baris, rata kiri-kanan dan tebal, ditulis Kapital Tiap Kata
   (singkatan seperti `(MOT)`, `(LK II)`, `HMI` tetap huruf besar):
   `Lampiran : {judul naskah} Nomor: {nomor surat} Tentang {Tentang}`.
+- **HP dan tablet**: di layar sempit workspace menampilkan tombol **Tulis | Pratinjau** (tulis dan pratinjau tidak muat
+  berdampingan), dan Buku agenda di dashboard tampil sebagai kartu per surat.
+- **Aksesibilitas**: jendela (Data Surat, Format, dan lainnya) bisa dipakai penuh dengan keyboard: fokus masuk ke jendela,
+  Tab berputar di dalamnya, Esc menutup, dan fokus kembali ke tombol pembuka. Kolom wajib yang kosong diberi pesan merah
+  di bawahnya. Pesan status dibacakan pembaca layar, tombol minimal 24 × 24 px, teks antarmuka minimal 12 px, dan
+  animasi dimatikan bila perangkat memakai pengaturan *kurangi gerak*.
 - **Huruf**: seluruh surat memakai **Tahoma**. Hanya baris nama instansi di kop surat yang hurufnya bisa dipilih
   (Admin → Kop Surat).
 - **Workspace** (`workspace.html`):
@@ -210,7 +216,8 @@ Semua markup bisa diketik sendiri atau dibuat lewat **toolbar** di atas editor
 - `server.py`: server, API, dan database SQLite (akun, surat, pengaturan, penghitung nomor)
 - `js/store.js`: penyimpanan (server atau localStorage), jenis surat, pengaturan admin, nomor surat
 - `js/formatter.js`: mengubah teks polos menjadi surat berformat (kop, nomor, tanda tangan)
-- `js/toolbar.js`: toolbar editor; `js/stylebar.js`: ikon huruf, warna, ukuran, spasi
+- `js/toolbar.js`: toolbar editor; `js/stylebar.js`: ikon warna, ukuran, spasi
+- `js/ui.js`: perilaku bersama semua halaman: fokus keyboard di jendela, pesan status untuk pembaca layar, pesan kolom wajib
 - `js/docx.js`: ekspor Word (.docx) dari tata letak pratinjau
 - `js/dashboard.js`, `js/workspace.js`, `js/admin.js`, `js/login.js`: logika halaman
 - `css/style.css`, `css/admin.css`: tampilan aplikasi dan halaman A4

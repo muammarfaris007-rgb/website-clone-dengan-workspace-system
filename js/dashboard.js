@@ -267,7 +267,7 @@ Store.ready(() => {
       <div class="user-role">${u.role === 'admin' ? 'Admin' : 'Staf'} · @${escapeHtml(u.username)}</div>
       <button class="btn btn-sm user-logout" id="btnLogout">Keluar</button>`;
     $('#btnLogout').onclick = () => Store.logout();
-    $('#sideFoot').innerHTML = 'Tersimpan di server.<br>Versi 2.14';
+    $('#sideFoot').innerHTML = 'Tersimpan di server.<br>Versi 2.15';
     $('#navAdmin').hidden = u.role !== 'admin';
     $('#adminLinks').hidden = u.role !== 'admin';
 
@@ -285,8 +285,8 @@ Store.ready(() => {
   }
   function alertBox(msg) {
     let t = document.getElementById('toast');
-    if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.appendChild(t); }
-    t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2500);
+    if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite'); document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('show'); clearTimeout(alertBox._t); alertBox._t = setTimeout(() => t.classList.remove('show'), 3500);
   }
 
   if (location.hash === '#baru') openModal();

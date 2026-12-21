@@ -62,7 +62,7 @@ Store.ready(() => {
 
   function toast(msg) {
     const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200);
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 3500);
   }
   function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(() => { renderPreview(); renderChecklist(); }, 250); }
 
@@ -444,11 +444,20 @@ Store.ready(() => {
     const body = $('#wsBody');
     body.classList.remove('mode-write', 'mode-preview');
     if (mode !== 'split') body.classList.add('mode-' + mode);
-    document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+    syncModeSeg();
     localStorage.setItem('ruangtulis.mode', mode);
     renderPreview();
   }
-  $('#modeSeg').onclick = e => { if (e.target.dataset.mode) setMode(e.target.dataset.mode); };
+  // layar sempit (≤1100 px): tulis dan pratinjau tidak bisa berdampingan, jadi hanya ada Tulis | Pratinjau
+  const narrowMq = window.matchMedia('(max-width: 1100px)');
+  function syncModeSeg() {
+    const body = $('#wsBody');
+    const mode = body.classList.contains('mode-preview') ? 'preview' : body.classList.contains('mode-write') ? 'write' : 'split';
+    const shown = narrowMq.matches && mode === 'split' ? 'write' : mode;
+    document.querySelectorAll('#modeSeg button').forEach(b => { b.classList.toggle('on', b.dataset.mode === shown); b.setAttribute('aria-pressed', String(b.dataset.mode === shown)); });
+  }
+  narrowMq.addEventListener('change', () => { syncModeSeg(); renderPreview(); });
+  $('#modeSeg').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); };
 
   function toggleFocus(force) {
     const body = $('#wsBody');
@@ -622,8 +631,8 @@ Store.ready(() => {
   $('#docTitle').value = doc.title || '';
   document.title = (doc.title || 'Surat') + ' · Ruang Tulis';
   const savedMode = localStorage.getItem('ruangtulis.mode') || (innerWidth < 1100 ? 'write' : 'split');
-  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === savedMode));
   if (savedMode !== 'split') $('#wsBody').classList.add('mode-' + savedMode);
+  syncModeSeg();
   applyFormat();
   fillMeta();
   setSource('body', false);
