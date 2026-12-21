@@ -486,9 +486,9 @@ Store.ready(() => {
   $('#btnFormat').onclick = () => {
     const st = Store.getSettings();
     const locked = !!st.lockFormat;
-    const def = st.formats.find(f => f.id === st.defaultFormatId);
+    const pid = Store.pedomanId(doc.type, st), def = st.formats.find(f => f.id === pid);
     $('#fmtPresets').innerHTML = locked ? '' : st.formats.map((p, i) =>
-      `<button type="button" data-preset="${i}" title="${escapeHtml(Formatter.describe(p))}">${escapeHtml(p.name)}${p.id === st.defaultFormatId ? ' (standar)' : ''}</button>`).join('');
+      `<button type="button" data-preset="${i}" title="${escapeHtml(Formatter.describe(p))}">${escapeHtml(p.name)}${p.id === pid ? ' (jenis ini)' : ''}</button>`).join('');
     $('#fmtLockNote').hidden = !locked;
     $('#fmtLockNote').innerHTML = locked ? `Format dikunci admin sesuai pedoman <b>${escapeHtml(def ? def.name : '')}</b>. Anda tetap bisa melihatnya, tapi tidak bisa mengubahnya.` : '';
     fmtForm.querySelectorAll('input, select').forEach(el => { el.disabled = locked; });
@@ -507,7 +507,7 @@ Store.ready(() => {
     const p = Store.getSettings().formats[e.target.dataset.preset]; if (!p) return;
     fillFmt(Store.pickFormat(p)); previewFmt();
   };
-  $('#fmtReset').onclick = () => { fillFmt(Store.defaultFormat()); previewFmt(); };
+  $('#fmtReset').onclick = () => { fillFmt(Store.pedomanOf(doc)); previewFmt(); };
   function closeFmt(keep) {
     if (!keep && fmtBefore) { applyFormat(fmtBefore); renderPreview(); }
     fmtBefore = null;
@@ -519,8 +519,8 @@ Store.ready(() => {
     e.preventDefault();
     if (Store.isFormatLocked()) return closeFmt(false);
     doc.format = Store.pickFormat(readFmt());
-    // sama dengan pedoman standar = tetap mengikuti admin; berbeda = format khusus surat ini
-    doc.formatCustom = JSON.stringify(doc.format) !== JSON.stringify(Store.defaultFormat());
+    // sama dengan pedoman jenisnya = tetap mengikuti admin; berbeda = format khusus surat ini
+    doc.formatCustom = JSON.stringify(doc.format) !== JSON.stringify(Store.pedomanOf(doc));
     saveNow(); applyFormat(); renderPreview();
     closeFmt(true);
     toast('Format disimpan');

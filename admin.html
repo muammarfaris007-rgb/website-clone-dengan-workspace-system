@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin · Ruang Tulis</title>
 <meta name="claude:search" content="Halaman admin aplikasi surat menyurat: mengatur pedoman format surat (huruf, spasi, margin), jenis surat dan isi bakunya, kop surat dengan logo, daftar pejabat penanda tangan, serta pola dan penghitung nomor surat otomatis. Ada pengelolaan pengguna, ekspor dan impor pengaturan.">
-<link rel="stylesheet" href="css/style.css?v=25">
-<link rel="stylesheet" href="css/admin.css?v=25">
+<link rel="stylesheet" href="css/style.css?v=26">
+<link rel="stylesheet" href="css/admin.css?v=26">
 </head>
 <body>
 <div class="app">
@@ -18,7 +18,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Workspace</a>
     <a class="nav-item active" href="admin.html">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Admin</a>
-    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 2.15</div>
+    <div class="sidebar-foot"><span class="local-only">Pengaturan tersimpan di browser ini.</span><span class="server-only">Pengaturan tersimpan di server.</span><br>Versi 2.16</div>
   </aside>
 
   <main class="main">
@@ -89,8 +89,7 @@
             <fieldset class="fmt-group">
               <legend>Paragraf</legend>
               <div class="row wrap">
-                <div class="field"><label for="aLine">Spasi baris</label>
-                  <select id="aLine" name="line"><option value="1">1</option><option value="1.15">1,15</option><option value="1.5">1,5</option><option value="2">2</option></select></div>
+                <div class="field"><label>Spasi baris</label><p class="font-fixed">1,15 <span class="hint-small">baku; kop, tanggal, dan tanda tangan spasi 1</span></p></div>
                 <div class="field" style="flex:1.5"><label for="aAlign">Perataan</label>
                   <select id="aAlign" name="align"><option value="justify">Rata kiri-kanan</option><option value="left">Rata kiri</option></select></div>
                 <div class="field"><label for="aIndent">Jorok (cm)</label><input id="aIndent" name="indent" type="number" min="0" max="3" step="0.25"></div>
@@ -109,7 +108,7 @@
               </div>
             </fieldset>
             <div class="form-actions">
-              <button type="button" class="btn btn-ghost" id="btnApplyAll" title="Timpa format semua surat dengan pedoman ini">Terapkan ke semua surat</button>
+              <button type="button" class="btn btn-ghost" id="btnApplyAll" title="Timpa format surat yang jenisnya memakai pedoman ini">Terapkan ke surat jenis ini</button>
               <span class="spacer"></span>
               <button type="button" class="btn" id="btnCancelFormat">Batal</button>
               <button class="btn btn-primary">Simpan Pedoman</button>
@@ -158,6 +157,11 @@
                   <select id="tSifat" name="sifat"><option>Biasa</option><option>Penting</option><option>Segera</option><option>Rahasia</option><option value="-">(tidak ditulis)</option></select></div>
                 <div class="field"><label for="tTujuan" title="Mengisi {instansi} pada nomor surat; penulis masih bisa menggantinya di Data Surat">Kode instansi bawaan</label>
                   <select id="tTujuan" name="tujuan"><option value="internal">Internal</option><option value="eksternal">Eksternal</option></select></div>
+              </div>
+              <div class="row">
+                <div class="field"><label for="tFormatId">Pedoman format</label>
+                  <select id="tFormatId" name="formatId"></select>
+                  <span class="hint-small">Kertas, margin, ukuran huruf, dan jarak paragraf diambil dari pedoman ini (menu Pedoman Format).</span></div>
               </div>
               <label class="fmt-check" data-tl="naskah"><input type="checkbox" name="useTentang" id="tUseTentang"> Pakai "TENTANG" dan garis pembatas (Surat Keputusan)</label>
             </div>
@@ -231,9 +235,8 @@
                 <span class="hint-small">Blok kanan = huruf depan "Ditetapkan di"/tanggal, pihak berwenang, dan penanda tangan kanan; pada surat bersalam juga "Kepada Yth.". Bila baris tanggal tidak muat, hanya baris tanggal yang mundur ke kiri.</span>
               </fieldset>
               <fieldset class="lay-box">
-                <legend>Spasi isi surat <span class="hint-small">kosongkan = ikut Pedoman Format</span></legend>
+                <legend>Jarak paragraf isi surat <span class="hint-small">kosongkan = ikut Pedoman Format; spasi baris tetap 1,15</span></legend>
                 <div class="lay-grid">
-                  <label>Spasi baris (×)<input type="number" name="sx_line" min="0.8" max="4" step="0.05" placeholder="1,15"></label>
                   <label>Sebelum paragraf (pt)<input type="number" name="sx_before" min="0" max="72" step="any" placeholder="0"></label>
                   <label>Sesudah paragraf (pt)<input type="number" name="sx_after" min="0" max="72" step="any" placeholder="6"></label>
                 </div>
@@ -287,8 +290,6 @@
               <div class="qb-grid">
                 <span class="qb-label" title="Kepada Yth. (surat bersalam), tanggal, pihak berwenang, dan penanda tangan kanan; diukur dari margin kiri">Blok kanan</span>
                 <button type="button" data-q="rs" data-d="-0.5" aria-label="Geser blok kanan ke kiri 0,5 cm">−</button><output id="qRs"></output><button type="button" data-q="rs" data-d="0.5" aria-label="Geser blok kanan ke kanan 0,5 cm">+</button>
-                <span class="qb-label">Spasi baris</span>
-                <button type="button" data-q="line" data-d="-0.05" aria-label="Kurangi spasi baris">−</button><output id="qLine"></output><button type="button" data-q="line" data-d="0.05" aria-label="Tambah spasi baris">+</button>
                 <span class="qb-label">Sebelum paragraf</span>
                 <button type="button" data-q="before" data-d="-1" aria-label="Kurangi jarak sebelum paragraf">−</button><output id="qBefore"></output><button type="button" data-q="before" data-d="1" aria-label="Tambah jarak sebelum paragraf">+</button>
                 <span class="qb-label">Sesudah paragraf</span>
@@ -594,12 +595,12 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/store.js?v=25"></script>
-<script src="js/ui.js?v=25"></script>
-<script src="js/formatter.js?v=25"></script>
-<script src="js/toolbar.js?v=25"></script>
-<script src="js/stylebar.js?v=25"></script>
-<script src="js/admin.js?v=25"></script>
+<script src="js/store.js?v=26"></script>
+<script src="js/ui.js?v=26"></script>
+<script src="js/formatter.js?v=26"></script>
+<script src="js/toolbar.js?v=26"></script>
+<script src="js/stylebar.js?v=26"></script>
+<script src="js/admin.js?v=26"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

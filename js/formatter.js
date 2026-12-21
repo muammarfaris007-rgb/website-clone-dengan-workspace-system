@@ -95,7 +95,7 @@ const Formatter = (() => {
     const st = [];
     if (Number(g.size) >= 6 && Number(g.size) <= 72) st.push(`font-size:${Number(g.size)}pt`);
     if (/^#[0-9a-f]{6}$/i.test(g.color || '') && g.color.toLowerCase() !== '#000000') st.push(`color:${g.color}`);
-    if (Number(g.line) >= 0.8 && Number(g.line) <= 4) st.push(`line-height:${Number(g.line)}`);
+    // spasi baris tidak bisa diatur: semua bagian surat 1,15 (kop, tempat-tanggal, dan penanda tangan spasi 1, lewat CSS)
     const sp = v => v !== '' && v != null && Number(v) >= 0 && Number(v) <= 72;
     if (isi) {
       if (sp(g.before)) st.push(`--f-before:${Number(g.before)}pt`);
@@ -666,8 +666,7 @@ const Formatter = (() => {
       const to = lines(doc.kepada).map(l => l.replace(/^(kepada\s*)?yth\.?\s*/i, '')).filter(Boolean);
       // nama/jabatan tujuan tebal, "di" biasa, "Tempat" tebal bergaris bawah
       const toHtml = to.map(l => /^tempat\.?$/i.test(l) ? `<span class="l-to-place"><b><u>${inline(l)}</u></b></span>` : /^di$/i.test(l) ? inline(l) : `<b>${inline(l)}</b>`).join('<br>');
-      const fl = typeof Store !== 'undefined' && Store.formatOf ? Number(Store.formatOf(doc).line) || 1.15 : 1.15;
-      const kl = Number(((doc.style || {}).kel || {}).line) || fl;
+      const kl = 1.15;
       const gapLines = numOr(doc.salamGap, 1);
       const mst = [(ka.match(/style="([^"]*)"/) || [])[1], `margin-bottom:${Math.round(gapLines * kl * 1000) / 1000}em`].filter(Boolean).join(';');
       parts.push(`<table class="l-meta l-meta-salam" style="${mst}"><colgroup><col style="width:${cm(SALAM_K)}"><col style="width:${cm(SALAM_C)}"><col style="width:${cm(vw)}"><col></colgroup>
@@ -812,8 +811,8 @@ const Formatter = (() => {
       .l-kop { width: 100%; border-collapse: collapse; }
       .l-kop td { vertical-align: middle; text-align: center; }
       .l-kop-img { height: auto; }
-      .l-kop-l { font-weight: bold; text-align: center; line-height: 115%; }
-      .l-kop-addr { font-size: ${Math.max(8, f.size - 2)}pt; line-height: 115%; }
+      .l-kop-l { font-weight: bold; text-align: center; line-height: 100%; }
+      .l-kop-addr { font-size: ${Math.max(8, f.size - 2)}pt; line-height: 100%; }
       .l-kop-line { border-bottom: 3pt double #000; font-size: 2pt; line-height: 2pt; margin: 2pt 0 12pt; }
       .l-meta { border-collapse: collapse; width: 100%; margin-bottom: 12pt; }
       .l-meta td { vertical-align: top; padding: 0; }
@@ -822,6 +821,7 @@ const Formatter = (() => {
       .l-title p { text-decoration: underline; font-size: ${f.chapterSize}pt; }
       .l-no { text-align: center; margin: 0 0 18pt; }
       .l-close { width: 100%; border-collapse: collapse; margin-top: 18pt; }
+      .l-close td, .l-close p, .l-close div { line-height: 100%; }
       .l-close td { vertical-align: top; text-align: left; padding: 0; } .l-cl { width: 55%; }
       .l-close-center td.l-cr { text-align: center; }
       .l-sign-gap { height: 60pt; }

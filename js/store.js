@@ -102,14 +102,18 @@ const Store = (() => {
       body: 'Sehubungan dengan ..., kami mengundang Bapak/Ibu untuk hadir pada:\n\nHari/Tanggal : Senin, 4 Januari 2027\nWaktu : 09.00 WIB s.d. selesai\nTempat : Ruang Rapat\nAcara : ...\n\nMengingat pentingnya acara tersebut, kami mengharapkan kehadiran Bapak/Ibu tepat pada waktunya. Atas perhatian dan kehadirannya, kami ucapkan terima kasih.',
     },
     permohonan: {
-      label: 'Surat Permohonan', desc: 'Izin, bantuan, peminjaman', kode: 'PMH', layout: 'surat',
+      label: 'Surat Permohonan', desc: 'Izin, bantuan, peminjaman', kode: 'PMH', layout: 'surat', salam: true, salamGap: 5,
       perihal: 'Permohonan ...', kepada: 'Bapak/Ibu ...\ndi\nTempat',
-      body: 'Dengan hormat,\n\nSehubungan dengan akan dilaksanakannya ..., dengan ini kami mengajukan permohonan ... kepada Bapak/Ibu.\n\nSebagai bahan pertimbangan, bersama ini kami lampirkan ...\n\nDemikian permohonan ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.',
+      authority: [{ text: 'PIMPINAN ...', font: '', size: 12, color: '#000000', bold: true }],
+      signLayout: { rightStart: 11.8 },
+      body: 'Sehubungan dengan akan dilaksanakannya ..., dengan ini kami mengajukan permohonan ... kepada Bapak/Ibu.\n\nSebagai bahan pertimbangan, bersama ini kami lampirkan ...\n\nDemikian permohonan ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.',
     },
     pemberitahuan: {
-      label: 'Surat Pemberitahuan', desc: 'Informasi resmi ke pihak lain', kode: 'PBR', layout: 'surat',
+      label: 'Surat Pemberitahuan', desc: 'Informasi resmi ke pihak lain', kode: 'PBR', layout: 'surat', salam: true, salamGap: 5,
       perihal: 'Pemberitahuan ...', kepada: 'Bapak/Ibu ...\ndi\nTempat',
-      body: 'Dengan hormat,\n\nBersama surat ini kami beritahukan bahwa ...\n\nDemikian pemberitahuan ini kami sampaikan. Atas perhatiannya, kami ucapkan terima kasih.',
+      authority: [{ text: 'PIMPINAN ...', font: '', size: 12, color: '#000000', bold: true }],
+      signLayout: { rightStart: 11.8 },
+      body: 'Bersama surat ini kami beritahukan bahwa ...\n\nDemikian pemberitahuan ini kami sampaikan. Atas perhatiannya, kami ucapkan terima kasih.',
     },
     keterangan: {
       label: 'Surat Keterangan', desc: 'Aktif kuliah, bekerja, dll.', kode: 'KET', layout: 'naskah', judul: 'SURAT KETERANGAN', rincianRata: true, tanggalGaya: 'kota', signLayout: { rightStart: 11.8 },
@@ -132,7 +136,7 @@ const Store = (() => {
       body: 'Diberitahukan kepada seluruh ... bahwa ...\n\n1. ...\n2. ...\n\nDemikian pengumuman ini disampaikan untuk diketahui dan dilaksanakan sebagaimana mestinya.',
     },
     beritaacara: {
-      label: 'Berita Acara', desc: 'Catatan resmi kegiatan', kode: 'BA', layout: 'naskah', judul: 'BERITA ACARA',
+      label: 'Berita Acara', desc: 'Catatan resmi kegiatan', kode: 'BA', layout: 'naskah', judul: 'BERITA ACARA', rincianRata: true, tanggalGaya: 'kota', signLayout: { rightStart: 11.8 },
       perihal: 'Berita Acara ...',
       body: 'Pada hari ini ..., tanggal ..., bertempat di ..., telah dilaksanakan ... dengan rincian sebagai berikut:\n\n## Peserta\n\n1. ...\n2. ...\n\n## Hasil\n\n1. ...\n2. ...\n\nDemikian berita acara ini dibuat dengan sebenarnya untuk dipergunakan sebagaimana mestinya.',
     },
@@ -205,9 +209,11 @@ const Store = (() => {
       salamGap: num(t.salamGap, 0, 20, 1),
       // pola nomor khusus jenis ini (kosong = pola umum)
       nomorPola: String(t.nomorPola || '').includes('{urut}') ? String(t.nomorPola).trim() : '',
+      // pedoman format (Daftar Pedoman) yang dipakai jenis ini; kosong = pedoman standar
+      formatId: t.formatId != null ? String(t.formatId).slice(0, 40) : (PEDOMAN_BAWAAN[t.key] || ''),
       // gambar di isi baku / lampiran baku, dan gaya seluruh isi (huruf, warna, ukuran, spasi) dari toolbar admin
       images: cleanImages(t.images, String(t.body || '') + '\n' + String(t.lampiranIsi || '')),
-      style: t.style && typeof t.style === 'object' && t.style.isi && typeof t.style.isi === 'object' ? { isi: { ...t.style.isi } } : {},
+      style: t.style && typeof t.style === 'object' && t.style.isi && typeof t.style.isi === 'object' ? { isi: (({ line, ...r }) => r)(t.style.isi) } : {}, // spasi baris tidak diatur per jenis
     };
   };
 
@@ -219,10 +225,12 @@ const Store = (() => {
   // ukuran kertas (cm): lebar x tinggi
   const PAPERS = { A4: { w: 21, h: 29.7, label: 'A4 (21 × 29,7 cm)' }, F4: { w: 21, h: 33, label: 'F4 (21 × 33 cm)' }, Legal: { w: 22, h: 36, label: 'Legal (22 × 36 cm)' } };
   const FORMAT_FIELDS = Object.keys(DEFAULT_FORMAT);
+  const LINE = 1.15;
   const pickFormat = f => {
     const o = Object.fromEntries(FORMAT_FIELDS.map(k => [k, f && f[k] != null ? f[k] : DEFAULT_FORMAT[k]]));
     if (!PAPERS[o.paper]) o.paper = 'A4';
     o.font = 'Tahoma'; // huruf baku semua surat (kop surat diatur sendiri per baris)
+    o.line = LINE; // spasi baris baku 1,15 (kop, tempat-tanggal, dan penanda tangan spasi 1)
     return o;
   };
 
@@ -277,15 +285,23 @@ const Store = (() => {
       unit: String(k.unit || ''), logoLeft: cleanLogo(k.logoLeft), logoRight: cleanLogo(k.logoRight), unitMigrated: true,
       bismillah: cleanBismillah(k.bismillah), stempel: LOGO_RE.test(k.stempel || '') ? k.stempel : '' };
   }
+  // Pedoman format per kelompok jenis surat
+  const PEDOMAN_GRUP = [['f-undangan', 'Format Surat Undangan'], ['f-mandat', 'Format Surat Mandat'], ['f-keputusan', 'Format Surat Keputusan'], ['dinas', 'Format Surat Umum']];
+  const PEDOMAN_BAWAAN = { undangan: 'f-undangan', permohonan: 'f-undangan', pemberitahuan: 'f-undangan',
+    mandat: 'f-mandat', tugas: 'f-mandat', keterangan: 'f-mandat', beritaacara: 'f-mandat', keputusan: 'f-keputusan', pengumuman: 'dinas', kosong: 'dinas' };
+  // Unsur format (tata letak) sebuah jenis surat, untuk menyamakan format antarjenis tanpa mengubah isi bakunya
+  const FORMAT_KEYS = ['layout', 'salam', 'salamBuka', 'salamTutup', 'salamGap', 'signLayout', 'spacing', 'authority', 'signers', 'jabatanPos',
+    'signerId', 'signer2Id', 'sifat', 'lampiranStyle', 'marks', 'showKop', 'style', 'rincianRata', 'tanggalGaya', 'judulStyle', 'tentangStyle'];
+  function copyFormat(from, to) {
+    FORMAT_KEYS.forEach(k => { if (from[k] !== undefined) to[k] = JSON.parse(JSON.stringify(from[k])); });
+    return to;
+  }
   const OLD_BUILTINS = ['undangan', 'permohonan', 'pemberitahuan', 'keterangan', 'tugas', 'pengumuman', 'beritaacara', 'kosong'];
   function defaultSettings(inst) {
     return {
-      version: SETTINGS_VERSION, signV: 2, nipV: 1, salamV: 1, posV: 1, r13V: 1, r14V: 1,
+      version: SETTINGS_VERSION, signV: 2, nipV: 1, salamV: 1, posV: 1, r13V: 1, r14V: 1, r16V: 1,
       formats: [
-        { id: 'dinas', name: 'Surat Dinas', ...DEFAULT_FORMAT },
-        { id: 'spasi1', name: 'Spasi 1', ...DEFAULT_FORMAT, line: 1 },
-        { id: 'menjorok', name: 'Paragraf Menjorok', ...DEFAULT_FORMAT, indent: 1.25 },
-        { id: 'arial11', name: 'Ukuran 11', ...DEFAULT_FORMAT, size: 11, chapterSize: 13 },
+        ...PEDOMAN_GRUP.map(([id, name]) => ({ id, name, ...DEFAULT_FORMAT })),
       ],
       defaultFormatId: 'dinas', lockFormat: false,
       kop: defaultKop(inst),
@@ -363,6 +379,25 @@ const Store = (() => {
       s.formats.forEach(f => { if (f.id === 'arial11' && f.name === 'Arial 11') f.name = 'Ukuran 11'; });
       s.r14V = 1;
     }
+    // putaran 16: Surat Permohonan & Pemberitahuan berformat Surat Undangan; Berita Acara berformat Surat Mandat
+    if (!(saved.r16V >= 1)) {
+      const T = k => s.templates.find(t => t.key === k);
+      const und = T('undangan') || cleanTemplate({ key: 'undangan', ...TEMPLATES.undangan });
+      const man = T('mandat') || cleanTemplate({ key: 'mandat', ...TEMPLATES.mandat });
+      ['permohonan', 'pemberitahuan'].forEach(k => {
+        const t = T(k); if (!t) return;
+        copyFormat(und, t);
+        t.body = String(t.body || '').replace(/^\s*Dengan hormat,?[ \t]*\n+/i, ''); // salam pembuka menggantikan "Dengan hormat,"
+      });
+      if (T('beritaacara')) copyFormat(man, T('beritaacara'));
+      // Daftar Pedoman disusun per kelompok jenis surat; Spasi 1, Paragraf Menjorok, Ukuran 11 dihapus
+      const OLD = ['spasi1', 'menjorok', 'arial11'];
+      const base = pickFormat((!OLD.includes(s.defaultFormatId) && s.formats.find(f => f.id === s.defaultFormatId)) || s.formats.find(f => f.id === 'dinas'));
+      const rest = s.formats.filter(f => !OLD.includes(f.id) && !PEDOMAN_GRUP.some(([id]) => id === f.id));
+      s.formats = [...PEDOMAN_GRUP.map(([id, name]) => ({ ...(s.formats.find(f => f.id === id) || { ...base }), id, name })), ...rest];
+      if (!s.formats.some(f => f.id === s.defaultFormatId)) s.defaultFormatId = 'dinas';
+      s.r16V = 1;
+    }
     if (!s.templates.length) s.templates = base.templates;
     // jenis bawaan yang baru ditambahkan pada versi aplikasi berikutnya ikut muncul di pengaturan lama
     const known = Array.isArray(saved.builtinKeys) ? saved.builtinKeys : OLD_BUILTINS;
@@ -403,9 +438,19 @@ const Store = (() => {
     const f = JSON.stringify(pickFormat(doc.format));
     return getSettings().formats.some(x => JSON.stringify(pickFormat(x)) === f);
   }
+  // pedoman sebuah jenis surat: yang dipilih di jenis surat itu, atau pedoman standar
+  function pedomanId(typeKey, s = getSettings()) {
+    const t = s.templates.find(x => x.key === typeKey), id = t && t.formatId;
+    return id && s.formats.some(f => f.id === id) ? id : s.defaultFormatId;
+  }
+  function pedomanOf(docOrType) {
+    const s = getSettings(), key = typeof docOrType === 'string' ? docOrType : docOrType && docOrType.type;
+    return pickFormat(s.formats.find(f => f.id === pedomanId(key, s)));
+  }
+  function typesUsing(fid, s = getSettings()) { return s.templates.filter(t => pedomanId(t.key, s) === fid).map(t => t.key); }
   function formatOf(doc) {
-    if (isFormatLocked() || followsAdmin(doc)) return defaultFormat();
-    return pickFormat({ ...defaultFormat(), ...(doc.format || {}) });
+    if (isFormatLocked() || followsAdmin(doc)) return pedomanOf(doc);
+    return pickFormat({ ...pedomanOf(doc), ...(doc.format || {}) });
   }
 
   // ---------- Nomor surat otomatis ----------
@@ -544,7 +589,7 @@ const Store = (() => {
       nomor: '', tanggal: tanggal || todayIso(), tempat: S.kop.kota || '',
       kepada: kepada != null && kepada !== '' ? kepada : tpl.kepada, body: tpl.body,
       tujuan: tpl.tujuan, lampiranOn: tpl.lampiranOn, lampiranIsi: tpl.lampiranIsi,
-      images: JSON.parse(JSON.stringify(tpl.images || {})), style: JSON.parse(JSON.stringify(tpl.style || {})), format: defaultFormat(), formatCustom: false, createdAt: now, updatedAt: now, history: [],
+      images: JSON.parse(JSON.stringify(tpl.images || {})), style: JSON.parse(JSON.stringify(tpl.style || {})), format: pedomanOf(tpl.key), formatCustom: false, createdAt: now, updatedAt: now, history: [],
     };
     return store(applyTemplateMeta(doc));
   }
@@ -601,12 +646,20 @@ const Store = (() => {
   }
   function isFinal(doc) { return !!doc.nomor; }
 
-  function applyFormatToAll(f) {
+  // terapkan pedoman ke surat yang jenisnya memakai pedoman itu (pedoman standar: juga surat yang jenisnya sudah dihapus)
+  function applyFormatToAll(f, fid) {
+    const s = getSettings(), types = typesUsing(fid, s), known = s.templates.map(t => t.key), others = fid === s.defaultFormatId;
+    const hit = d => types.includes(d.type) || (others && !known.includes(d.type));
+    const set = d => { d.format = pickFormat(f); d.formatCustom = false; };
     if (mode === 'server') {
-      docsCache.forEach(d => { d.format = pickFormat(f); });
-      return api('POST', 'admin/apply-format', { format: pickFormat(f) }).then(r => r.updated);
+      docsCache.filter(hit).forEach(set);
+      return api('POST', 'admin/apply-format', { format: pickFormat(f), types, known, others }).then(r => r.updated);
     }
-    const docs = localDocs(); docs.forEach(d => { d.format = pickFormat(f); }); save(docs); return docs.length;
+    const docs = localDocs(), mine = docs.filter(hit); mine.forEach(set); save(docs); return mine.length;
+  }
+  function countForFormat(fid) {
+    const s = getSettings(), types = typesUsing(fid, s), known = s.templates.map(t => t.key), others = fid === s.defaultFormatId;
+    return all().filter(d => types.includes(d.type) || (others && !known.includes(d.type))).length;
   }
 
   // Pindahkan dokumen lama dari browser ini ke akun di server
@@ -640,7 +693,7 @@ const Store = (() => {
     get hasServerSettings() { return !!settingsCache; },
     logout: () => api('POST', 'logout', undefined, { allow401: true }).finally(() => location.replace('login.html')),
     TEMPLATES, TPL_FIELDS, SPACING, SIGN_LAYOUT, DEFAULT_FORMAT, FORMAT_FIELDS, PAPERS, pickFormat, builtinTemplates, defaultSettings, getSettings, saveSettings,
-    hashPin, checkPin, templates, template, defaultFormat, isFormatLocked, formatOf, applyFormatToAll,
+    hashPin, checkPin, templates, template, defaultFormat, isFormatLocked, formatOf, pedomanId, pedomanOf, typesUsing, countForFormat, applyFormatToAll,
     nextNumber, counterYear, getCounters, setCounters, formatNomor, todayIso, cleanRow, cleanRows, cleanStyles, cleanLogo, cleanBismillah, WRAPS, BISMILLAH,
     all, get, create, applyTemplateMeta, reloadSettings, SIFAT, duplicate, update, remove, uid, wordsIn, countWords, checklist, isFinal };
 })();

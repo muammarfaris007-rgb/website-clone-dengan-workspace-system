@@ -454,15 +454,26 @@ class Handler(BaseHTTPRequestHandler):
                     put_counters(conn, clean)
                     return self.send_json(200, {"ok": True})
                 if parts[1:] == ["apply-format"] and method == "POST":
-                    fmt = self.read_json().get("format")
+                    body = self.read_json()
+                    fmt = body.get("format")
                     if not isinstance(fmt, dict):
                         raise ApiError(400, "Format tidak valid")
+                    types, known = body.get("types"), body.get("known")
+                    others = bool(body.get("others"))
                     rows = conn.execute("SELECT id, data FROM documents").fetchall()
+                    n = 0
                     for r in rows:
                         d = json.loads(r["data"])
+                        # hanya surat yang jenisnya memakai pedoman ini (tanpa daftar jenis: semua surat)
+                        if isinstance(types, list):
+                            t = d.get("type")
+                            if not (t in types or (others and isinstance(known, list) and t not in known)):
+                                continue
                         d["format"] = fmt
+                        d["formatCustom"] = False
                         conn.execute("UPDATE documents SET data = ? WHERE id = ?", (json.dumps(d, ensure_ascii=False), r["id"]))
-                    return self.send_json(200, {"updated": len(rows)})
+                        n += 1
+                    return self.send_json(200, {"updated": n})
 
             raise ApiError(404, "Alamat API tidak dikenal")
 

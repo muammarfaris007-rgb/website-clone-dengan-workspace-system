@@ -7,9 +7,8 @@ const StyleBar = (() => {
     size: '<path d="M3 19 8 6h1l5 13M4.8 14.5h7.4"/><path d="M17 8l2.5-3L22 8M17 16l2.5 3 2.5-3" />',
     spacing: '<path d="M10 6h11M10 10h11M10 14h11M10 18h11"/><path d="M3.5 8 5.5 5.5 7.5 8M3.5 16l2 2.5 2-2.5M5.5 6v12"/>',
   };
-  const TITLE = { font: 'Jenis huruf', color: 'Warna huruf', size: 'Ukuran huruf', spacing: 'Spasi baris dan paragraf' };
+  const TITLE = { font: 'Jenis huruf', color: 'Warna huruf', size: 'Ukuran huruf', spacing: 'Jarak paragraf' };
   const SIZES = [8, 9, 10, 10.5, 11, 11.5, 12, 13, 14, 16, 18, 20, 24];
-  const LINES = [1, 1.15, 1.5, 2, 2.5, 3];
   const COLORS = ['#000000', '#404040', '#7f7f7f', '#1f3864', '#2f5496', '#0070c0', '#c00000', '#ff0000', '#833c0b', '#bf8f00', '#375623', '#00b050', '#7030a0'];
   const SCOPE_LABEL = { sel: 'Teks terpilih', isi: 'Seluruh isi surat', kel: 'Kelengkapan surat' };
   const GAYA = /^\[gaya ([^\]]*)\]([\s\S]*)\[\/gaya\]$/;
@@ -89,8 +88,7 @@ const StyleBar = (() => {
       }
       // spasi baris dan paragraf
       const num = v => v === '' || v == null ? '' : v;
-      return `<div class="sb-sub">Spasi baris</div>
-        <div class="sb-grid">${LINES.map(n => `<button type="button" class="sb-opt${Number(c.line) === n ? ' on' : ''}" data-set="line" data-v="${n}">${n % 1 ? n : n.toFixed(1)}</button>`).join('')}</div>
+      return `<p class="sb-note">Spasi baris baku 1,15 (kop, tanggal, dan tanda tangan spasi 1).</p>
         <div class="sb-two">
           <label class="sb-row">Sebelum paragraf (pt)<input type="number" min="0" max="72" step="1" data-input="before" value="${num(c.before)}" placeholder="0"></label>
           <label class="sb-row">Sesudah paragraf (pt)<input type="number" min="0" max="72" step="1" data-input="after" value="${num(c.after)}" placeholder="6"></label>

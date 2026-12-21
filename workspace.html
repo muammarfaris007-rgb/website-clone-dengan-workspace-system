@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workspace · Ruang Tulis</title>
 <meta name="claude:search" content="Workspace menulis surat resmi tanpa ribet format: isi data surat (nomor, tanggal, perihal, tujuan) lewat tombol Data Surat, tulis isi surat sebagai teks polos, dan lihat pratinjau A4 lengkap dengan kop surat. Nomor surat otomatis, rincian titik dua sejajar, kalimat baku, ekspor Word atau PDF.">
-<link rel="stylesheet" href="css/style.css?v=25">
+<link rel="stylesheet" href="css/style.css?v=26">
 </head>
 <body>
 <div class="ws">
@@ -81,7 +81,7 @@ Ketik  Nama : Budi  untuk rincian yang titik duanya sejajar."></textarea>
       <div class="editor-foot">
         <span id="wcDoc">0 kata</span>
         <span id="pageEst"></span>
-        <span class="hint" title="Ctrl+B tebal · Ctrl+I miring · Ctrl+U garis bawah · Ctrl+S simpan · Ctrl+P PDF · Ctrl+Shift+F fokus">Tersimpan otomatis · Ctrl+P PDF · v2.15</span>
+        <span class="hint" title="Ctrl+B tebal · Ctrl+I miring · Ctrl+U garis bawah · Ctrl+S simpan · Ctrl+P PDF · Ctrl+Shift+F fokus">Tersimpan otomatis · Ctrl+P PDF · v2.16</span>
       </div>
     </section>
 
@@ -201,8 +201,7 @@ Ketik  Nama : Budi  untuk rincian yang titik duanya sejajar."></textarea>
     <fieldset class="fmt-group">
       <legend>Paragraf</legend>
       <div class="row">
-        <div class="field"><label for="fLine">Spasi baris</label>
-          <select id="fLine" name="line"><option value="1">1</option><option value="1.15">1,15</option><option value="1.5">1,5</option><option value="2">2</option></select></div>
+        <div class="field"><label>Spasi baris</label><p class="font-fixed">1,15 <span class="hint-small">baku; kop, tanggal, dan tanda tangan spasi 1</span></p></div>
         <div class="field"><label for="fAlign">Perataan</label>
           <select id="fAlign" name="align"><option value="justify">Rata kiri-kanan</option><option value="left">Rata kiri</option></select></div>
         <div class="field"><label for="fIndent">Jorok baris pertama (cm)</label><input id="fIndent" name="indent" type="number" min="0" max="3" step="0.25"></div>
@@ -233,13 +232,13 @@ Ketik  Nama : Budi  untuk rincian yang titik duanya sejajar."></textarea>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/store.js?v=25"></script>
-<script src="js/ui.js?v=25"></script>
-<script src="js/formatter.js?v=25"></script>
-<script src="js/toolbar.js?v=25"></script>
-<script src="js/stylebar.js?v=25"></script>
-<script src="js/docx.js?v=25"></script>
-<script src="js/workspace.js?v=25"></script>
+<script src="js/store.js?v=26"></script>
+<script src="js/ui.js?v=26"></script>
+<script src="js/formatter.js?v=26"></script>
+<script src="js/toolbar.js?v=26"></script>
+<script src="js/stylebar.js?v=26"></script>
+<script src="js/docx.js?v=26"></script>
+<script src="js/workspace.js?v=26"></script>
 <script src="js/livereload.js"></script>
 </body>
 </html>

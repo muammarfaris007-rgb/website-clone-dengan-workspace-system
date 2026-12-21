@@ -55,14 +55,16 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
   - *Buat cepat*: tiga jenis surat yang paling sering dipakai. Pintasan: `/` cari, `N` surat baru.
 - **Surat baru** dari jenis: Undangan, Permohonan, Pemberitahuan, Keterangan, Tugas, **Mandat**, Pengumuman,
   Berita Acara, **Surat Keputusan**, atau Kosong. Kalimat pembuka dan penutup sudah disiapkan.
-- **Surat dinas bersalam** (bawaan Surat Undangan; bisa dipilih untuk jenis lain di Admin → Jenis Surat → Bentuk):
+- **Spasi baris baku 1,15** untuk seluruh surat dan lampiran; kop surat, tempat dan tanggal surat, serta penanda tangan
+  dan jabatannya spasi 1. Spasi baris tidak bisa diubah (jarak sebelum dan sesudah paragraf tetap bisa).
+- **Surat dinas bersalam** (Surat Undangan, Surat Permohonan, dan Surat Pemberitahuan; bisa dipilih untuk jenis lain di Admin → Jenis Surat → Bentuk):
   Nomor, Lamp, dan Perihal rata margin kiri dengan titik dua sejajar (tanpa Sifat); *Kepada Yth.* di kanan, sebaris
   dengan Perihal. Di bawahnya *Assalamu'alaikum Wr. Wb.*, isi surat, *Billahittaufiq Wal Hidayah*, dan
   *Wassalamu'alaikum Wr. Wb.*, semuanya mulai sejajar titik dua (salam dicetak tebal miring dan bisa diubah admin).
   Nama/jabatan tujuan tebal, *Tempat* tebal bergaris bawah; rincian (Hari/Tanggal, Waktu, ...) sejajar salam.
   Antara *Kepada Yth.* dan salam pembuka ada baris kosong sebanyak yang diatur admin (bawaan Surat Undangan: 5 baris).
   Lalu tempat dan tanggal surat (Hijriah bergaris bawah di atas Masehi, H dan M rata margin kanan), pihak berwenang, dan tanda tangan, dengan huruf depan sejajar *Kepada Yth.*
-- **Surat Tugas, Surat Keterangan, dan Surat Mandat**: rincian `Nama : ...`, `Jabatan : ...`, `Keperluan : ...` mulai
+- **Surat Tugas, Surat Keterangan, Surat Mandat, dan Berita Acara**: rincian `Nama : ...`, `Jabatan : ...`, `Keperluan : ...` mulai
   sejajar kalimat pembuka (tanpa jorok) dengan titik dua lurus, juga antarblok rincian. Tempat dan tanggal surat seperti
   Surat Undangan (kota sebaris tanggal Hijriah, Masehi di bawahnya), bukan *Ditetapkan di / Pada Tanggal*.
 - **Surat Keputusan (SK)**: judul, nomor, *TENTANG* (pokok keputusan), garis pembatas, lalu konsideran
@@ -99,7 +101,7 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
     dan dipasang ulang setiap kali surat dibuka, jadi selalu mengikuti pengaturan admin terbaru.
   - Tombol **Ambil nomor**: nomor urut berikutnya sesuai pola admin, misalnya `007/B/UND/VII/1448` (SK: `007/SK/A/VII/1448`)
     (`A` internal, `B` eksternal, `VII` = bulan Hijriah Rajab, `1448` = tahun Hijriah).
-  - **Ikon warna, ukuran, dan spasi** (spasi baris, sebelum dan sesudah paragraf) di toolbar isi surat
+  - **Ikon warna, ukuran, dan jarak paragraf** (sebelum dan sesudah paragraf) di toolbar isi surat
     dan di jendela Data Surat (untuk kelengkapan surat). Blok teks dulu untuk mengubah teks terpilih saja
     (hasilnya `[gaya ukuran=14; warna=#c00000]teks[/gaya]`).
   - **Tombol perataan** (kiri, tengah, kiri-kanan) berlaku untuk paragraf, judul bagian, dan **sel tabel**:
@@ -120,19 +122,25 @@ Buka aplikasinya lewat http://localhost:8000, bukan dengan klik dua kali `index.
     - PDF: kertas A4 penuh tanpa margin printer; margin surat diulang di setiap halaman sehingga tidak ada yang terpotong.
   - Pintasan: Ctrl+B/I/U, Ctrl+Z/Y, Ctrl+S simpan, Ctrl+P PDF, Ctrl+Shift+F mode fokus, Ctrl+Shift+D Data Surat, Esc.
 - **Perubahan admin langsung terlihat di workspace**, juga pada surat yang sedang terbuka (mode server: saat jendela
-  kembali aktif dan tiap 15 detik): kelengkapan surat, tata letak, Pedoman Format standar, serta isi baku, Kepada
+  kembali aktif dan tiap 15 detik): kelengkapan surat, tata letak, pedoman format jenisnya, serta isi baku, Kepada
   bawaan selama penulis belum mengubahnya, dan lampiran baku (selalu mengikuti admin). Format surat yang diubah sendiri lewat tombol *Format*
   tetap dipakai; *Kembalikan ke pedoman* membuatnya mengikuti admin lagi.
-- **Pengaturan Format** (tombol *Format*): ukuran kertas (A4 21 × 29,7 cm, F4 21 × 33 cm, atau Legal 22 × 36 cm), ukuran huruf, spasi, perataan, jorok, dan margin per surat. Ukuran kertas ikut ke pratinjau, PDF, dan Word.
+- **Pengaturan Format** (tombol *Format*): ukuran kertas (A4 21 × 29,7 cm, F4 21 × 33 cm, atau Legal 22 × 36 cm), ukuran huruf, perataan, jorok, jarak paragraf, dan margin per surat (spasi baris tetap 1,15). Ukuran kertas ikut ke pratinjau, PDF, dan Word.
 
 ## Admin
 
 Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun berperan admin yang bisa masuk
 (tanpa server: PIN awal `admin`).
 
-- **Pedoman Format**: pedoman ukuran huruf/spasi/margin (huruf selalu Tahoma), pilih satu sebagai *Standar*, dan **kunci format**.
+- **Pedoman Format**: pedoman per kelompok jenis surat, yaitu *Format Surat Undangan* (Undangan, Permohonan,
+  Pemberitahuan), *Format Surat Mandat* (Mandat, Tugas, Keterangan, Berita Acara), *Format Surat Keputusan*, dan
+  *Format Surat Umum* (Pengumuman, Surat Kosong, dan jenis tanpa pedoman sendiri; berlabel *Standar*). Isinya kertas,
+  margin, ukuran huruf, perataan, jorok, dan jarak paragraf (huruf selalu Tahoma, spasi baris 1,15). Tiap kartu
+  menunjukkan jenis surat yang memakainya; *Terapkan ke surat jenis ini* menimpa format surat yang sudah ada dari
+  jenis-jenis itu. Ada juga **kunci format**.
+- **Daftar jenis surat**: tombol ✕ di tiap kartu untuk menghapus jenis surat (surat yang sudah dibuat tidak berubah).
 - **Jenis Surat**: pilih kartu jenis surat, lalu atur lewat lima bagian: **Umum** (nama, kode nomor, keterangan,
-  bentuk, kop, sifat, kode instansi), **Isi surat** (judul/Tentang, perihal, Kepada, salam, isi baku, tembusan),
+  bentuk, kop, sifat, kode instansi, pedoman format), **Isi surat** (judul/Tentang, perihal, Kepada, salam, isi baku, tembusan),
   **Tanda tangan** (jumlah, pejabat, letak jabatan, gambar tanda tangan/stempel, pihak berwenang), **Tata letak**
   (blok kanan, spasi isi, jarak naskah), dan **Lampiran**. Saat Simpan, kolom wajib yang kosong langsung dibukakan
   bagiannya. Judul naskah dan *Tentang* (pokok keputusan) diatur per baris: ukuran, warna, tebal/miring. Ada pratinjau langsung.
@@ -145,9 +153,9 @@ Buka **Admin** di sidebar Dashboard (`admin.html`). Dengan server, hanya akun be
     (1) nama kota lengkap bila muat, (2) disingkat (Kabupaten → Kab., Kecamatan → Kec., Provinsi → Prov., ...) bila
     muat, (3) bila tetap tidak muat, hanya baris tanggal yang mulai lebih kiri secukupnya (H dan M tetap di margin
     kanan). Panel Atur langsung memberi tahu skema yang sedang dipakai.
-  - **Atur langsung** di atas pratinjau Jenis Surat: tombol − / + untuk blok kanan, spasi baris, serta jarak sebelum dan
+  - **Atur langsung** di atas pratinjau Jenis Surat: tombol − / + untuk blok kanan serta jarak sebelum dan
     sesudah paragraf, dengan tombol Simpan yang muncul saat ada perubahan.
-  - **Spasi isi surat** per jenis: spasi baris, sebelum dan sesudah paragraf (kosong = ikut Pedoman Format).
+  - **Jarak paragraf isi surat** per jenis: sebelum dan sesudah paragraf (kosong = ikut pedoman format jenis itu).
   - **Kelengkapan surat** (tersebar di Umum dan Tanda tangan): jumlah dan pilihan penanda tangan, letak jabatan, sifat,
     kop ya/tidak, bubuhkan tanda tangan dan/atau stempel, tembusan.
   - **Toolbar format seperti di workspace** di setiap kolom teks admin. *Isi baku* dan *isi lampiran* punya toolbar
@@ -216,7 +224,7 @@ Semua markup bisa diketik sendiri atau dibuat lewat **toolbar** di atas editor
 - `server.py`: server, API, dan database SQLite (akun, surat, pengaturan, penghitung nomor)
 - `js/store.js`: penyimpanan (server atau localStorage), jenis surat, pengaturan admin, nomor surat
 - `js/formatter.js`: mengubah teks polos menjadi surat berformat (kop, nomor, tanda tangan)
-- `js/toolbar.js`: toolbar editor; `js/stylebar.js`: ikon warna, ukuran, spasi
+- `js/toolbar.js`: toolbar editor; `js/stylebar.js`: ikon warna, ukuran, jarak paragraf
 - `js/ui.js`: perilaku bersama semua halaman: fokus keyboard di jendela, pesan status untuk pembaca layar, pesan kolom wajib
 - `js/docx.js`: ekspor Word (.docx) dari tata letak pratinjau
 - `js/dashboard.js`, `js/workspace.js`, `js/admin.js`, `js/login.js`: logika halaman

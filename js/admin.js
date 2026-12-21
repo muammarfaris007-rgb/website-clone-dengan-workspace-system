@@ -58,7 +58,7 @@ Store.ready(() => {
   // ---------- Tab (berdasarkan #hash) ----------
   const TABS = ['format', 'templat', 'sampul', 'pejabat', 'nomor'].concat(Store.mode === 'server' ? ['pengguna', 'keamanan'] : ['keamanan']);
   const TAB_INFO = {
-    format: ['Pedoman Format', 'Ukuran huruf, spasi, kertas, dan margin. Huruf surat selalu Tahoma (kop surat diatur sendiri). Pedoman berlabel Standar dipakai untuk surat baru.'],
+    format: ['Pedoman Format', 'Ukuran huruf, spasi, kertas, dan margin. Huruf surat selalu Tahoma (kop surat diatur sendiri). Tiap jenis surat memakai pedoman kelompoknya; spasi baris baku 1,15.'],
     templat: ['Jenis Surat', 'Pilih jenis surat, lalu atur per bagian: Umum, Isi surat, Tanda tangan, Tata letak, Lampiran.'],
     sampul: ['Kop Surat', 'Nama instansi, alamat, logo, Bismillah, dan stempel yang tampil di kepala surat.'],
     pejabat: ['Penanda Tangan', 'Daftar pejabat penanda tangan beserta gambar tanda tangannya.'],
@@ -73,7 +73,8 @@ Store.ready(() => {
     $$('.tab').forEach(t => { t.hidden = t.dataset.tab !== tab; });
     $$('[data-tab-link]').forEach(a => a.classList.toggle('on', a.dataset.tabLink === tab));
     if (tab === 'format') renderFormatPreview();
-    if (tab === 'templat') { fillSignerPicks({ signerId: tForm.elements.signerId.value, signer2Id: tForm.elements.signer2Id.value }); renderTplPreview(); }
+    if (tab === 'templat') { fillSignerPicks({ signerId: tForm.elements.signerId.value, signer2Id: tForm.elements.signer2Id.value }); fillFormatPicks(tForm.elements.formatId.value); renderTplPreview(); }
+    if (tab === 'format') renderFormats();
     if (tab === 'sampul') renderCoverPreview();
     if (tab === 'nomor') { renderNumSample(); loadCounters(); }
     if (tab === 'pengguna') loadUsers();
@@ -152,20 +153,22 @@ Store.ready(() => {
   const fForm = $('#formatForm');
 
   function currentFormat() { return S.formats.find(f => f.id === selFormat); }
+  const usedBy = fid => S.templates.filter(t => Store.pedomanId(t.key, S) === fid);
 
   function renderFormats() {
     $('#lockFormat').checked = !!S.lockFormat;
     $('.lock-card').classList.toggle('on', !!S.lockFormat);
     const def = S.formats.find(f => f.id === S.defaultFormatId);
     $('#lockText').innerHTML = S.lockFormat
-      ? `Semua surat memakai pedoman <b>${escapeHtml(def ? def.name : '')}</b>. Pengguna tidak bisa mengubah format.`
-      : 'Pengguna masih bisa mengubah format suratnya sendiri. Pedoman berlabel <b>Standar</b> dipakai untuk surat baru.';
+      ? 'Setiap surat memakai pedoman jenisnya. Pengguna tidak bisa mengubah format.'
+      : `Pengguna masih bisa mengubah format suratnya sendiri. Surat baru memakai pedoman jenisnya; jenis tanpa pedoman memakai <b>${escapeHtml(def ? def.name : '')}</b> (Standar).`;
 
     $('#formatList').innerHTML = S.formats.map(f => `
       <div class="item item-col ${f.id === selFormat && !editingNewFormat ? 'sel' : ''}" data-fid="${escapeHtml(f.id)}">
         <div class="item-head"><b>${escapeHtml(f.name)}</b>${f.id === S.defaultFormatId ? '<span class="badge">Standar</span>' : ''}</div>
         <small>${escapeHtml(Formatter.describe(f))}</small>
-        <div class="item-foot">${f.id === S.defaultFormatId ? '<span class="muted-xs">Dipakai untuk surat baru</span>' : `<button type="button" class="link-btn" data-act="default" title="Pakai untuk surat baru">Jadikan standar</button>`}
+        <small class="used-by">${usedBy(f.id).length ? 'Dipakai: ' + usedBy(f.id).map(t => escapeHtml(t.label)).join(', ') : 'Belum dipakai jenis surat mana pun'}</small>
+        <div class="item-foot">${f.id === S.defaultFormatId ? '<span class="muted-xs">Standar untuk jenis tanpa pedoman</span>' : `<button type="button" class="link-btn" data-act="default" title="Pakai untuk jenis surat yang belum punya pedoman">Jadikan standar</button>`}
           <span class="item-actions"><button type="button" class="icon-btn" data-act="dup" title="Duplikat" aria-label="Duplikat">⧉</button>
           <button type="button" class="icon-btn" data-act="del" title="Hapus" aria-label="Hapus">✕</button></span></div>
       </div>`).join('');
@@ -193,14 +196,16 @@ Store.ready(() => {
     const id = item.dataset.fid;
     const act = e.target.closest('[data-act]')?.dataset.act;
     const f = S.formats.find(x => x.id === id);
-    if (act === 'default') { S.defaultFormatId = id; save(`"${f.name}" jadi standar surat baru`); }
+    if (act === 'default') { S.defaultFormatId = id; save(`"${f.name}" jadi standar jenis tanpa pedoman`); }
     else if (act === 'dup') {
       const copy = { ...f, id: Store.uid(), name: f.name + ' (salinan)' };
       S.formats.push(copy); selFormat = copy.id; editingNewFormat = false; save('Pedoman diduplikat');
     } else if (act === 'del') {
       if (S.formats.length === 1) return toast('Minimal harus ada satu pedoman');
-      if (!(await askConfirm(`Hapus pedoman "${f.name}"? Surat yang sudah ada tidak berubah.`))) return;
+      const users = S.templates.filter(t => t.formatId === id);
+      if (!(await askConfirm(`Hapus pedoman "${f.name}"? Surat yang sudah ada tidak berubah.${users.length ? ` Jenis ${users.map(t => t.label).join(', ')} beralih ke pedoman standar.` : ''}`))) return;
       S.formats = S.formats.filter(x => x.id !== id);
+      users.forEach(t => { t.formatId = ''; });
       if (S.defaultFormatId === id) S.defaultFormatId = S.formats[0].id;
       if (selFormat === id) selFormat = S.defaultFormatId;
       save('Pedoman dihapus');
@@ -220,22 +225,23 @@ Store.ready(() => {
     } else {
       const i = S.formats.findIndex(x => x.id === selFormat);
       S.formats[i] = { ...f, id: selFormat };
-      save(S.lockFormat && selFormat === S.defaultFormatId ? 'Disimpan. Semua surat langsung memakai format ini.' : 'Pedoman disimpan');
+      save(S.lockFormat && usedBy(selFormat).length ? 'Disimpan. Surat jenis ini langsung memakai format ini.' : 'Pedoman disimpan');
     }
     renderFormats(); loadFormatForm();
   };
   $('#btnApplyAll').onclick = async () => {
     const f = currentFormat(); if (!f) return;
+    const jenis = usedBy(f.id).map(t => t.label).join(', ') || 'jenis yang sudah dihapus';
     if (SERVER) {
-      if (!(await askConfirm(`Timpa format SEMUA surat milik semua pengguna dengan pedoman "${f.name}"? Isi surat tidak berubah.`, 'Terapkan'))) return;
-      try { const n = await Store.applyFormatToAll(Store.pickFormat(f)); toast(`Format ${n} surat diperbarui`); }
+      if (!(await askConfirm(`Timpa format surat ${jenis} milik semua pengguna dengan pedoman "${f.name}"? Isi surat tidak berubah.`, 'Terapkan'))) return;
+      try { const n = await Store.applyFormatToAll(Store.pickFormat(f), f.id); toast(`Format ${n} surat diperbarui`); }
       catch (e) { toast('Gagal: ' + e.message); }
       return;
     }
-    const n = Store.all().length;
-    if (!n) return toast('Belum ada surat');
-    if (!(await askConfirm(`Timpa format ${n} surat dengan pedoman "${f.name}"? Isi surat tidak berubah.`, 'Terapkan'))) return;
-    Store.applyFormatToAll(Store.pickFormat(f));
+    const n = Store.countForFormat(f.id);
+    if (!n) return toast('Belum ada surat yang memakai pedoman ini');
+    if (!(await askConfirm(`Timpa format ${n} surat (${jenis}) dengan pedoman "${f.name}"? Isi surat tidak berubah.`, 'Terapkan'))) return;
+    Store.applyFormatToAll(Store.pickFormat(f), f.id);
     toast(`Format ${n} surat diperbarui`);
   };
   $('#lockFormat').onchange = e => {
@@ -262,7 +268,7 @@ Store.ready(() => {
   const filled = rows => rows.filter(r => String(r.text || '').trim());
   const tentangMode = () => tForm.elements.layout.value === 'naskah' && tForm.elements.useTentang.checked;
   // spasi isi surat (baris, sebelum/sesudah paragraf) = gaya cakupan "isi" yang juga diatur ikon spasi toolbar
-  const SX = { line: 'sx_line', before: 'sx_before', after: 'sx_after' };
+  const SX = { before: 'sx_before', after: 'sx_after' }; // spasi baris baku 1,15, tidak diatur
   function spacingToHolder() {
     const isi = { ...((tplHolder.style || {}).isi || {}) };
     Object.entries(SX).forEach(([k, n]) => {
@@ -273,9 +279,8 @@ Store.ready(() => {
     if (!Object.keys(isi).length) delete tplHolder.style.isi;
   }
   function fillSpacing() {
-    const isi = (tplHolder.style || {}).isi || {}, f = Store.defaultFormat();
+    const isi = (tplHolder.style || {}).isi || {}, f = tplFmt();
     Object.entries(SX).forEach(([k, n]) => { tForm.elements[n].value = isi[k] != null && isi[k] !== '' ? isi[k] : ''; });
-    tForm.elements.sx_line.placeholder = String(f.line).replace('.', ',');
     tForm.elements.sx_after.placeholder = String(f.gap).replace('.', ',');
   }
   function tplDraft() {
@@ -300,6 +305,7 @@ Store.ready(() => {
       lampiranTebal: e.lampiranTebal.checked, lampiranKiri: Number(String(e.lampiranKiri.value).replace(',', '.')) || 0,
       rincianRata: e.rincianRata.checked, tanggalGaya: e.tanggalGaya.value, salamGap: e.salamGap.value === '' ? 1 : Math.max(0, Math.min(20, Math.round(+e.salamGap.value) || 0)),
       nomorPola: (S.templates.find(x => x.key === selTpl && !editingNewTpl) || {}).nomorPola || '',
+      formatId: e.formatId.value,
       images: { ...tplHolder.images }, style: JSON.parse(JSON.stringify(tplHolder.style || {})) };
   }
   // pilihan penanda tangan dari daftar di tab Penanda Tangan
@@ -312,6 +318,19 @@ Store.ready(() => {
       const want = t[k] && S.signers.some(x => x.id === t[k]) ? t[k] : (S.signers[i] || S.signers[0] || {}).id;
       if (want) sel.value = want;
     });
+  }
+  // pilihan pedoman format dari menu Pedoman Format
+  function fillFormatPicks(want) {
+    const def = S.formats.find(f => f.id === S.defaultFormatId);
+    const sel = tForm.elements.formatId;
+    sel.innerHTML = `<option value="">Pedoman standar (${escapeHtml(def ? def.name : '-')})</option>` +
+      S.formats.map(f => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.name)}</option>`).join('');
+    sel.value = want && S.formats.some(f => f.id === want) ? want : '';
+  }
+  // format halaman pratinjau jenis surat = pedoman yang dipilih di formulir
+  function tplFmt() {
+    const id = tForm.elements.formatId.value;
+    return Store.pickFormat(S.formats.find(f => f.id === id) || S.formats.find(f => f.id === S.defaultFormatId));
   }
   function syncSignerFields() {
     const two = tForm.elements.signers.value === '2';
@@ -349,6 +368,7 @@ Store.ready(() => {
       <div class="item item-col ${t.key === selTpl && !editingNewTpl ? 'sel' : ''}" data-tkey="${escapeHtml(t.key)}">
         <div class="item-head"><b>${escapeHtml(t.label)}</b><span class="code-chip">${escapeHtml(t.kode)}</span></div>
         <small>${t.layout === 'naskah' ? 'Naskah berjudul' : t.salam ? 'Surat dinas bersalam' : 'Surat dinas'}${t.desc ? ' · ' + escapeHtml(t.desc) : ''}</small>
+        <div class="item-foot"><span></span><span class="item-actions"><button type="button" class="icon-btn" data-act="del" title="Hapus jenis surat" aria-label="Hapus ${escapeHtml(t.label)}">✕</button></span></div>
       </div>`).join('');
   }
   function syncTplLayout() {
@@ -391,7 +411,7 @@ Store.ready(() => {
     e.lampiranTebal.checked = t.lampiranTebal !== false; e.lampiranKiri.value = t.lampiranKiri || 0;
     e.rincianRata.checked = !!t.rincianRata; e.tanggalGaya.value = t.tanggalGaya === 'kota' ? 'kota' : 'penetapan';
     e.salamGap.value = t.salamGap == null ? 1 : t.salamGap;
-    fillSignerPicks(t); syncSignerFields();
+    fillSignerPicks(t); syncSignerFields(); fillFormatPicks(t.formatId);
     tplHolder.images = JSON.parse(JSON.stringify(t.images || {}));
     tplHolder.style = JSON.parse(JSON.stringify(t.style || {}));
     fillSpacing();
@@ -415,7 +435,7 @@ Store.ready(() => {
       rincianRata: t.rincianRata, tanggalGaya: t.layout === 'naskah' ? t.tanggalGaya : 'penetapan', salamGap: t.salamGap, images: t.images, style: t.style,
       lampiran: lampOn ? (t.lampiranText || '1 (satu) berkas') : '-' });
     const settings = { ...S, templates: [{ key: '__draft', judulStyle: t.judulStyle, tentangStyle: t.tentangStyle, lampiranStyle: t.lampiranStyle, spacing: t.spacing, signLayout: t.signLayout }] };
-    renderPage('#tplPreview', Formatter.render(doc, { settings }), Store.defaultFormat());
+    renderPage('#tplPreview', Formatter.render(doc, { settings }), tplFmt());
     updateQuick();
   }
   tForm.addEventListener('input', renderTplPreview);
@@ -435,6 +455,7 @@ Store.ready(() => {
   const okToLeave = async () => !tplDirty() || askConfirm('Perubahan pada jenis surat ini belum disimpan. Buang perubahan?', 'Buang');
   $('#tplList').onclick = async e => {
     const it = e.target.closest('[data-tkey]'); if (!it) return;
+    if (e.target.closest('[data-act=del]')) return delTpl(it.dataset.tkey);
     if (it.dataset.tkey === selTpl && !editingNewTpl) return;
     if (!(await okToLeave())) return;
     selTpl = it.dataset.tkey; editingNewTpl = false; renderTpls(); loadTplForm();
@@ -455,13 +476,19 @@ Store.ready(() => {
     save('Jenis surat disimpan. Kelengkapan surat ikut berubah saat surat dibuka.');
     renderTpls(); loadTplForm(); loadNum();
   };
-  $('#btnDelTpl').onclick = async () => {
+  // hapus jenis surat (dari tombol ✕ di daftar atau tombol Hapus jenis di formulir)
+  async function delTpl(key) {
     if (S.templates.length === 1) return toast('Minimal harus ada satu jenis surat');
-    const t = S.templates.find(x => x.key === selTpl);
-    if (!(await askConfirm(`Hapus jenis "${t.label}"? Surat yang sudah dibuat tidak berubah.`))) return;
-    S.templates = S.templates.filter(x => x.key !== selTpl);
-    selTpl = S.templates[0].key; save('Jenis surat dihapus'); renderTpls(); loadTplForm();
-  };
+    const t = S.templates.find(x => x.key === key); if (!t) return;
+    const editing = key === selTpl && !editingNewTpl;
+    const msg = `Hapus jenis "${t.label}"? Surat yang sudah dibuat tidak berubah.${editing && tplDirty() ? ' Perubahan yang belum disimpan ikut dibuang.' : ''}`;
+    if (!(await askConfirm(msg, 'Hapus'))) return;
+    S.templates = S.templates.filter(x => x.key !== key);
+    save(`Jenis "${t.label}" dihapus`);
+    if (editing) { selTpl = S.templates[0].key; renderTpls(); loadTplForm(); } else renderTpls();
+    loadNum();
+  }
+  $('#btnDelTpl').onclick = () => delTpl(selTpl);
   $('#btnResetTpl').onclick = async () => {
     if (!(await askConfirm('Kembalikan semua jenis surat ke bawaan? Jenis buatan sendiri akan hilang.', 'Kembalikan'))) return;
     S.templates = Store.builtinTemplates(); selTpl = S.templates[0].key; editingNewTpl = false;
@@ -1010,15 +1037,14 @@ Store.ready(() => {
   addToolbar($('#tLampIsi'), true);
   ['#tPerihal', '#tKepada', '#tTembusan', '#tSalamBuka', '#tSalamTutup', '#iAlamat', '#iKontak', '#sJabatan'].forEach(sel => addToolbar($(sel), false));
 
-  // ---------- Atur langsung (di atas pratinjau): blok kanan, spasi baris, jarak paragraf ----------
+  // ---------- Atur langsung (di atas pratinjau): blok kanan, jarak paragraf ----------
   // (deklarasi fungsi: dipakai juga oleh pratinjau yang bisa tergambar sebelum bagian ini dijalankan)
   function fmtNum(v, d) { return String(Math.round(v * 100) / 100).replace('.', ',') + (d || ''); }
   function numField(n) { const v = parseFloat(String(tForm.elements[n].value).replace(',', '.')); return Number.isFinite(v) ? v : null; }
   function setDirty(on) { $('#qSave').hidden = !on; }
   function updateQuick() {
-    const f = Store.defaultFormat();
+    const f = tplFmt();
     $('#qRs').value = fmtNum(numField('sl_rightStart') ?? Formatter.SIGN_DEF.rightStart, ' cm');
-    $('#qLine').value = fmtNum(numField('sx_line') ?? f.line, '×');
     $('#qBefore').value = fmtNum(numField('sx_before') ?? 0, ' pt');
     $('#qAfter').value = fmtNum(numField('sx_after') ?? f.gap, ' pt');
     const cl = $('#tplPreview .l-close-salam'), note = $('#qNote');
@@ -1029,11 +1055,11 @@ Store.ready(() => {
   }
   $('#tplQuick').addEventListener('click', e => {
     const b = e.target.closest('[data-q]'); if (!b) return;
-    const d = Number(b.dataset.d), f = Store.defaultFormat();
+    const d = Number(b.dataset.d), f = tplFmt();
     if (b.dataset.q === 'rs') { setRightStart(rsVal() + d, true); setDirty(true); return; }
-    const name = { line: 'sx_line', before: 'sx_before', after: 'sx_after' }[b.dataset.q];
-    const base = numField(name) ?? (b.dataset.q === 'line' ? f.line : b.dataset.q === 'after' ? f.gap : 0);
-    const lim = b.dataset.q === 'line' ? [0.8, 4] : [0, 72];
+    const name = { before: 'sx_before', after: 'sx_after' }[b.dataset.q];
+    const base = numField(name) ?? (b.dataset.q === 'after' ? f.gap : 0);
+    const lim = [0, 72];
     tForm.elements[name].value = Math.round(Math.max(lim[0], Math.min(lim[1], base + d)) * 100) / 100;
     renderTplPreview(); setDirty(true);
   });

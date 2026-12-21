@@ -357,8 +357,8 @@ input, select, textarea { font: inherit; color: inherit; }
 .l-bismillah { text-align: center; font-family: "AmiriArab", "Traditional Arabic", "Arabic Typesetting", serif; line-height: 1.2; text-indent: 0; }
 .f-letter .l-bismillah { margin: 0 0 8pt; }
 .l-bismillah img { display: inline-block; max-width: 100%; }
-.l-kop-l { line-height: 1.15; text-align: center; }
-.l-kop-addr { font-size: calc(var(--f-size, 12pt) - 2pt); line-height: 1.2; }
+.l-kop-l { line-height: 1; text-align: center; }
+.l-kop-addr { font-size: calc(var(--f-size, 12pt) - 2pt); line-height: 1; }
 .l-kop-line { border-bottom: 4px double #000; font-size: 2px; line-height: 2px; }
 .f-letter .l-kop-line { margin: 3pt 0 12pt; }
 .l-meta { border-collapse: collapse; width: 100%; margin-bottom: 12pt; }
@@ -760,3 +760,7 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
   .ledger-table .c-act { grid-area: act; align-self: end; }
   .ledger-table .c-act .icon-act { min-width: 36px; min-height: 36px; }
 }
+
+/* ===== v2.16: spasi baris baku ===== */
+/* semua bagian surat 1,15; kop surat, tempat-tanggal, dan penanda tangan beserta jabatannya spasi 1 */
+.f-letter .l-close, .f-letter .l-close td, .f-letter .l-close p, .f-letter .l-close div { line-height: 1 !important; }
